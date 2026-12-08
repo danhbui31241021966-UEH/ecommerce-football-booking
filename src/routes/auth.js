@@ -5,7 +5,7 @@ const clock = require('../clock');
 const v = require('../utils/validate');
 const { HttpError, badRequest, conflict, unauthorized, forbidden } = require('../utils/errors');
 const { issueToken, ensureToken } = require('../middleware/csrf');
-const { perIp, perIdentifierFailures } = require('../middleware/auth-limit');
+const { perIp, perPairFailures, perIdentifierFailures } = require('../middleware/auth-limit');
 
 const router = express.Router();
 
@@ -64,7 +64,7 @@ router.post('/register', perIp, async (req, res) => {
   res.status(201).json({ user: { id, fullName, email, phone, role: 'customer' } });
 });
 
-router.post('/login', perIp, perIdentifierFailures, async (req, res) => {
+router.post('/login', perIp, perPairFailures, perIdentifierFailures, async (req, res) => {
   const password = String(req.body.password || '');
   const identifier = String(req.body.identifier ?? req.body.email ?? '').trim();
   if (!identifier || !password) throw badRequest('Vui lòng nhập số điện thoại hoặc email và mật khẩu');

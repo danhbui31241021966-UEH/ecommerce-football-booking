@@ -178,3 +178,31 @@ test('làm mới dữ liệu mẫu theo hẹn giờ chỉ chạy khi bật SAMPL
     await off.stop();
   }
 });
+
+test('khóa lượt sai theo cặp (định danh, IP): một IP gõ sai không khóa chủ tài khoản ở IP khác; nhiều IP cùng dò thì chạm trần theo riêng định danh', async () => {
+  await h.loadDemo();
+  const victim = await h.makeUser({ email: 'nan.nhan@example.com' });
+  const s = await runServer({ AUTH_FAILED_LIMIT: '3', AUTH_IDENTIFIER_LIMIT: '5' });
+  try {
+    const login = async (ip, password) => {
+      const first = await fetch(`${s.base}/api/auth/csrf`, { headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip } });
+      const cookie = first.headers.getSetCookie().find((c) => c.startsWith('fb.sid=')).split(';')[0];
+      const { csrfToken } = await first.json();
+      const r = await fetch(`${s.base}/api/auth/login`, { method: 'POST', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip, 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken }, body: JSON.stringify({ identifier: 'nan.nhan@example.com', password }) });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    };
+    for (let i = 0; i < 3; i += 1) assert.equal((await login('203.0.113.1', 'sai-mat-khau-1')).status, 401);
+    const blocked = await login('203.0.113.1', 'sai-mat-khau-1');
+    assert.equal(blocked.status, 429);
+    assert.match(blocked.body.error, /từ mạng của bạn/);
+    assert.equal((await login('203.0.113.2', 'Matkhau@123')).status, 200, 'chủ tài khoản ở IP khác vẫn vào được');
+    assert.equal((await login('203.0.113.3', 'sai-mat-khau-1')).status, 401);
+    assert.equal((await login('203.0.113.4', 'sai-mat-khau-1')).status, 401);
+    const ceiling = await login('203.0.113.5', 'Matkhau@123');
+    assert.equal(ceiling.status, 429, 'đã đủ 5 lượt sai từ nhiều nơi: trần theo định danh');
+    assert.match(ceiling.body.error, /nhiều nơi/);
+    void victim;
+  } finally {
+    await s.stop();
+  }
+});

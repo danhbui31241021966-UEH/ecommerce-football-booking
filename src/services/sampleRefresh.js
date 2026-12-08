@@ -12,6 +12,7 @@ const { RULES } = require('../rules');
 const { setStatus } = require('./bookingState');
 const { addHistory } = require('./notify');
 const { readMock } = require('../seed/core');
+const { sampleUsers } = require('./sampleAccounts');
 const { seedBookings } = require('../seed/bookings');
 const { seedMatches } = require('../seed/matches');
 const { seedTransfers } = require('../seed/transfers');
@@ -28,14 +29,6 @@ const ENSURE_TABLE = `CREATE TABLE IF NOT EXISTS sample_runs (
 
 /** Ân hạn sau giờ kết thúc trước khi ghi "đã đá": đơn của hôm qua vẫn để chủ sân tự thử nút điểm danh. */
 const ATTENDANCE_GRACE_HOURS = 12;
-
-/** Tài khoản mẫu = id VÀ email khớp seed; DB chưa từng nạp mẫu thì id trùng nhưng email khác nên không ai bị tính nhầm. */
-async function sampleUsers(conn) {
-  const spec = readMock('users').users;
-  const rows = await conn.query('SELECT id, email FROM users WHERE id IN (?)', [spec.map((u) => u.id)]);
-  const emailOf = new Map(spec.map((u) => [u.id, String(u.email).toLowerCase()]));
-  return new Set(rows.filter((r) => String(r.email).toLowerCase() === emailOf.get(r.id)).map((r) => r.id));
-}
 
 async function markPlayed(tx, ids, summary) {
   const cutoff = msToVn(clock.nowMs() - ATTENDANCE_GRACE_HOURS * 3600000);

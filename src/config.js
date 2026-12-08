@@ -33,7 +33,8 @@ module.exports = {
   },
   sessionSecret: required('SESSION_SECRET'),
   // Giới hạn đăng ký/đăng nhập (xem middleware/auth-limit.js): theo IP, và theo định danh (chỉ lượt sai).
-  authLimits: { windowMs: 15 * 60 * 1000, ipMax: intEnv('AUTH_IP_LIMIT', 300), failedMax: intEnv('AUTH_FAILED_LIMIT', 10) },
+  authLimits: { windowMs: 15 * 60 * 1000, ipMax: intEnv('AUTH_IP_LIMIT', 300), failedMax: intEnv('AUTH_FAILED_LIMIT', 10),
+    identifierMax: intEnv('AUTH_IDENTIFIER_LIMIT', 60) },
   // Khóa API SePay (R17); đọc lúc gọi để đổi/đặt trong test. Không đặt thì app không gắn webhook (xem createApp).
   get sepayApiKey() {
     return process.env.SEPAY_API_KEY || '';
