@@ -206,3 +206,25 @@ test('khóa lượt sai theo cặp (định danh, IP): một IP gõ sai không k
     await s.stop();
   }
 });
+
+test('production từ chối khởi động khi schema DB thiếu bước nâng cấp và nói rõ cách xử lý; có đủ thì lên bình thường', async () => {
+  await h.loadDemo();
+  await h.db.query('DELETE FROM schema_migrations');
+  const r = spawnSync(process.execPath, ['src/server.js'], { cwd: ROOT, env: env({ PORT: '0' }), encoding: 'utf8', timeout: 20000 });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /schema DB chưa tới bản mã cần/);
+  assert.match(r.stderr, /db-migrate/);
+  assert.doesNotMatch(r.stdout, /chạy tại/);
+  const conn = await require('mysql2/promise').createConnection({ ...require('../src/config').db });
+  try {
+    await require('../src/migrations').recordAll(conn);
+  } finally {
+    await conn.end();
+  }
+  const s = await runServer({});
+  try {
+    assert.equal((await fetch(`${s.base}/api/meta`)).status, 200);
+  } finally {
+    await s.stop();
+  }
+});

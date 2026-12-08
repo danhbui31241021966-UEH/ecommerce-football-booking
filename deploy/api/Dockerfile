@@ -20,7 +20,7 @@ COPY css ./css
 COPY fonts ./fonts
 COPY images ./images
 COPY *.html robots.txt sitemap.xml favicon.ico ./
-COPY scripts/vps-init.js scripts/sample-refresh.js ./scripts/
+COPY scripts/vps-init.js scripts/sample-refresh.js scripts/db-migrate.js ./scripts/
 COPY deploy/api/entrypoint.sh /usr/local/bin/ggo-entrypoint
 RUN chmod 755 /usr/local/bin/ggo-entrypoint
 USER node

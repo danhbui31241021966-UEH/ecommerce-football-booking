@@ -18,6 +18,7 @@ async function main() {
     const [tables] = await conn.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'");
     if (tables.length) throw new Error(`DB đã có ${tables.length} bảng: từ chối khởi tạo (đã khởi tạo rồi, hoặc đây là DB đang có dữ liệu)`);
     await conn.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
+    await require('../src/migrations').recordAll(conn); // schema.sql đã chứa mọi bước nâng cấp
   } finally {
     await conn.end();
   }

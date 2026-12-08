@@ -15,4 +15,5 @@
 !favicon.ico
 !scripts/vps-init.js
 !scripts/sample-refresh.js
+!scripts/db-migrate.js
 !deploy/api/entrypoint.sh

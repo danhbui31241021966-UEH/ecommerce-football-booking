@@ -21,12 +21,12 @@ const SEEDERS = [
   { name: 'requests', run: seedRequests }, // nhu cầu/chào giá mẫu của R14, chọn ô trống thật lúc dựng
 ];
 
-/** Xóa mọi dữ liệu (giữ cấu trúc và bảng sessions, đặt lại AUTO_INCREMENT) rồi nạp lại. Trả số liệu của từng seeder. */
+/** Xóa mọi dữ liệu (giữ cấu trúc, bảng sessions và schema_migrations, đặt lại AUTO_INCREMENT) rồi nạp lại. Trả số liệu của từng seeder. */
 async function resetDemo() {
   const conn = await pool.getConnection();
   try {
     const [tables] = await conn.query(
-      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name <> 'sessions'",
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name NOT IN ('sessions', 'schema_migrations')",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const t of tables) await conn.query(`TRUNCATE TABLE \`${t.name || t.NAME || t.TABLE_NAME}\``);
