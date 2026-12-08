@@ -33,11 +33,11 @@ try {
     await login('khach1@datsan.local');
     const court = await pickFree('19:00'); must(court, 'không có sân trống 19:00 ngày ' + day);
     await p.goto(`${U}/product-detail.html?id=1&date=${day}&slot=19:00&court=${court}`);
-    await p.waitForSelector('[data-pick][aria-pressed="true"]');
+    await p.locator('[data-pick][aria-pressed="true"]:visible').first().waitFor();
     await p.click('#bar-book'); await p.waitForSelector('#confirm-dialog[open]');
     await p.evaluate(() => { document.querySelector('#do-book').disabled = true; window.__alive = 1; }); // như lúc vừa bấm Đặt sân rồi rời trang
     await persisted(); await p.waitForTimeout(1500);
-    await p.waitForSelector('[data-pick]');
+    await p.locator('[data-pick]:visible').first().waitFor();
     const open = await p.locator('#confirm-dialog[open]').count();
     const stale = await alive();
     must(!stale && open === 0, `trang được khôi phục mà vẫn giữ trạng thái cũ (hộp xác nhận ${open ? 'còn mở' : 'đã đóng'}, trang ${stale ? 'không nạp lại' : 'đã nạp lại'})`);
@@ -62,7 +62,7 @@ try {
 
   // Chỉ để ghi nhận: Back thật có dùng bfcache ở trình duyệt này không (không quyết đỏ/xanh).
   await run('real-back-info', async () => {
-    await p.goto(`${U}/product-detail.html?id=1&date=${day}`); await p.waitForSelector('[data-pick]');
+    await p.goto(`${U}/product-detail.html?id=1&date=${day}`); await p.locator('[data-pick]:visible').first().waitFor();
     await p.evaluate(() => { window.__alive = 1; }); await p.goto(U + '/leagues'); await p.goBack(); await p.waitForTimeout(1000);
     return `bfcache ${await alive() ? 'có dùng' : 'không dùng'} ở trình duyệt này`;
   });
