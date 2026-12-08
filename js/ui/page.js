@@ -120,7 +120,7 @@ export function qrHtml(q, title = 'Chuyển khoản để giữ sân', note = 'T
       ${row('Ngân hàng', q.bankName)}
       ${row('Số tài khoản', q.account, q.account)}
       ${row('Chủ tài khoản', q.accountName)}
-      ${row('Số tiền', String(q.amount), String(q.amount))}
+      ${row('Số tiền', money(q.amount), String(q.amount))}
       ${row('Nội dung', q.content, q.content)}
     </div>
     <div class="qr-pic">
