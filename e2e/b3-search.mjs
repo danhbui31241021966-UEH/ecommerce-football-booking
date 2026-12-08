@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 const width = Number(process.argv[2] || 390);
 const U = process.env.U || 'http://127.0.0.1:4121';
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+process.on('exit', () => { try { browser.process()?.kill(); } catch {} }); // thoát bất thường vẫn không để trình duyệt mồ côi
 const page = await browser.newPage({ viewport: { width, height: width < 600 ? 844 : 768 }, isMobile: width < 600 });
 const check = (ok, msg) => { if (!ok) throw new Error(msg); console.log(`OK ${msg}`); };
 try {

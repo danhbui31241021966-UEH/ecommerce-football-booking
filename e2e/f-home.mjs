@@ -1,11 +1,11 @@
 import { chromium } from 'playwright';
 const U = process.env.U || 'http://127.0.0.1:4100';
 const W = Number(process.argv[2] || 390);
-const EXE = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 let fails = 0;
 const ok = (c, name, note = '') => { console.log(c ? 'OK  ' : 'FAIL', name, note); if (!c) fails++; };
 const day = (off = 0) => new Date(Date.now() + 7 * 3600000 + off * 86400000).toISOString().slice(0, 10);
-const b = await chromium.launch({ executablePath: EXE });
+const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+process.on('exit', () => { try { b.process()?.kill(); } catch {} }); // thoát bất thường vẫn không để trình duyệt mồ côi
 async function ctx(hm, extra = {}) {
   const c = await b.newContext({ viewport: { width: W, height: W > 600 ? 860 : 844 }, isMobile: W < 600, hasTouch: W < 600, ...extra });
   if (hm) await c.clock.install({ time: new Date(`${day()}T${hm}:00+07:00`) });

@@ -116,7 +116,8 @@ if (!OFFLINE) {
   const again = rows.filter((r) => r.check && (BROWSER === '--browser=all' || (BROWSER && r.check.verdict !== 'ok')));
   if (BROWSER && again.length) {
     const { chromium } = await import('playwright');
-    const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+    const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    try {
     const ctx = await b.newContext({ locale: 'vi-VN' });
     for (const r of again) {
       const p = await ctx.newPage();
@@ -129,7 +130,7 @@ if (!OFFLINE) {
       } catch (e) { r.browser = { status: 0, verdict: 'dead', error: e.message.split('\n')[0] }; }
       await p.close();
     }
-    await b.close();
+    } finally { await b.close(); }
   }
 }
 
