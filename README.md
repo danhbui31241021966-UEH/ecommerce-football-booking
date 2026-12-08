@@ -124,6 +124,10 @@ ecommerce-football-booking/
 
 Seed dữ liệu demo cung cấp tài khoản mẫu; mật khẩu chung là `Matkhau@123`. Đây là **mật khẩu demo cho dữ liệu mẫu**, không dùng cho tài khoản thật. Tài khoản và email mẫu được nêu trong mã seed, không phải thông tin liên hệ của thành viên.
 
+### Giữ dữ liệu mẫu "sống" trên DB thật
+
+Dữ liệu mẫu tính mốc từ lúc nạp nên già đi theo ngày. `node scripts/sample-refresh.js` (thêm `--dry-run` để chỉ xem kế hoạch) bổ sung phần còn thiếu mà **không xóa hay nạp lại**: ghi "đã đá" cho đơn mẫu đã qua (không bao giờ ghi vắng), tỉ số cho trận giải mẫu đã qua (lấy vòng quanh từ bảng kết quả của chính giải đó trong seed; giải không có bảng thì để trống), đám đông nền cho các ngày mới trong chân trời đặt sân, và tạo lại kèo, nhu cầu báo giá, đơn pass mẫu theo ngày. Chỉ chạm tài khoản mẫu (id và email khớp `mock/users.json`) và cụm sân của chủ sân mẫu; ô đã có người thì bỏ qua; mỗi (loại, mẫu, ngày) chỉ ghi một lần nhờ bảng `sample_runs`. Server tự chạy lệnh này sau khi khởi động rồi mỗi 24 giờ khi `NODE_ENV=production` và `SAMPLE_REFRESH=true` (mặc định tắt). Biết giới hạn: sau vài tuần mọi giải mẫu đều đã kết thúc vì không tạo giải mới.
+
 ## Vấn đề đã gặp và cách xử lý
 
 - Tìm kiếm và sắp xếp ban đầu nằm trong bộ lọc đang thu gọn nên người dùng không thấy; chuyển hai điều khiển ra ngoài.

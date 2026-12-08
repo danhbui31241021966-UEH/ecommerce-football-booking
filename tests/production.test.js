@@ -164,3 +164,17 @@ test('giới hạn đăng nhập theo IP dùng địa chỉ khách do proxy báo
     await s.stop();
   }
 });
+
+test('làm mới dữ liệu mẫu theo hẹn giờ chỉ chạy khi bật SAMPLE_REFRESH ở production và ghi đúng một dòng tóm tắt', async () => {
+  await h.loadDemo();
+  const off = await runServer({});
+  const on = await runServer({ SAMPLE_REFRESH: 'true' });
+  try {
+    for (let i = 0; i < 300 && !/Làm mới dữ liệu mẫu/.test(on.log.out); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.equal((on.log.out.match(/Làm mới dữ liệu mẫu:/g) || []).length, 1, on.log.out);
+    assert.doesNotMatch(off.log.out, /Làm mới dữ liệu mẫu/);
+  } finally {
+    await on.stop();
+    await off.stop();
+  }
+});

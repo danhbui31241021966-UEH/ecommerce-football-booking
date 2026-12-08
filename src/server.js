@@ -24,10 +24,22 @@ const server = app.listen(config.port, config.host, () => {
 const sweeper = setInterval(() => sweep().catch((e) => console.error('Quét hết hạn lỗi:', e.message)), 30000);
 sweeper.unref();
 
+// Làm mới dữ liệu mẫu (mặc định tắt; test và dev không bao giờ tự chạy): một lần sau khi khởi động rồi mỗi 24 giờ. Idempotent nên
+// khởi động lại không hại; lỗi của lượt chạy chỉ được ghi log, không làm sập tiến trình.
+let sampleTimer = null;
+if (config.isProduction && process.env.SAMPLE_REFRESH === 'true') {
+  const { refreshSamples, describe } = require('./services/sampleRefresh');
+  const run = () => refreshSamples().then((s) => console.log(describe(s)), (e) => console.error('Làm mới dữ liệu mẫu lỗi:', e.message));
+  setTimeout(run, 10000).unref();
+  sampleTimer = setInterval(run, 24 * 3600000);
+  sampleTimer.unref();
+}
+
 // Tắt gọn khi nhận SIGINT/SIGTERM để không bỏ lại kết nối MySQL.
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     clearInterval(sweeper);
+    if (sampleTimer) clearInterval(sampleTimer);
     server.close(() => {
       app.shutdown();
       pool.end().finally(() => process.exit(0));

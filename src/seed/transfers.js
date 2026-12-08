@@ -8,7 +8,7 @@ const { readMock } = require('./core');
 
 const roundThousand = (amount) => Math.round(amount / 1000) * 1000;
 
-async function seedTransfers(tx) {
+async function seedTransfers(tx, job = null) {
   const mock = readMock('bookings');
   const nowMs = clock.nowMs();
   const ago = (minutes) => msToVn(nowMs - minutes * 60000);
@@ -26,6 +26,7 @@ async function seedTransfers(tx) {
       [template.userId, template.courtId, startAt],
     );
     if (!booking) continue;
+    if (job && (await tx.one('SELECT 1 AS x FROM transfers WHERE booking_id = ?', [booking.id]) || !(await job.gate('transfer', template.key, date)))) continue;
 
     const askPrice = Math.min(booking.price, roundThousand((booking.price * spec.askPercent) / 100));
     const createdAt = ago(spec.minAgo);
