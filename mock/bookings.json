@@ -65,7 +65,9 @@
   "league": {
     "venueId": 1,
     "fieldType": "5",
+    "_doc": "link = nhóm Zalo hoặc fanpage của giải, chỉ lấy từ đây (cả league lẫn moreLeagues). Để trống thì mọi nút và dòng dẫn tới nhóm đều ẩn; có link thật thì điền vào đây rồi nâng STORE_KEY trong js/api-mock.js để trình duyệt đã mở nhận seed mới.",
     "name": "Giải phủi Thành Phát mùa thu",
+    "link": "",
     "publishedDaysAgo": 9,
     "futureStart": "19:00",
     "teams": [

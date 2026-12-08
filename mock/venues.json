@@ -5,7 +5,7 @@
     "name": "Sân bóng Thành Phát",
     "district": "Quận 7",
     "address": "33 Nguyễn Thị Thập, P. Tân Phú, Quận 7",
-    "phone": "0281234561",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35246917.jpg",
     "amenities": [
       "Bãi giữ xe",
@@ -65,7 +65,7 @@
     "name": "Sân cỏ nhân tạo Hoàng Gia",
     "district": "Bình Thạnh",
     "address": "88 Điện Biên Phủ, P. 15, Bình Thạnh",
-    "phone": "0281234562",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35246964.jpg",
     "amenities": [
       "Nước uống",
@@ -116,7 +116,7 @@
     "name": "Sân bóng Phú Mỹ Hưng",
     "district": "Quận 7",
     "address": "20 Nguyễn Lương Bằng, P. Tân Phú, Quận 7",
-    "phone": "0281234563",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35246954.jpg",
     "amenities": [
       "Bãi giữ xe rộng",
@@ -176,7 +176,7 @@
     "name": "Sân bóng Thủ Đức Riverside",
     "district": "TP Thủ Đức",
     "address": "150 Võ Văn Ngân, P. Bình Thọ, TP. Thủ Đức",
-    "phone": "0281234564",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35246935.jpg",
     "amenities": [
       "Bãi giữ xe rộng",
@@ -227,7 +227,7 @@
     "name": "Sân Phú Nhuận Arena",
     "district": "Phú Nhuận",
     "address": "20 Phan Xích Long, P. 2, Phú Nhuận",
-    "phone": "0281234565",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35154739.jpg",
     "amenities": [
       "Bãi giữ xe",
@@ -278,7 +278,7 @@
     "name": "Sân mini Gò Vấp Star",
     "district": "Gò Vấp",
     "address": "45 Phan Văn Trị, P. 10, Gò Vấp",
-    "phone": "0281234566",
+    "phone": "",
     "imageUrl": "/images/photos/pexels-35180881.jpg",
     "amenities": [
       "Bãi giữ xe",
@@ -343,7 +343,7 @@
     "description": "Sân bóng mini tại khu vực Gò Vấp, TP.HCM. Có 5 sân con.",
     "rules": "",
     "cancelPolicy": "Hủy trước 24 giờ hoàn 100%, từ 12 đến dưới 24 giờ hoàn 50%, dưới 12 giờ không hoàn.",
-    "mapsUrl": "https://thegioithethao.vn/san-bong-da-mini-ty-do-f-WCE69",
+    "mapsUrl": "",
     "bank": {
       "bin": "970436",
       "account": "0123456780",
@@ -436,7 +436,7 @@
     "description": "Sân bóng mini tại khu vực Bình Thạnh, TP.HCM. Có 2 sân con.",
     "rules": "",
     "cancelPolicy": "Hủy trước 24 giờ hoàn 100%, từ 12 đến dưới 24 giờ hoàn 50%, dưới 12 giờ không hoàn.",
-    "mapsUrl": "https://thegioithethao.vn/san-bong-mini-218-dang-thuy-tram-f-6W9Hb",
+    "mapsUrl": "",
     "bank": {
       "bin": "970436",
       "account": "0123456782",
