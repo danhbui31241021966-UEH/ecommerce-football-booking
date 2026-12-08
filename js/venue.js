@@ -341,14 +341,21 @@ function openConfirm() {
   $('confirm-dialog').showModal();
 }
 
+// Một khóa chống trùng cho mỗi giờ đang đặt, giữ qua các lần bấm lại khi mất mạng: yêu cầu trước có thể đã tạo đơn mà phản hồi không về,
+// lần sau cùng khóa thì server trả lại đơn đó thay vì báo "giờ vừa có người khác đặt" hoặc tạo đơn thứ hai.
+let attempt = null;
+
 async function submitBooking() {
   const btn = $('do-book');
   btn.disabled = true;
+  const slotKey = `${picked.courtId}|${date}|${picked.start}`;
+  if (attempt?.slotKey !== slotKey) attempt = { slotKey, key: crypto.randomUUID() };
   try {
-    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim() });
+    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim(), idempotencyKey: attempt.key });
     GgoCart.removeCart({ venueId, courtId: picked.courtId, date, start: picked.start });
     location.href = `/booking.html?id=${b.id}`;
   } catch (e) {
+    if (e?.code !== 'network') attempt = null;
     $('confirm-dialog').close();
     if (e instanceof ApiError && e.status === 409) {
       picked = null;

@@ -8,6 +8,14 @@ if (!process.env.FAKE_HM) await c.clock.install({ time: Date.now() });
 
 await step(p, 'cd', '01-frozen-timer-still-shows-true-time-and-expiry', async () => {
   const now = await anchor(p, '08:00');
+  // Mock lấy "bây giờ" từ đồng hồ trình duyệt, nên tua đồng hồ trình duyệt là đủ. Bản thật có giờ của server: tab nền trôi cả thế giới thật,
+  // nên bài tua cả đồng hồ server (dev route) cùng lúc, nếu không đơn không bao giờ quá hạn ở phía server.
+  const real = await p.evaluate(async () => (await import('/js/api.js')).MODE === 'real');
+  const forward = async (ms) => {
+    // Server trước, trình duyệt sau: đồng hồ trình duyệt nhảy làm bộ đếm chạm 0 và tải lại đơn, lúc đó server phải đã ở giờ mới.
+    if (real) await p.evaluate(async (m) => (await import('/js/api.js')).api.proto.advanceClock(m), ms / 60000);
+    await c.clock.fastForward(ms);
+  };
   const day = dayPlus(now.slice(0, 10), 1);
   await loginAs(p, 'khach1@datsan.local');
   const court = await pickCourt(p, 1, day, '19:00');
@@ -20,13 +28,13 @@ await step(p, 'cd', '01-frozen-timer-still-shows-true-time-and-expiry', async ()
   const mins = async () => { const t = await p.locator('#pay-cd').innerText(); const m = t.match(/còn (\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : null; };
   const before = await mins(); must(before > 13 * 60 && before <= 15 * 60, 'ban đầu phải còn khoảng 15 phút: ' + before);
   // tab chạy nền 4 phút: timer đóng băng, giờ thật vẫn trôi
-  await c.clock.fastForward(4 * 60 * 1000);
+  await forward(4 * 60 * 1000);
   await p.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
   await p.waitForTimeout(400);
   const mid = await mins();
   must(mid !== null && mid <= 11 * 60 + 5 && mid >= 10 * 60, `sau 4 phút nền phải còn khoảng 11 phút, đang hiện ${mid}s (${await p.locator('#pay-cd').innerText()})`);
   // quá hạn khi tab nền: quay lại không còn QR, báo hết hạn
-  await c.clock.fastForward(12 * 60 * 1000);
+  await forward(12 * 60 * 1000);
   await p.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
   await p.waitForTimeout(1500);
   must(await p.locator('.qr-card').count() === 0, 'đã quá hạn mà vẫn còn khung QR');

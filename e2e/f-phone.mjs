@@ -158,7 +158,7 @@ await step(p, 'phone', '07-block-still-works-via-new-dialog', async () => {
 await step(p, 'phone', '08-admin-and-lists-show-phone-label', async () => {
   await loginAs(p, 'admin@datsan.local'); const ad = (await attempt("a=>a.admin.bookings({q:'Anh Tùng'})")).r.filter((x) => x.source === 'phone');
   must(ad.length >= 1 && ad.every((x) => x.customerName), 'admin không thấy lịch điện thoại: ' + ad.length);
-  await p.goto(`${U}/admin-bookings`); await p.fill('#booking-search', 'Anh Tùng'); await p.click('#booking-filter'); await p.waitForSelector('.admin-record'); must(/Đặt qua điện thoại/.test(await p.locator('#booking-list').innerText()), 'admin list thiếu nhãn');
+  await p.goto(`${U}/admin-bookings`); await p.fill('#booking-search', 'Anh Tùng'); await p.click('#booking-filter'); await p.waitForLoadState('networkidle'); await p.waitForSelector('.admin-record'); must(/Đặt qua điện thoại/.test(await p.locator('#booking-list').innerText()), 'admin list thiếu nhãn');
   const logsA = (await attempt('a=>a.admin.logs({})')).r; must(JSON.stringify(logsA).includes('phone_create'), 'nhật ký thiếu phone_create');
   return `admin thấy ${ad.length} lịch điện thoại`;
 }, { shot: false });

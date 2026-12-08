@@ -1082,7 +1082,7 @@ function listBookings(user, query) {
 /** Danh sách cắt ở LIST_LIMIT dòng mới nhất; withTotal=1 thì kèm tổng số và cờ bị cắt, cùng dạng với backend thật. */
 function pageOf(sorted, map, query) {
   const items = sorted.slice(0, LIST_LIMIT).map(map);
-  return query?.withTotal === '1' ? { items, total: sorted.length, limit: LIST_LIMIT, truncated: sorted.length > items.length } : items;
+  return String(query?.withTotal) === '1' ? { items, total: sorted.length, limit: LIST_LIMIT, truncated: sorted.length > items.length } : items;
 }
 
 
