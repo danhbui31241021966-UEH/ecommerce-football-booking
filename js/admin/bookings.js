@@ -1,5 +1,6 @@
 import { api } from '/js/api.js';
 import { mountShell } from '/js/ui/shell.js';
+import { adminOnly } from '/js/admin/guard.js';
 import { shortTs, money, vnToMs, STATUS_LABEL, PAYMENT_LABEL, REFUND_LABEL } from '/js/ui/format.js';
 import { showDialog, noteField } from '/js/admin/dialog.js';
 
@@ -43,4 +44,4 @@ async function runAction(button){
 }
 $('#booking-filter').onclick=load;$('#booking-search').addEventListener('keydown',e=>{if(e.key==='Enter')load()});$('#booking-status').addEventListener('change',load);
 $('#booking-list').addEventListener('click',async e=>{const button=e.target.closest('button');if(!button)return;try{if(button.dataset.detail)await showBooking(button.dataset.detail);else if(button.dataset.op)await runAction(button)}catch(err){msg(err.message,true)}});
-mountShell();load();
+mountShell();if(await adminOnly())load();
