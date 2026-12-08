@@ -121,6 +121,10 @@ await step(p, 'autopay', '06b-wrong-or-missing-account-blocked', async () => {
   const acc1 = X.paymentQr.account;
   // Một sân khác của cùng chủ, nhận tiền ở tài khoản khác (vài sân demo dùng chung một tài khoản thật nên không lấy cố định theo id).
   await loginAs(p, OWNER);
+  // Sân mẫu đều dùng chung một tài khoản nhận tiền: cho một sân khác của chủ này một tài khoản riêng để dựng tình huống nhầm tài khoản.
+  const ownVenues = (await call('a=>a.owner.venues()')).r; const second = ownVenues.find((v) => v.id !== X.venueId && v.bankAccount);
+  must(second, 'chủ sân 1 cần có sân thứ hai');
+  await call(`a=>a.owner.updateVenue(${second.id}, { bankBin: '970436', bankAccount: '0123450001', bankAccountName: 'TEST OWNER ONE' })`);
   const other = (await call('a=>a.owner.venues()')).r.find((v) => v.bankAccount && v.bankAccount !== acc1)?.bankAccount;
   must(other && other !== acc1, 'hai sân phải có hai tài khoản khác nhau: ' + other + ' / ' + acc1);
   const rep = (tx, account) => call(`a=>a.proto.bankReport({txId:'${tx}',amount:${X.paymentQr.amount},content:'${X.paymentQr.content}',account:'${account}'})`);
@@ -132,6 +136,7 @@ await step(p, 'autopay', '06b-wrong-or-missing-account-blocked', async () => {
   const u = (await rep('TX-UNKNOWNACC', '000111222')).r; must(u.reason === 'wrong_account', 'tài khoản lạ: ' + JSON.stringify(u));
   // Sân khác chủ: tài khoản của chusan2 → thẻ hiện cho chusan2, không hiện cho chusan1
   await loginAs(p, 'chusan2@datsan.local');
+  { const v2 = (await call('a=>a.owner.venues()')).r[0]; await call(`a=>a.owner.updateVenue(${v2.id}, { bankBin: '970436', bankAccount: '0123450002', bankAccountName: 'TEST OWNER TWO' })`); }
   const acc2 = (await call('a=>a.owner.venues()')).r.find((v) => v.bankAccount && v.bankAccount !== acc1)?.bankAccount; must(acc2 && acc2 !== acc1, 'chusan2 thiếu tài khoản');
   const w2 = (await call(`a=>a.proto.bankReport({txId:'TX-WRONGACC2',amount:${X.paymentQr.amount},content:'${X.paymentQr.content}',account:'${acc2}'})`)).r;
   must(w2.reason === 'wrong_account', 'tài khoản chủ khác: ' + JSON.stringify(w2));
