@@ -8,7 +8,9 @@
 #   bash scripts/vps.sh db             mạng + ggo-db (volume ggo-db-data, không publish cổng)
 #   bash scripts/vps.sh init           khởi tạo LẦN ĐẦU (schema + dữ liệu mẫu + mật khẩu quản trị); từ chối nếu DB đã có bảng
 #   [GGO_MAIL=1] bash scripts/vps.sh api   GGO_MAIL=1 mount chỉ đọc /opt/ggo-mail (cùng bí mật SMTP/token với ggo-mail); biến MAIL_* khác đặt trong /opt/ggo-api/api.env
-#   bash scripts/vps.sh api            (thay) ggo-api bằng image của commit hiện tại, publish 127.0.0.1:$GGO_API_PORT; dữ liệu không đổi
+#   bash scripts/vps.sh migrate        nâng schema DB đang có dữ liệu tới bản mã cần (GGO_MIGRATE_ARGS=--status chỉ liệt kê)
+#   bash scripts/vps.sh upgrade        backup-now + migrate + api (cập nhật bản mới lên DB đang chạy)
+#   [GGO_MAIL=1] [GGO_TRAEFIK=1] [GGO_DRY_RUN=1] bash scripts/vps.sh api   (thay) ggo-api bằng image của commit hiện tại, publish 127.0.0.1:$GGO_API_PORT; dữ liệu không đổi
 #   bash scripts/vps.sh backup         ggo-backup (mysqldump mỗi 6 giờ trong container, giữ 14 bản)
 #   bash scripts/vps.sh backup-now     một bản sao lưu ngay
 #   bash scripts/vps.sh restore-test   phục hồi bản mới nhất vào MySQL dùng một lần rồi so số dòng từng bảng với DB đang chạy
@@ -32,6 +34,34 @@ exec </dev/null
 commit() { git rev-parse --short=7 HEAD; }
 img() { echo "ggo-api:$(commit)"; }
 remote() { $SSH bash -s; } # script đọc từ stdin của lệnh gọi
+
+api_script() {
+  local host=${GGO_PUBLIC_HOST:-ggo.srv1741374.hstgr.cloud} MAILARG="" LABELARG="" bt='`'
+  [ "${GGO_MAIL:-}" = 1 ] && MAILARG='ARGS+=(-v /opt/ggo-mail:/run/ggo-mail:ro)'
+  if [ "${GGO_TRAEFIK:-}" = 1 ]; then
+    LABELARG="ARGS+=(--label traefik.enable=true --label 'traefik.http.routers.ggo-api.rule=Host(${bt}${host}${bt})' --label traefik.http.routers.ggo-api.entrypoints=websecure --label traefik.http.routers.ggo-api.tls.certresolver=letsencrypt --label traefik.http.routers.ggo-api.priority=50 --label traefik.http.services.ggo-api.loadbalancer.server.port=3000)"
+  fi
+  cat <<R
+set -e
+docker image inspect $(img) >/dev/null
+ARGS=(-d --name $API --network $NET --restart unless-stopped --memory $MEM_API --pids-limit 200
+  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:$PORT:3000
+  --health-interval 3s --health-timeout 3s --health-retries 3 --health-start-period 2s
+  -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro
+  -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret
+  -e SAMPLE_REFRESH=true)
+[ -f $BASE/api.env ] && ARGS+=(--env-file $BASE/api.env)
+$MAILARG
+$LABELARG
+docker rm -f $API >/dev/null 2>&1 || true
+T0=\$(date +%s.%N)
+docker run "\${ARGS[@]}" $(img) >/dev/null
+for i in \$(seq 1 240); do s=\$(docker inspect -f '{{.State.Health.Status}}' $API); [ "\$s" = healthy ] && break; [ "\$s" = unhealthy ] && break; sleep 0.25; done
+T1=\$(date +%s.%N)
+docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API
+echo "từ docker run tới \$s: \$(awk "BEGIN {printf \"%.1f\", \$T1 - \$T0}") giây"
+R
+}
 
 case "${1:-}" in
 preflight)
@@ -82,21 +112,22 @@ init)
     $(img) node scripts/vps-init.js"
   ;;
 api)
-  $SSH "docker image inspect $(img) >/dev/null" || { echo "chưa build $(img)"; exit 1; }
-  remote <<R
-set -e
-ENVFILE=""; [ -f $BASE/api.env ] && ENVFILE="--env-file $BASE/api.env"
-MAILMOUNT=""; [ "${GGO_MAIL:-}" = 1 ] && MAILMOUNT="-v /opt/ggo-mail:/run/ggo-mail:ro"
-docker rm -f $API >/dev/null 2>&1 || true
-docker run -d --name $API --network $NET --restart unless-stopped --memory $MEM_API --pids-limit 200 \
-  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:$PORT:3000 \
-  -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro \
-  -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret \
-  -e SAMPLE_REFRESH=true \$ENVFILE \$MAILMOUNT \
-  $(img) >/dev/null
-for i in \$(seq 1 40); do s=\$(docker inspect -f '{{.State.Health.Status}}' $API); [ "\$s" = healthy ] && break; [ "\$s" = unhealthy ] && break; sleep 2; done
-docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API
-R
+  # GGO_TRAEFIK=1: ggo-api có nhãn Traefik (nhận web công khai; chỉ NGƯỜI PHỤ TRÁCH chạy). Không đặt: không nhãn, web vẫn do ggo-static (mock) phục vụ,
+  # ggo-api chỉ ở loopback. Đây cũng là cách lùi về mock mà giữ ggo-api. GGO_DRY_RUN=1: in kịch bản sẽ chạy trên VPS, không chạy.
+  # GGO_MAIL=1: mount chỉ đọc /opt/ggo-mail (bí mật SMTP/token dùng chung với ggo-mail); biến MAIL_* khác ở /opt/ggo-api/api.env.
+  if [ "${GGO_DRY_RUN:-}" = 1 ]; then api_script; else api_script | $SSH bash -s; fi
+  ;;
+migrate)
+  $SSH "docker run --rm --network $NET --cap-drop ALL --security-opt no-new-privileges \
+    -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro \
+    -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret \
+    $(img) node scripts/db-migrate.js ${GGO_MIGRATE_ARGS:-}"
+  ;;
+upgrade)
+  # Cập nhật bản mới lên DB đang có dữ liệu: sao lưu trước, nâng schema (chỉ thêm, chạy lại không đổi gì), rồi thay ggo-api. Cần đã build commit này.
+  bash "$0" backup-now
+  bash "$0" migrate
+  bash "$0" api
   ;;
 backup)
   remote <<R
