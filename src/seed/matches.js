@@ -12,7 +12,7 @@ const { readMock } = require('./core');
 
 const winnerText = (w) => (w === 'draw' ? 'hòa' : `${w === 'host' ? 'đội mở kèo' : 'đội vào kèo'} thắng`);
 
-async function seedMatches(tx) {
+async function seedMatches(tx, job = null) {
   const spec = readMock('matches');
   const nowMs = clock.nowMs();
   const today = clock.today();
@@ -23,14 +23,16 @@ async function seedMatches(tx) {
   const note = (userId, bookingId, message, createdAt, isRead = 0) =>
     tx.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, '/owner-bookings.html#matches', ?, ?)", [userId, bookingId, message, isRead, createdAt]);
 
-  for (const s of spec.matches) {
+  for (const [index, s] of spec.matches.entries()) {
     const row = await tx.one('SELECT venue_id FROM courts WHERE id = ?', [s.courtId]);
     if (!row) continue;
     const venue = await loadVenue(row.venueId, { activeOnly: false, conn: tx });
     const court = venue.courts.find((c) => c.id === s.courtId);
+    if (job && !job.ownerOk(venue.ownerId)) continue;
     const date = addDays(today, s.day);
     const startAt = `${date} ${s.start}:00`;
     if (await tx.one('SELECT 1 AS x FROM slot_claims WHERE court_id = ? AND start_at = ?', [court.id, startAt])) continue;
+    if (job && !(await job.gate('match', `m${index}`, date))) continue;
     const endAt = slotEndAt(venue, date, s.start);
     const price = basePriceOf(venue, court, s.start);
     const hostAmount = halfOf(price);

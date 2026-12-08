@@ -37,6 +37,7 @@ async function resetDemo() {
   return withTransaction(async (tx) => {
     const out = {};
     for (const s of SEEDERS) out[s.name] = await s.run(tx);
+    await require('../services/sampleRefresh').recordSeeded(tx);
     return out;
   });
 }

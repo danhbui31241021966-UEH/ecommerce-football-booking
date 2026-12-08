@@ -31,7 +31,7 @@ async function main() {
     const args = ['--test', '--test-concurrency=1', ...(files.length ? files : ['tests/**/*.test.js'])];
     const child = spawn(process.execPath, args, {
       stdio: 'inherit',
-      env: { ...process.env, NODE_ENV: 'test', DB_NAME: name, FB_TEST_DB: name },
+      env: { AUTH_IP_LIMIT: '100000', AUTH_FAILED_LIMIT: '100000', ...process.env, NODE_ENV: 'test', DB_NAME: name, FB_TEST_DB: name },
     });
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
     code = await new Promise((resolve) => child.on('exit', (c, s) => resolve(c ?? (s ? 1 : 0))));

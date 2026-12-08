@@ -182,7 +182,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | POST | `/api/bookings` | `{ courtId, date, start, note, idempotencyKey }` → `Booking`. 409 nếu slot vừa bị người khác giữ. |
-| GET | `/api/bookings/mine` | `[Booking]` |
+| GET | `/api/bookings/mine` | `[Booking]`, tối đa 200 dòng mới nhất. Thêm `?withTotal=1` thì trả `{ items: [Booking], total, limit, truncated }` (`truncated` = `total` lớn hơn số dòng trả về; không có tham số thì vẫn là mảng như cũ). Cùng quy ước cho `GET /api/owner/bookings` và `GET /api/admin/bookings`. |
 | GET | `/api/bookings/reliability` | `Reliability` của chính mình. |
 | GET | `/api/bookings/:id` | `BookingDetail` |
 | POST | `/api/bookings/:id/cancel` | `{ reason }` → `BookingDetail` |
@@ -210,6 +210,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | DELETE | `/api/requests/:id` | Hủy nhu cầu đang mở; chào giá mở thành `void`. 409 nếu đã chốt hoặc đã kết thúc. |
 | POST | `/api/requests/:id/accept` | `{ offerId }` → `Booking` (đúng luồng đặt thường, giá = giá chào). 409: nhu cầu đã kết thúc, chào giá không còn hiệu lực/hết hạn, hoặc không còn dùng được (slot bị lấy, bị chặn, giữ cho người chờ, chuyển sang chế độ đủ hai đội, giá niêm yết đã thấp hơn giá chào) — khi đó không tạo booking. |
 | GET | `/api/notifications` | `{ unread, items: [Notification] }` |
+| POST | `/api/notifications/:id/read` | → `{ ok: true }`. Chỉ thông báo của chính mình; id của người khác hay không có đều 404 như nhau. |
 | POST | `/api/notifications/read-all` | |
 
 ### Chủ sân (`/api/owner`)

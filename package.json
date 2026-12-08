@@ -10,7 +10,6 @@
     "prototype": "node scripts/prototype-server.js",
     "db:init": "node scripts/db-init.js",
     "db:seed": "node scripts/db-seed.js",
-    "demo:up": "node scripts/demo-up.cjs",
     "demo:seed": "node scripts/demo-seed.cjs",
     "test": "node scripts/test.js",
     "e2e": "node e2e/run.mjs",

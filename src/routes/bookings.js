@@ -20,7 +20,10 @@ router.post('/', requireRole('customer'), async (req, res) => {
   res.status(created ? 201 : 200).json(booking);
 });
 
-router.get('/mine', requireRole('customer'), async (req, res) => res.json(await myBookings(req.user.id)));
+router.get('/mine', requireRole('customer'), async (req, res) => {
+  const page = await myBookings(req.user.id);
+  res.json(req.query.withTotal === '1' ? page : page.items);
+});
 router.get('/reliability', requireRole('customer'), async (req, res) => res.json(await reliabilityOf(db, req.user.id)));
 
 // Mọi vai trò đã đăng nhập; assertAccess giới hạn theo sở hữu (khách: lịch của mình, chủ sân: cụm sân của mình, admin: tất cả).

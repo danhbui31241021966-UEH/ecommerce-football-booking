@@ -20,7 +20,11 @@ const hash32 = (s) => {
 const rand01 = (key) => hash32(key) / 4294967296;
 const weekdayOf = (date) => new Date(vnToMs(date) + 7 * 3600000).getUTCDay();
 
-async function seedBookings(tx) {
+/**
+ * `job` (chỉ do lệnh làm mới dữ liệu mẫu truyền vào, nạp lần đầu thì để trống) đổi seeder sang chế độ bổ sung trên DB đang có người thật:
+ * chỉ lịch mẫu có đăng pass, chỉ cụm sân của chủ sân mẫu, chỉ ô còn trống, chỉ đám đông các ngày chưa lấp, không sinh đơn giữ chỗ chưa trả.
+ */
+async function seedBookings(tx, job = null) {
   const seeds = readMock('bookings');
   const t = clock.nowMs();
   const today = clock.today();
@@ -82,7 +86,9 @@ async function seedBookings(tx) {
 
   // 1) Lịch mẫu (id tăng theo thứ tự trong bookings.json như mock).
   for (const tpl of seeds.bookings) {
+    if (job && !tpl.transfer) continue;
     const [venue, court] = courts[tpl.courtId];
+    if (job && !job.ownerOk(venue.ownerId)) continue;
     let date;
     let start;
     if (tpl.startAfterMin != null) {
@@ -96,6 +102,7 @@ async function seedBookings(tx) {
       date = addDays(today, tpl.day);
       start = tpl.start;
     }
+    if (job && (await tx.one('SELECT 1 AS x FROM slot_claims WHERE court_id = ? AND start_at = ?', [court.id, `${date} ${start}:00`]) || !(await job.gate('booking', tpl.key, date)))) continue;
     const price = basePriceOf(venue, court, start);
     const b = {
       userId: tpl.userId, courtId: court.id, startAt: `${date} ${start}:00`, endAt: slotEndAt(venue, date, start), status: tpl.status,
@@ -116,8 +123,14 @@ async function seedBookings(tx) {
   const cfg = seeds.crowd;
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
   const taken = new Set();
+  const crowdDates = new Set();
+  if (job) {
+    for (let d = 0; d <= RULES.bookingWindowDays; d++) if (await job.gate('crowd', 'all', addDays(today, d))) crowdDates.add(addDays(today, d));
+    for (const c of await tx.query('SELECT court_id, start_at FROM slot_claims WHERE start_at >= ?', [`${today} 00:00:00`])) claimed.add(`${c.courtId} ${c.startAt}`);
+  }
   for (const venue of venues) {
     if (venue.id < cfg.firstVenueId || !venue.isActive) continue;
+    if (job && !job.ownerOk(venue.ownerId)) continue;
     const grid = slotGrid(venue);
     const pop = cfg.popularity[0] + rand01(`pop|${today}|${venue.id}`) * (cfg.popularity[1] - cfg.popularity[0]);
     const pendingShare = venue.requiresApproval ? cfg.pendingShare : cfg.pendingShare / 4;
@@ -125,6 +138,7 @@ async function seedBookings(tx) {
       if (!court.isActive) continue;
       for (let d = 0; d <= RULES.bookingWindowDays; d++) {
         const date = addDays(today, d);
+        if (job && !crowdDates.has(date)) continue;
         const table = [0, 6].includes(weekdayOf(date)) ? cfg.hourWeights.weekend : cfg.hourWeights.weekday;
         const future = grid.filter((s) => vnToMs(`${date} ${s}`) > t);
         let filled = 0;
@@ -140,9 +154,11 @@ async function seedBookings(tx) {
           while (taken.has(`${venue.id}|${ci}|${date} ${start}`)) ci = (ci + 1) % cfg.customerIds.length;
           taken.add(`${venue.id}|${ci}|${date} ${start}`);
           const pending = rand01(`st|${key}`) < pendingShare;
+          if (job && pending) continue; // đơn giữ chỗ tự hết hạn sau vài phút, làm mới hằng ngày chỉ để lại đơn hết hạn
           const paid = !pending && rand01(`pay|${key}`) < cfg.paidShare;
           // R3: đơn đã có sân mà chưa trả tiền (sân có VietQR) chỉ đang giữ ô trong hạn chuyển khoản, không tồn tại lâu.
           const awaitingPay = !pending && !paid && !!(venue.bank?.bin && venue.bank?.account);
+          if (job && awaitingPay) continue;
           const holdLeft = 2 + Math.floor(rand01(`hold|${key}`) * (RULES.holdMinutes - 1));
           const createdMin = pending || awaitingPay ? RULES.holdMinutes - holdLeft : 40 + Math.floor(rand01(`new|${key}`) * 4000);
           const startMs = vnToMs(`${date} ${start}:00`);
@@ -158,6 +174,8 @@ async function seedBookings(tx) {
       }
     }
   }
+
+  if (job) return count;
 
   // 3) Danh sách chờ mẫu.
   const waitByKey = {};

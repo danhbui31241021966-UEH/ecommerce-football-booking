@@ -5,6 +5,7 @@ const { addDays, isDate } = require('../lib/time');
 const { badRequest, notFound } = require('../utils/errors');
 const { toBooking, BOOKING_SELECT, findBooking } = require('./bookingCore');
 const { reliabilityOf } = require('./reliability');
+const { fold, sqlFoldD } = require('../utils/fold');
 
 const LIST_LIMIT = 200;
 
@@ -57,6 +58,12 @@ async function bookingDetail(id, viewer) {
   };
 }
 
+/** Kết quả danh sách kèm thông tin cắt: total chỉ đếm khi đầy trang, nên đọc lại tốn thêm một truy vấn đúng lúc cần. */
+async function page(items, count) {
+  const total = items.length < LIST_LIMIT ? items.length : Number((await count()).n);
+  return { items, total, limit: LIST_LIMIT, truncated: total > items.length };
+}
+
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
@@ -75,20 +82,21 @@ async function listBookings({ ownerId = null, status, date, venueId, q } = {}) {
   }
   if (venueId) { where.push('b.venue_id = ?'); params.push(Number(venueId) || 0); }
   if (q) {
-    const like = `%${escapeLike(String(q).slice(0, 80))}%`;
-    where.push('(b.code LIKE ? OR u.full_name LIKE ? OR u.phone LIKE ? OR v.name LIKE ? OR b.walk_in_name LIKE ?)');
+    // Dấu do collation ai_ci bỏ qua; riêng đ/Đ đổi thành d ở cả hai phía.
+    const like = `%${escapeLike(fold(String(q).slice(0, 80)))}%`;
+    where.push(`(${['b.code', 'u.full_name', 'u.phone', 'v.name', 'b.walk_in_name'].map((c) => `${sqlFoldD(c)} LIKE ?`).join(' OR ')})`);
     params.push(like, like, like, like, like);
   }
-  const rows = await db.query(
-    `${BOOKING_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY b.start_at DESC, b.id DESC LIMIT ${LIST_LIMIT}`,
-    params,
-  );
-  return rows.map((b) => toBooking(b, { admin: true }));
+  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const rows = await db.query(`${BOOKING_SELECT} ${clause} ORDER BY b.start_at DESC, b.id DESC LIMIT ${LIST_LIMIT}`, params);
+  const items = rows.map((b) => toBooking(b, { admin: true }));
+  return page(items, () => db.one(`SELECT COUNT(*) AS n FROM bookings b LEFT JOIN users u ON u.id = b.user_id JOIN venues v ON v.id = b.venue_id ${clause}`, params));
 }
 
 async function myBookings(userId) {
   const rows = await db.query(`${BOOKING_SELECT} WHERE b.user_id = ? ORDER BY b.start_at DESC, b.id DESC LIMIT ${LIST_LIMIT}`, [userId]);
-  return rows.map((b) => toBooking(b));
+  const items = rows.map((b) => toBooking(b));
+  return page(items, () => db.one('SELECT COUNT(*) AS n FROM bookings WHERE user_id = ?', [userId]));
 }
 
 module.exports = { bookingDetail, listBookings, myBookings, paymentQr, findBooking, vietQr };

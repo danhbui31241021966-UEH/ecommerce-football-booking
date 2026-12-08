@@ -1,5 +1,5 @@
-// Production sau tunnel công khai: từ chối khởi động khi cấu hình yếu, cổng X-SN-Proxy-Secret, IP khách chỉ tin khi secret đúng,
-// cookie phiên đặt được khi đi qua proxy. Phần chạy tiến trình thật dùng NODE_ENV=production trên CSDL test.
+// Production trong container sau Traefik: từ chối khởi động khi cấu hình yếu, không cần bí mật nào ở request, nghe mọi giao diện,
+// cookie phiên Secure khi proxy báo https, SePay không khóa thì không có webhook. Phần chạy tiến trình thật dùng NODE_ENV=production trên CSDL test.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('net');
@@ -7,42 +7,31 @@ const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const h = require('./helpers');
 const { problems } = require('../src/productionCheck');
-const { proxyGate } = require('../src/middleware/proxy');
 
-const SECRET = 'p'.repeat(40);
-const STRONG = {
-  SESSION_SECRET: 's'.repeat(40), SEPAY_API_KEY: 'sepay-real-key', DB_PASSWORD: 'real-db-pass', PROXY_SECRET: SECRET,
-};
+const STRONG = { SESSION_SECRET: 's'.repeat(40), SEPAY_API_KEY: 'sepay-real-key', DB_PASSWORD: 'real-db-pass' };
 const ROOT = path.join(__dirname, '..');
 
 test.after(() => h.closeAll());
 
-test('kiểm cấu hình production: giá trị mẫu, thiếu, quá ngắn, HOST ngoài localhost', () => {
+test('kiểm cấu hình production: giá trị mẫu, thiếu, quá ngắn; SEPAY_API_KEY không bắt buộc; HOST và PROXY_SECRET không còn là điều kiện', () => {
   assert.deepEqual(problems(STRONG), []);
-  assert.deepEqual(problems({ ...STRONG, HOST: '127.0.0.1' }), []);
-  assert.deepEqual(problems({ ...STRONG, HOST: 'localhost' }), []);
+  assert.deepEqual(problems({ ...STRONG, SEPAY_API_KEY: '' }), []);
+  assert.deepEqual(problems({ ...STRONG, SEPAY_API_KEY: undefined }), []);
+  assert.deepEqual(problems({ ...STRONG, HOST: '0.0.0.0', PROXY_SECRET: undefined }), []);
   const one = (over, re) => {
     const p = problems({ ...STRONG, ...over });
     assert.equal(p.length >= 1, true, JSON.stringify(over));
     assert.match(p.join('\n'), re, JSON.stringify(over));
   };
-  for (const k of ['SESSION_SECRET', 'SEPAY_API_KEY', 'DB_PASSWORD', 'PROXY_SECRET']) one({ [k]: 'change_me_please' }, new RegExp(`${k} vẫn là giá trị mẫu`));
+  for (const k of ['SESSION_SECRET', 'SEPAY_API_KEY', 'DB_PASSWORD']) one({ [k]: 'change_me_please' }, new RegExp(`${k} vẫn là giá trị mẫu`));
   one({ SESSION_SECRET: 'x'.repeat(31) }, /SESSION_SECRET quá ngắn/);
-  one({ PROXY_SECRET: 'x'.repeat(31) }, /PROXY_SECRET quá ngắn/);
   assert.deepEqual(problems({ ...STRONG, SESSION_SECRET: 'x'.repeat(32) }), []);
-  one({ PROXY_SECRET: '' }, /Thiếu PROXY_SECRET/);
   one({ SESSION_SECRET: '' }, /Thiếu SESSION_SECRET/);
-  one({ PROXY_SECRET: undefined }, /Thiếu PROXY_SECRET/);
-  one({ SEPAY_API_KEY: '' }, /Thiếu SEPAY_API_KEY/);
-  one({ HOST: '0.0.0.0' }, /chỉ được nghe ở 127\.0\.0\.1/);
-  one({ HOST: '192.168.1.5' }, /^HOST: /m);
-  assert.doesNotMatch(problems({ ...STRONG, HOST: '192.168.1.5' }).join(''), /192\.168/);
   // DB_PASSWORD rỗng (MySQL local không mật khẩu) không bị coi là mẫu
   assert.deepEqual(problems({ ...STRONG, DB_PASSWORD: '' }), []);
 });
 
-/** Chạy src/server.js thật với NODE_ENV=production. */
-// DB_PASSWORD giữ nguyên của môi trường test để server thật vào được CSDL test.
+/** Chạy src/server.js thật với NODE_ENV=production. DB_PASSWORD giữ nguyên của môi trường test để server thật vào được CSDL test. */
 const env = (over) => ({ ...process.env, NODE_ENV: 'production', HOST: undefined, ...STRONG, DB_PASSWORD: process.env.DB_PASSWORD, ...over });
 
 test('tiến trình production từ chối khởi động (thoát mã 1, nói rõ lý do, không mở cổng) khi cấu hình yếu', () => {
@@ -51,8 +40,6 @@ test('tiến trình production từ chối khởi động (thoát mã 1, nói r�
     [{ SEPAY_API_KEY: 'change_me_sepay_api_key' }, /SEPAY_API_KEY vẫn là giá trị mẫu/],
     [{ DB_PASSWORD: 'change_me' }, /DB_PASSWORD vẫn là giá trị mẫu/],
     [{ SESSION_SECRET: 'ngan' }, /SESSION_SECRET quá ngắn/],
-    [{ PROXY_SECRET: '' }, /Thiếu PROXY_SECRET/],
-    [{ HOST: '0.0.0.0' }, /chỉ được nghe ở 127\.0\.0\.1/],
   ]) {
     const r = spawnSync(process.execPath, ['src/server.js'], { cwd: ROOT, env: env({ ...over, PORT: '0' }), encoding: 'utf8', timeout: 20000 });
     assert.equal(r.status, 1, `${JSON.stringify(over)} → ${r.status} ${r.stderr}`);
@@ -62,61 +49,18 @@ test('tiến trình production từ chối khởi động (thoát mã 1, nói r�
   }
 });
 
-test('cổng proxy (middleware): thiếu/sai secret bị chặn 404 trống; đúng thì đi tiếp, đặt IP khách và https', () => {
-  const gate = proxyGate(() => SECRET);
-  const run = (headers) => {
-    const req = { headers: { ...headers }, ip: '10.0.0.1', get: (k) => headers[k] };
-    const res = { code: null, status(c) { this.code = c; return this; }, type() { return this; }, send(b) { this.body = b; } };
-    let nexted = false;
-    gate(req, res, () => { nexted = true; });
-    return { req, res, nexted };
-  };
-  for (const bad of [{}, { 'X-SN-Proxy-Secret': '' }, { 'X-SN-Proxy-Secret': 'sai' }, { 'X-SN-Proxy-Secret': SECRET + 'x' }, { 'X-SN-Proxy-Secret': SECRET.slice(1) }]) {
-    const r = run({ ...bad, 'X-SN-Client-IP': '203.0.113.9' });
-    assert.deepEqual([r.nexted, r.res.code, r.res.body], [false, 404, 'Not Found'], JSON.stringify(bad));
-    assert.equal(r.req.ip, '10.0.0.1', 'IP từ header không được tin khi secret sai');
-  }
-  const ok = run({ 'X-SN-Proxy-Secret': SECRET, 'X-SN-Client-IP': '203.0.113.9' });
-  assert.deepEqual([ok.nexted, ok.req.ip, ok.req.headers['x-forwarded-proto']], [true, '203.0.113.9', 'https']);
-  assert.equal(run({ 'X-SN-Proxy-Secret': SECRET, 'X-SN-Client-IP': '2001:db8::1' }).req.ip, '2001:db8::1');
-  for (const junk of ['', 'khong-phai-ip', '1.2.3.4, 5.6.7.8', '999.1.1.1']) assert.equal(run({ 'X-SN-Proxy-Secret': SECRET, 'X-SN-Client-IP': junk }).req.ip, '10.0.0.1', junk);
-  // chưa cấu hình secret: chặn hết, kể cả header rỗng
-  const none = proxyGate(() => '');
-  const res = { status(c) { this.code = c; return this; }, type() { return this; }, send() {} };
-  none({ headers: {}, get: () => '' }, res, () => assert.fail('không được cho qua'));
-  assert.equal(res.code, 404);
-});
-
-test('app production có proxySecret: thiếu/sai secret → 404 trống mọi đường dẫn; đúng thì API chạy, dev vẫn 404, webhook không khóa 401, mode.js đúng', async () => {
-  await h.loadDemo();
-  const app = await h.startApp({ production: true, proxySecret: SECRET });
+test('webhook SePay chỉ có khi dựng app lúc đã có khóa: không khóa thì 404 như đường dẫn lạ, có khóa thì 401 với khóa sai', async () => {
+  // Có phiên + CSRF hợp lệ: nếu route không được gắn thì mới tới được 404 chung của API (không có CSRF thì 403 trước cả 404).
+  const off = await h.startApp({ sepayWebhook: false });
+  const on = await h.startApp({ sepayWebhook: true });
   try {
-    const call = (p, headers = {}, init = {}) => fetch(app.base + p, { headers, ...init });
-    for (const p of ['/api/venues', '/api/dev/state', '/api/webhooks/sepay', '/js/mode.js', '/', '/index.html']) {
-      for (const headers of [{}, { 'X-SN-Proxy-Secret': 'sai' }]) {
-        const r = await call(p, headers);
-        assert.equal(r.status, 404, p);
-        assert.equal(await r.text(), 'Not Found');
-      }
-    }
-    const good = { 'X-SN-Proxy-Secret': SECRET };
-    const v = await call('/api/venues', good);
-    assert.equal(v.status, 200);
-    assert.ok((await v.json()).venues.length > 0);
-    const dev = await call('/api/dev/state', good);
-    assert.deepEqual([dev.status, await dev.json()], [404, { error: 'API không tồn tại' }]);
-    const hook = await call('/api/webhooks/sepay', { ...good, 'Content-Type': 'application/json' }, { method: 'POST', body: JSON.stringify({ id: 'x', transferType: 'in', transferAmount: 1, content: 'SN00001' }) });
-    assert.equal(hook.status, 401);
-    const mode = await (await call('/js/mode.js', good)).text();
-    assert.match(mode, /SERVED_BY_API = true/);
-    assert.match(mode, /DEV_TOOLS = false/);
-    // webhook có khóa SePay đúng nhưng không qua proxy: vẫn bị chặn (chỉ Function mới tới được)
-    process.env.SEPAY_API_KEY = 'k';
-    const direct = await call('/api/webhooks/sepay', { Authorization: 'Apikey k', 'Content-Type': 'application/json' }, { method: 'POST', body: '{}' });
-    assert.equal(direct.status, 404);
+    const a = await off.agent().post('/api/webhooks/sepay', {});
+    assert.deepEqual([a.status, a.body], [404, { error: 'API không tồn tại' }]);
+    const b = await on.agent().post('/api/webhooks/sepay', {});
+    assert.equal(b.status, 401);
   } finally {
-    delete process.env.SEPAY_API_KEY;
-    await app.close();
+    await off.close();
+    await on.close();
   }
 });
 
@@ -129,54 +73,108 @@ async function freePort() {
   });
 }
 
-test('server production thật: cookie phiên Secure đặt được qua proxy (không cần X-Forwarded-Proto); giới hạn đăng nhập tính theo IP khách trong X-SN-Client-IP', async () => {
-  await h.loadDemo();
+async function runServer(over) {
   const port = await freePort();
-  const child = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env: env({ PORT: String(port) }), stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '';
-  child.stdout.on('data', (d) => (out += d));
-  child.stderr.on('data', (d) => (out += d));
+  const child = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env: env({ PORT: String(port), ...over }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const log = { out: '' };
+  child.stdout.on('data', (d) => (log.out += d));
+  child.stderr.on('data', (d) => (log.out += d));
+  for (let i = 0; i < 100 && !/chạy tại/.test(log.out); i += 1) await new Promise((r) => setTimeout(r, 100));
+  assert.match(log.out, /chạy tại/, log.out);
+  const stop = async () => { child.kill('SIGTERM'); await new Promise((r) => child.on('exit', r)); };
+  return { base: `http://127.0.0.1:${port}`, log, stop };
+}
+
+test('server production thật, không có PROXY_SECRET, HOST=0.0.0.0, không có SEPAY_API_KEY: request thường vào được, dev và webhook 404, log SePay đúng một dòng', async () => {
+  await h.loadDemo();
+  const s = await runServer({ HOST: '0.0.0.0', SEPAY_API_KEY: undefined });
   try {
-    for (let i = 0; i < 100 && !/chạy tại/.test(out); i += 1) await new Promise((r) => setTimeout(r, 100));
-    assert.match(out, /chạy tại/, out);
-    const base = `http://127.0.0.1:${port}`;
-    const via = (ip) => ({ 'X-SN-Proxy-Secret': SECRET, 'X-SN-Client-IP': ip });
-    // không secret: chặn; thẳng vào cổng bằng IP LAN không có ý nghĩa vì chỉ nghe loopback
-    assert.equal((await fetch(`${base}/api/venues`)).status, 404);
-    { const r = await fetch(`${base}/api/venues`, { headers: via('203.0.113.1') }); assert.equal(r.status, 200, out + (await r.text())); }
-    // phiên + CSRF qua proxy
-    const first = await fetch(`${base}/api/auth/csrf`, { headers: via('203.0.113.1') });
+    const meta = await fetch(`${s.base}/api/meta`);
+    assert.equal(meta.status, 200);
+    assert.ok((await fetch(`${s.base}/api/venues`).then((r) => r.json())).venues.length > 0);
+    assert.equal((await fetch(`${s.base}/api/dev/state`)).status, 404);
+    const first = await fetch(`${s.base}/api/auth/csrf`, { headers: { 'X-Forwarded-Proto': 'https' } });
+    const cookie = first.headers.getSetCookie().find((c) => c.startsWith('fb.sid=')).split(';')[0];
+    const hook = await fetch(`${s.base}/api/webhooks/sepay`, { method: 'POST', headers: { 'X-Forwarded-Proto': 'https', 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': (await first.json()).csrfToken }, body: '{}' });
+    assert.equal(hook.status, 404);
+    const mode = await (await fetch(`${s.base}/js/mode.js`)).text();
+    assert.match(mode, /SERVED_BY_API = true/);
+    assert.match(mode, /DEV_TOOLS = false/);
+    assert.equal((s.log.out.match(/SEPAY_API_KEY chưa đặt/g) || []).length, 1, s.log.out);
+    assert.equal((meta.headers.get('x-powered-by')), null);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('server production thật có SEPAY_API_KEY: webhook được gắn (khóa sai 401) và không có dòng log tắt webhook', async () => {
+  await h.loadDemo();
+  const s = await runServer({ SEPAY_API_KEY: 'a-real-key-for-test' });
+  try {
+    const r = await fetch(`${s.base}/api/webhooks/sepay`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sai' }, body: '{}' });
+    assert.equal(r.status, 401);
+    assert.doesNotMatch(s.log.out, /SEPAY_API_KEY chưa đặt/);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('production sau một proxy: cookie phiên Secure khi proxy báo https; đăng nhập đúng qua proxy cũng Secure', async () => {
+  await h.loadDemo();
+  const s = await runServer({});
+  try {
+    const behindProxy = { 'X-Forwarded-Proto': 'https' };
+    const first = await fetch(`${s.base}/api/auth/csrf`, { headers: behindProxy });
     const setCookie = first.headers.getSetCookie().find((c) => c.startsWith('fb.sid='));
     assert.ok(setCookie, 'cookie phiên phải được đặt');
     assert.match(setCookie, /Secure/i);
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /SameSite=Lax/i);
-    assert.doesNotMatch(setCookie, /Domain=/i, 'cookie host-only (first-party trên VPS)');
+    assert.doesNotMatch(setCookie, /Domain=/i, 'cookie host-only');
     const cookie = setCookie.split(';')[0];
     const { csrfToken } = await first.json();
-    const login = (ip, email = 'khong-co@test.local') => fetch(`${base}/api/auth/login`, {
-      method: 'POST',
-      headers: { ...via(ip), 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
-      body: JSON.stringify({ email, password: 'sai-mat-khau' }),
-    });
-    for (let i = 0; i < 30; i += 1) assert.equal((await login('203.0.113.50')).status, 401, `lần ${i + 1}`);
-    assert.equal((await login('203.0.113.50')).status, 429, 'IP khách A bị giới hạn sau 30 lần');
-    assert.equal((await login('203.0.113.51')).status, 401, 'IP khách B không bị khóa theo A');
-    // IP trong header khi secret sai không được tin: không secret thì chưa tới được route
-    const spoof = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'X-SN-Client-IP': '203.0.113.99', 'Content-Type': 'application/json' }, body: '{}' });
-    assert.equal(spoof.status, 404);
-    // đăng nhập đúng qua proxy: phiên mới cũng Secure
     const email = `prod-${Date.now()}@test.local`;
     await h.makeUser({ email });
-    const ok = await fetch(`${base}/api/auth/login`, {
+    const ok = await fetch(`${s.base}/api/auth/login`, {
       method: 'POST',
-      headers: { ...via('203.0.113.77'), 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
-      body: JSON.stringify({ email, password: 'Matkhau@123' }),
+      headers: { ...behindProxy, 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ identifier: email, password: 'Matkhau@123' }),
     });
-    assert.equal(ok.status, 200, out + (await ok.clone().text()));
+    assert.equal(ok.status, 200, s.log.out + (await ok.clone().text()));
     assert.match(ok.headers.getSetCookie().find((c) => c.startsWith('fb.sid=')) || '', /Secure/i);
   } finally {
-    child.kill('SIGTERM');
-    await new Promise((r) => child.on('exit', r));
+    await s.stop();
+  }
+});
+
+test('giới hạn đăng nhập theo IP dùng địa chỉ khách do proxy báo: một IP bị chặn không kéo theo IP khác', async () => {
+  await h.loadDemo();
+  const s = await runServer({ AUTH_IP_LIMIT: '3' });
+  try {
+    const tryLogin = async (ip) => {
+      const first = await fetch(`${s.base}/api/auth/csrf`, { headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip } });
+      const cookie = first.headers.getSetCookie().find((c) => c.startsWith('fb.sid=')).split(';')[0];
+      const { csrfToken } = await first.json();
+      return fetch(`${s.base}/api/auth/login`, { method: 'POST', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip, 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken }, body: JSON.stringify({ identifier: `${ip}@x.local`, password: 'sai-mat-khau-1' }) });
+    };
+    for (let i = 0; i < 3; i += 1) assert.equal((await tryLogin('203.0.113.1')).status, 401);
+    assert.equal((await tryLogin('203.0.113.1')).status, 429);
+    assert.equal((await tryLogin('203.0.113.2')).status, 401);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('làm mới dữ liệu mẫu theo hẹn giờ chỉ chạy khi bật SAMPLE_REFRESH ở production và ghi đúng một dòng tóm tắt', async () => {
+  await h.loadDemo();
+  const off = await runServer({});
+  const on = await runServer({ SAMPLE_REFRESH: 'true' });
+  try {
+    for (let i = 0; i < 300 && !/Làm mới dữ liệu mẫu/.test(on.log.out); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.equal((on.log.out.match(/Làm mới dữ liệu mẫu:/g) || []).length, 1, on.log.out);
+    assert.doesNotMatch(off.log.out, /Làm mới dữ liệu mẫu/);
+  } finally {
+    await on.stop();
+    await off.stop();
   }
 });

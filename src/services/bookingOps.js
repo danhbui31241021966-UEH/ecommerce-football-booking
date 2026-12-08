@@ -250,6 +250,7 @@ function sweep() {
     }
     await require('./matchOps').sweepMatches();
     await require('./requestOps').sweepRequests();
+    await require('./transfers').sweepTransfers();
   })().finally(() => {
     running = null;
   });

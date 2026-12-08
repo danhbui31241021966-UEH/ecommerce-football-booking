@@ -1,21 +1,13 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const rateLimit = require('express-rate-limit');
 const { db, isDuplicate } = require('../db');
 const clock = require('../clock');
 const v = require('../utils/validate');
 const { HttpError, badRequest, conflict, unauthorized, forbidden } = require('../utils/errors');
 const { issueToken, ensureToken } = require('../middleware/csrf');
+const { perIp, perIdentifierFailures } = require('../middleware/auth-limit');
 
 const router = express.Router();
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === 'test' ? 10000 : 30,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Thử quá nhiều lần, vui lòng đợi 15 phút' },
-});
 
 const publicUser = (u) => u && { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, role: u.role };
 
@@ -39,7 +31,7 @@ router.get('/me', (req, res) => {
   res.json({ user: publicUser(req.user) });
 });
 
-router.post('/register', authLimiter, async (req, res) => {
+router.post('/register', perIp, async (req, res) => {
   // Gắn tên ô vào lỗi để trang đưa con trỏ tới đúng ô sai (thứ tự kiểm = thứ tự các ô trên form).
   const atField = (field, check) => {
     try {
@@ -72,7 +64,7 @@ router.post('/register', authLimiter, async (req, res) => {
   res.status(201).json({ user: { id, fullName, email, phone, role: 'customer' } });
 });
 
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', perIp, perIdentifierFailures, async (req, res) => {
   const password = String(req.body.password || '');
   const identifier = String(req.body.identifier ?? req.body.email ?? '').trim();
   if (!identifier || !password) throw badRequest('Vui lòng nhập số điện thoại hoặc email và mật khẩu');
