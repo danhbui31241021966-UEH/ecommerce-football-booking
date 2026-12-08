@@ -36,7 +36,23 @@ node scripts/trial-proxy.mjs 3041 3040   # xem ghi chú dưới
 
 Ghi chú về tunnel: ở production cookie phiên là `Secure`, chỉ được đặt khi proxy phía trước báo `X-Forwarded-Proto: https`. Tunnel không phải proxy, nên khi vào thử phải đi qua `scripts/trial-proxy.mjs` (thêm đúng header đó, như Traefik sẽ làm). Dùng `U=http://127.0.0.1:3041`.
 
-Cập nhật bản mới: commit, rồi `build` và `api` (dữ liệu nằm ở volume nên không đổi; `db`, `init` không chạy lại). Kiểm nhanh: `ADMIN_PASSWORD=... U=http://127.0.0.1:3041 node scripts/trial-check.mjs`.
+### Cập nhật bản mới (DB đã có dữ liệu)
+
+```bash
+git commit ...                    # cây git phải sạch
+bash scripts/vps.sh build
+bash scripts/vps.sh upgrade       # = backup-now + migrate + api
+```
+
+`db`, `init` không chạy lại; dữ liệu nằm ở volume. Schema đổi bằng các bước thêm trong `db/migrations/*.sql` (chỉ thêm, chạy lại không đổi gì), tên các bước đã áp ghi ở bảng `schema_migrations`. `migrate` chạy `node scripts/db-migrate.js` trong image mới; `bash scripts/vps.sh migrate` riêng lẻ cũng được, và `GGO_MIGRATE_ARGS=--status` chỉ báo còn thiếu bước nào (thoát 1 nếu thiếu).
+
+Nếu quên `migrate` (DB cũ hơn mã): `ggo-api` ở production **không khởi động**, thoát mã 1 với thông báo "schema DB chưa tới bản mã cần" kèm lệnh `db-migrate` — thay vì chạy lên rồi trả 500 rải rác. Container dừng, DB không bị đụng; chạy `migrate` rồi `api` lại.
+
+Đã thử trên bản thử với DB có dữ liệu: sao lưu trước (73 KB), 4 bước được áp, số dòng mọi bảng không giảm (chỉ thêm bảng `schema_migrations` 4 dòng và cột `users.email_verified_at`), đơn #1120 và #1127 còn nguyên, chạy `migrate` lần hai báo "schema đã đủ" và không đổi gì.
+
+Kiểm nhanh: `ADMIN_PASSWORD=... U=http://127.0.0.1:3041 node scripts/trial-check.mjs`.
+
+Healthcheck của `ggo-api` đặt khi chạy: kiểm mỗi 3 giây (timeout 3 giây, 3 lần hỏng thì unhealthy, chờ khởi động 2 giây). Đo thực tế từ `docker run` đến healthy: khoảng 5,7–5,8 giây (`vps.sh api` in con số này). Hệ quả: Traefik bỏ qua container chưa healthy, nên khi đã bật `GGO_TRAEFIK=1`, mỗi lần thay bản có khoảng ~6 giây request rơi về `ggo-static` (bản mock) rồi mới về lại backend.
 
 ## 3. Sao lưu và phục hồi
 
@@ -52,7 +68,9 @@ Cập nhật bản mới: commit, rồi `build` và `api` (dữ liệu nằm ở
 
 ## 5. Bước chuyển sang Traefik (chưa áp dụng)
 
-`ggo-static` và `ggo-mail` đang có router riêng cho `Host(\`ggo.srv1741374.hstgr.cloud\`)`. Traefik chạy ở mạng host nên chạm được IP của container trong `ggo-net`; không cần nối mạng nào của Traefik. Việc cần làm là tạo lại `ggo-api` với nhãn (nhãn không thêm được vào container đang chạy). Thêm vào `docker run` của `api` trong `scripts/vps.sh`:
+Công tắc là một biến: `GGO_TRAEFIK=1 bash scripts/vps.sh api` tạo lại `ggo-api` kèm nhãn dưới đây; không đặt biến thì không có nhãn (cũng là đường lùi về mock). Xem trước không đụng VPS: `GGO_DRY_RUN=1 GGO_TRAEFIK=1 bash scripts/vps.sh api` in script sẽ chạy. Đã so nhãn dry-run với `docker inspect ggo-static`: cùng khóa `enable`, `entrypoints=websecure`, `rule=Host(...)`, `tls.certresolver=letsencrypt`, `loadbalancer.server.port`; khác ở tên router/service (`ggo-api` thay `ggo`), cổng 3000 thay 8080, và thêm `priority=50`. Phần chạy thật với Traefik **chưa được thử**.
+
+`ggo-static` và `ggo-mail` đang có router riêng cho `Host(\`ggo.srv1741374.hstgr.cloud\`)`. Traefik chạy ở mạng host nên chạm được IP của container trong `ggo-net`; không cần nối mạng nào của Traefik. Nhãn không thêm được vào container đang chạy nên phải tạo lại. Nhãn mà công tắc thêm:
 
 ```
 --label traefik.enable=true
@@ -69,13 +87,21 @@ Sau khi chuyển, tắt tunnel/proxy thử, và nhớ `MAIL_ALLOWED_ORIGINS` c�
 
 ## 6. Lùi về bản mock
 
-Bỏ `ggo-api` khỏi đường đi: `docker rm -f ggo-api` (hoặc bỏ nhãn Traefik của nó); router `ggo` của `ggo-static` lại nhận mọi request. DB và sao lưu giữ nguyên (`ggo-db`, `ggo-backup` vẫn chạy hoặc `down` tùy ý). Không cần đụng `ggo-static`.
+Bỏ `ggo-api` khỏi đường đi: chạy lại `bash scripts/vps.sh api` không có `GGO_TRAEFIK` (không nhãn), hoặc `docker rm -f ggo-api`; router `ggo` của `ggo-static` lại nhận mọi request. DB và sao lưu giữ nguyên (`ggo-db`, `ggo-backup` vẫn chạy hoặc `down` tùy ý). Không cần đụng `ggo-static`.
 
 ## 7. Mail
 
 `ggo-api` tự gửi mail trong tiến trình (xác nhận email và 3 thư thông báo đặt sân), dùng lại `src/mail` (token, mẫu thư, giới hạn, SMTP); không gọi vòng qua `ggo-mail` hay trình duyệt, nên đổi máy hay đổi trình duyệt vẫn đúng. Trạng thái xác nhận nằm ở `users.email_verified_at`. `ggo-mail` và bản mock vẫn chạy như cũ (đường lùi).
 
 Biến môi trường (tên và ý nghĩa ở `.env.example`): `MAIL_TRANSPORT=smtp`, `MAIL_TOKEN_SECRET`, `MAIL_PUBLIC_ORIGIN` (https, đúng host công khai), `SMTP_USER`, `SMTP_PASS`, tùy chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `MAIL_IP_VERIFY_LIMIT`, `MAIL_DAILY_LIMIT`, `MAIL_DAILY_VERIFY_LIMIT`. Bí mật đọc từ file bằng `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE`, mount chỉ đọc đúng tệp cần dùng (dùng chung nguồn `/opt/ggo-mail/*` được, đừng sao chép). Không đặt `MAIL_TRANSPORT` thì mail tắt (đăng ký không đòi email).
+
+Bật trên VPS: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail` vào `/run/ggo-mail` và nạp `/opt/ggo-api/api.env` (chmod 600, không nằm trong repo) gồm `MAIL_TRANSPORT=smtp`, `MAIL_PUBLIC_ORIGIN`, `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` (trỏ `/run/ggo-mail/...`), `MAIL_DAILY_LIMIT=100`, `MAIL_DAILY_VERIFY_LIMIT=60`. Ứng dụng tự đọc `*_FILE` của mail; `entrypoint.sh` **không** được đọc hộ các biến này (đặt cả `X` lẫn `X_FILE` là lỗi, container không lên). Dấu hiệu bật đúng: log có `mail: SMTP sẵn sàng`, `/api/meta` có `mailEnabled:true`. Đã kiểm trên bản thử mà không gửi thư nào.
+
+Hạn mức ngày: Gmail 500 thư/ngày cho một tài khoản, mà `ggo-api` và `ggo-mail` dùng chung tài khoản nhưng đếm riêng. `ggo-mail` giữ mặc định 400 (xác nhận 250), nên `ggo-api` đặt 100 → tổng 400 + 100 = 500, vừa đúng trần; để mặc định cả hai là 800, vượt trần. Đổi một bên thì phải chỉnh bên kia.
+
+## 8. `/mock/` không còn do Express phục vụ
+
+Bản backend không phục vụ `/mock/*.json` (trước đây lộ danh sách tài khoản mẫu, gồm email quản trị). Chỉ `js/api-mock.js` đọc các tệp đó và chỉ được nạp ở chế độ mock; chế độ backend không cần. Máy chủ prototype và bản tĩnh (`ggo-static`) vẫn phục vụ `/mock/`.
 
 Hành vi vận hành cần biết: thư gửi qua hàng đợi trong RAM (tối đa 200, 5 kết nối SMTP song song), nên yêu cầu của người dùng trả lời ngay; SMTP hỏng thì thao tác đặt sân vẫn thành công, lỗi chỉ hiện trong log dạng `mail: send_failed code=...` (không có token hay mật khẩu), và lúc khởi động có dòng `mail: SMTP sẵn sàng` hoặc `mail: SMTP không dùng được code=...`. Khởi động lại server thì thư đang xếp hàng mất (thông báo trong web vẫn còn). Giới hạn đếm trong RAM nên cũng về 0 khi khởi động lại.
 
