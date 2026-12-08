@@ -2,7 +2,7 @@
 # MySQL dùng một lần trên VPS cho npm test / e2e trên backend thật. Chỉ đụng tên ggo-test-*.
 #   scripts/test-env.sh up      dựng ggo-test-mysql (bind 127.0.0.1 trên VPS) + SSH tunnel local; ghi e2e/out/test-env.env (mật khẩu ngẫu nhiên, đã ignore)
 #   scripts/test-env.sh api     container ggo-test-api (node) cùng mạng với MySQL, chép mã nguồn hiện tại + npm ci
-#   scripts/test-env.sh test    chạy npm test trong ggo-test-api
+#   scripts/test-env.sh test [tests/x.test.js ...]   chạy npm test trong ggo-test-api
 #   scripts/test-env.sh serve   (GGO_SERVE_DEV=false tắt công cụ dev; GGO_SERVE_ENV=test bỏ giới hạn đăng nhập 30 lần/15 phút/IP; mặc định development) nạp lại schema + dữ liệu mẫu, chạy Express trong ggo-test-api, tunnel HTTP về máy
 #   scripts/test-env.sh down    dọn sạch: tunnel, container, mạng ggo-test-*; xóa tệp env
 #   scripts/test-env.sh status
@@ -59,7 +59,7 @@ api)
   echo "sẵn sàng: test | serve"
   ;;
 test)
-  $SSH "docker exec $API npm test"
+  shift; $SSH "docker exec $API npm test -- $*"
   ;;
 serve)
   $SSH "docker exec -e GGO_SERVE_ENV=${GGO_SERVE_ENV:-development} -e GGO_SERVE_DEV=${GGO_SERVE_DEV:-true} $API sh -c 'if [ -f /tmp/api.pid ]; then kill \$(cat /tmp/api.pid) 2>/dev/null; fi; node scripts/db-init.js && node scripts/db-seed.js && (ENABLE_DEV_ROUTES=\$GGO_SERVE_DEV NODE_ENV=\$GGO_SERVE_ENV nohup node src/server.js >/tmp/api.log 2>&1 & echo \$! >/tmp/api.pid)'"

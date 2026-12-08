@@ -17,6 +17,7 @@ const app = createApp();
 
 const server = app.listen(config.port, config.host, () => {
   console.log(`GGO chạy tại http://localhost:${config.port}`);
+  if (!config.sepayApiKey) console.log('SEPAY_API_KEY chưa đặt: webhook SePay tắt, chủ sân ghi nhận tiền bằng tay.');
 });
 
 // Hết hạn giữ chỗ / lượt giữ quyền đặt cũng được quét định kỳ (mỗi request còn tự quét), để thông báo không chờ tới khi có người gọi API.
