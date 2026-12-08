@@ -44,6 +44,11 @@ function syncUrl() {
 }
 
 function render() {
+  // Liên kết tới một lịch đặt không thuộc sân đang xem (của sân khác, hoặc không có): chỉ nói không tìm thấy, không hiện danh sách khác.
+  if (state.id && !all.some((b) => b.id === state.id)) {
+    content.innerHTML = `<div class="empty"><p>Không tìm thấy lịch đặt này trong sân bạn đang xem.</p><button class="btn btn-primary" type="button" data-clear-id>Xem tất cả lịch đặt</button></div>`;
+    return;
+  }
   const base = baseFiltered();
   const pick = CHIPS.find((c) => c[0] === state.status) || CHIPS[0];
   const rows = base.filter(pick[2]).sort((a, b) => {
