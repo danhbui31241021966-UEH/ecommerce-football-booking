@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# MySQL dùng một lần trên VPS cho npm test / e2e trên backend thật. Chỉ đụng tên ggo-test-*.
+# MySQL dùng một lần trên VPS cho npm test / e2e trên backend thật. Chỉ đụng đúng tên của bản mình (mặc định ggo-test-mysql/-api/-net).
+#   Hai người dùng cùng lúc: mỗi người đặt GGO_TEST_NAME=<tên> (ra ggo-test-<tên>-mysql/-api/-net) cùng bộ cổng riêng
+#   (GGO_TEST_VPS_DB_PORT, GGO_TEST_VPS_API_PORT, GGO_TEST_DB_PORT, GGO_TEST_API_PORT); down và status chỉ đụng bản của mình.
 #   scripts/test-env.sh up      dựng ggo-test-mysql (bind 127.0.0.1 trên VPS) + SSH tunnel local; ghi e2e/out/test-env.env (mật khẩu ngẫu nhiên, đã ignore)
 #   scripts/test-env.sh api     container ggo-test-api (node) cùng mạng với MySQL, chép mã nguồn hiện tại + npm ci
 #   scripts/test-env.sh test [tests/x.test.js ...]   chạy npm test trong ggo-test-api
@@ -10,11 +12,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS=${GGO_TEST_VPS:-root@srv1741374.hstgr.cloud}
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=15 $VPS"
-NET=ggo-test-net MYSQL=ggo-test-mysql API=ggo-test-api
+NAME=${GGO_TEST_NAME:-}
+case "$NAME" in *[!a-z0-9]*) echo 'GGO_TEST_NAME chỉ gồm a-z và 0-9'; exit 2 ;; esac
+P=ggo-test${NAME:+-$NAME}
+NET=$P-net MYSQL=$P-mysql API=$P-api
 VPS_DB_PORT=${GGO_TEST_VPS_DB_PORT:-3307} LOCAL_DB_PORT=${GGO_TEST_DB_PORT:-33307}
 VPS_API_PORT=${GGO_TEST_VPS_API_PORT:-3308} LOCAL_API_PORT=${GGO_TEST_API_PORT:-3009}
-ENVF=e2e/out/test-env.env
-PIDS=e2e/out/test-env.pids
+ENVF=e2e/out/test-env${NAME:+-$NAME}.env
+PIDS=e2e/out/test-env${NAME:+-$NAME}.pids
 mkdir -p e2e/out
 exec </dev/null # ssh không được đọc stdin của shell gọi (treo khi chạy từ công cụ không có tty)
 
@@ -69,11 +74,11 @@ serve)
   ;;
 down)
   if [ -f $PIDS ]; then while read -r p; do if [ -n "$p" ]; then kill "$p" 2>/dev/null || true; fi; done < $PIDS; rm -f $PIDS; fi
-  $SSH "docker rm -f -v $API $MYSQL >/dev/null 2>&1; docker network rm $NET >/dev/null 2>&1; docker ps -a --format '{{.Names}}' | grep '^ggo-test-' || echo 'không còn ggo-test-*'"
+  $SSH "docker rm -f -v $API $MYSQL >/dev/null 2>&1; docker network rm $NET >/dev/null 2>&1; docker ps -a --format '{{.Names}}' | grep -x -e $MYSQL -e $API || echo 'không còn container của bản $P'"
   rm -f $ENVF
   ;;
 status)
-  $SSH "docker ps -a --filter name=ggo-test- --format '{{.Names}} {{.Status}} {{.Ports}}'; docker network ls --filter name=ggo-test- --format 'net {{.Name}}'"
+  $SSH "docker ps -a --filter name=^/$MYSQL\$ --filter name=^/$API\$ --format '{{.Names}} {{.Status}} {{.Ports}}'; docker network ls --filter name=^$NET\$ --format 'net {{.Name}}'"
   lsof -nP -iTCP:$LOCAL_DB_PORT -iTCP:$LOCAL_API_PORT -sTCP:LISTEN 2>/dev/null || true
   ;;
 *) sed -n 2,9p "$0"; exit 2 ;;
