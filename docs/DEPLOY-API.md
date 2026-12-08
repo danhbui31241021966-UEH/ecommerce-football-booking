@@ -71,9 +71,13 @@ Sau khi chuyển, tắt tunnel/proxy thử, và nhớ `MAIL_ALLOWED_ORIGINS` c�
 
 Bỏ `ggo-api` khỏi đường đi: `docker rm -f ggo-api` (hoặc bỏ nhãn Traefik của nó); router `ggo` của `ggo-static` lại nhận mọi request. DB và sao lưu giữ nguyên (`ggo-db`, `ggo-backup` vẫn chạy hoặc `down` tùy ý). Không cần đụng `ggo-static`.
 
-## 7. Mail (chưa bật)
+## 7. Mail
 
-`ggo-mail` đọc bí mật SMTP từ `/opt/ggo-mail/{smtp-user,smtp-pass,token-secret}` (chmod 600, uid 1000, mount chỉ đọc vào `/run/ggo-mail`, biến `*_FILE`). Khi `ggo-api` gọi dịch vụ mail, đọc cùng nguồn đó bằng mount chỉ đọc đúng tệp cần dùng (đừng sao chép bí mật); biến không bí mật đặt trong `/opt/ggo-api/api.env`. Chưa có gì được cấu hình cho mail ở `ggo-api`.
+`ggo-api` tự gửi mail trong tiến trình (xác nhận email và 3 thư thông báo đặt sân), dùng lại `src/mail` (token, mẫu thư, giới hạn, SMTP); không gọi vòng qua `ggo-mail` hay trình duyệt, nên đổi máy hay đổi trình duyệt vẫn đúng. Trạng thái xác nhận nằm ở `users.email_verified_at`. `ggo-mail` và bản mock vẫn chạy như cũ (đường lùi).
+
+Biến môi trường (tên và ý nghĩa ở `.env.example`): `MAIL_TRANSPORT=smtp`, `MAIL_TOKEN_SECRET`, `MAIL_PUBLIC_ORIGIN` (https, đúng host công khai), `SMTP_USER`, `SMTP_PASS`, tùy chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `MAIL_IP_VERIFY_LIMIT`, `MAIL_DAILY_LIMIT`, `MAIL_DAILY_VERIFY_LIMIT`. Bí mật đọc từ file bằng `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE`, mount chỉ đọc đúng tệp cần dùng (dùng chung nguồn `/opt/ggo-mail/*` được, đừng sao chép). Không đặt `MAIL_TRANSPORT` thì mail tắt (đăng ký không đòi email).
+
+Hành vi vận hành cần biết: thư gửi qua hàng đợi trong RAM (tối đa 200, 5 kết nối SMTP song song), nên yêu cầu của người dùng trả lời ngay; SMTP hỏng thì thao tác đặt sân vẫn thành công, lỗi chỉ hiện trong log dạng `mail: send_failed code=...` (không có token hay mật khẩu), và lúc khởi động có dòng `mail: SMTP sẵn sàng` hoặc `mail: SMTP không dùng được code=...`. Khởi động lại server thì thư đang xếp hàng mất (thông báo trong web vẫn còn). Giới hạn đếm trong RAM nên cũng về 0 khi khởi động lại.
 
 ## 8. Giới hạn đã biết
 
