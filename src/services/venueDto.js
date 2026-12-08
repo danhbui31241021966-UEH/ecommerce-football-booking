@@ -1,6 +1,7 @@
 // Đổi cụm sân đã chuẩn hóa sang kiểu dữ liệu của contract (PRD mục 7): Venue, VenueDetail, availableSlots.
 const { CANCEL_POLICY_TEXT } = require('../rules');
 const { hmToMin } = require('../lib/time');
+const { fold } = require('../utils/fold');
 const { slotGrid } = require('./slotGrid');
 const { slotInfo, loadOccupancy } = require('./schedule');
 
@@ -68,8 +69,7 @@ function venueMatches(v, params) {
   if (!v.isActive) return false;
   if (params.district && v.district !== params.district) return false;
   if (params.q) {
-    const q = String(params.q).toLowerCase();
-    if (!`${v.name} ${v.address} ${v.district}`.toLowerCase().includes(q)) return false;
+    if (!fold(`${v.name} ${v.address} ${v.district}`).includes(fold(params.q))) return false;
   }
   const cs = v.courts.filter(courtFilter(params));
   if (!cs.length) return false;
