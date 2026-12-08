@@ -146,3 +146,21 @@ test('production sau một proxy: cookie phiên Secure khi proxy báo https; đ�
     await s.stop();
   }
 });
+
+test('giới hạn đăng nhập theo IP dùng địa chỉ khách do proxy báo: một IP bị chặn không kéo theo IP khác', async () => {
+  await h.loadDemo();
+  const s = await runServer({ AUTH_IP_LIMIT: '3' });
+  try {
+    const tryLogin = async (ip) => {
+      const first = await fetch(`${s.base}/api/auth/csrf`, { headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip } });
+      const cookie = first.headers.getSetCookie().find((c) => c.startsWith('fb.sid=')).split(';')[0];
+      const { csrfToken } = await first.json();
+      return fetch(`${s.base}/api/auth/login`, { method: 'POST', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': ip, 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken }, body: JSON.stringify({ identifier: `${ip}@x.local`, password: 'sai-mat-khau-1' }) });
+    };
+    for (let i = 0; i < 3; i += 1) assert.equal((await tryLogin('203.0.113.1')).status, 401);
+    assert.equal((await tryLogin('203.0.113.1')).status, 429);
+    assert.equal((await tryLogin('203.0.113.2')).status, 401);
+  } finally {
+    await s.stop();
+  }
+});

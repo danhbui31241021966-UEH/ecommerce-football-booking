@@ -3,7 +3,7 @@
 #   bash scripts/e2e-parity.sh mock    prototype tĩnh (js/api-mock.js) ở cổng PROTO_PORT (mặc định 4109) + service mail capture ở MAIL_PORT (4129)
 #   bash scripts/e2e-parity.sh real    Express + MySQL dùng một lần trên VPS (cần `bash scripts/test-env.sh up` và `api` trước), tunnel HTTP cổng API_PORT (3008)
 # Biến: CHROME_PATH (trình duyệt), BROWSER_LOCK (+ BROWSER_LOCK_WHO) để mỗi flow giữ khóa trình duyệt riêng, WIDTHS="390 1280", ONLY=flow1,flow2,
-# GGO_SERVE_ENV=test (mặc định ở đây: bỏ giới hạn đăng nhập 30 lần/15 phút/IP, khác biệt duy nhất so với development), GGO_SERVE_DEV=false để tắt công cụ dev.
+# GGO_SERVE_DEV=false để tắt công cụ dev. Giới hạn đăng nhập được nới khi serve (xem scripts/test-env.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 side=${1:?dùng: bash scripts/e2e-parity.sh mock|real}
@@ -29,7 +29,7 @@ if [ "$side" = mock ]; then
 else
   export U=http://127.0.0.1:${API_PORT:-3008}
   for w in $widths; do
-    GGO_SERVE_ENV=${GGO_SERVE_ENV:-test} GGO_TEST_API_PORT=${API_PORT:-3008} bash scripts/test-env.sh serve
+    GGO_TEST_API_PORT=${API_PORT:-3008} bash scripts/test-env.sh serve
     node scripts/e2e-matrix.mjs real "$w"
   done
 fi
