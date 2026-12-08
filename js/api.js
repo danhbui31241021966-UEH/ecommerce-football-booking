@@ -24,8 +24,10 @@ function pickMode() {
 export const MODE = pickMode();
 
 export class ApiError extends Error {
-  constructor(status, message, field) {
+  constructor(status, message, field, extra = {}) {
     super(message);
+    this.code = extra.code; // mã máy đọc được do server gửi kèm (ví dụ mail: rate_limited)
+    this.retryAfter = extra.retryAfter;
     this.name = 'ApiError';
     this.status = status;
     this.field = field; // tên ô nhập sai, nếu server biết
@@ -53,6 +55,9 @@ function showMaintenance() {
   else document.addEventListener('DOMContentLoaded', mount, { once: true });
 }
 
+const NETWORK_READ = 'Không kết nối được tới máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.';
+const NETWORK_WRITE = 'Mất kết nối nên chưa biết thao tác vừa rồi đã được ghi nhận hay chưa. Bạn kiểm tra mạng, xem lại trong “Lịch đặt của tôi” hoặc danh sách liên quan trước khi làm lại.';
+
 async function getCsrf() {
   if (!csrfToken) csrfToken = (await transport('GET', '/api/auth/csrf')).csrfToken;
   return csrfToken;
@@ -65,22 +70,28 @@ async function transport(method, path, { query, body } = {}, token) {
   }
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(query || {})) if (v !== '' && v != null) qs.set(k, v);
-  const res = await fetch(path + (qs.size ? `?${qs}` : ''), {
-    method,
-    credentials: 'same-origin',
-    headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { 'X-CSRF-Token': token } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(path + (qs.size ? `?${qs}` : ''), {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { 'X-CSRF-Token': token } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Mất mạng hoặc server không trả lời. Thao tác ghi có thể đã tới server mà phản hồi bị mất, nên không được nói "chưa đặt" hay "đã đặt".
+    throw new ApiError(0, method === 'GET' ? NETWORK_READ : NETWORK_WRITE, undefined, { code: 'network' });
+  }
   // Function của Cloudflare Pages báo BE tắt hoặc tunnel chết bằng 503 kèm X-SN-Down: hiện thông báo cố định thay vì lỗi thô.
   if (res.status === 503 && res.headers.get('x-sn-down')) {
     showMaintenance();
     throw new ApiError(503, 'Hệ thống đang tạm nghỉ');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error || `Lỗi ${res.status}`, data.field);
+  if (!res.ok) throw new ApiError(res.status, data.error || `Lỗi ${res.status}`, data.field, { code: data.code, retryAfter: data.retryAfter });
   return data;
 }
 
@@ -96,6 +107,23 @@ async function request(method, path, opts = {}) {
     }
     throw e;
   }
+}
+
+/** Lỗi do server báo bằng mã mail thì đổi thành MailError để giao diện chọn câu hiển thị như bản mock; lỗi khác (409 trùng email, 403 tài khoản demo...) giữ nguyên. */
+const MAIL_CODES = ['rate_limited', 'daily_cap', 'unavailable', 'invalid', 'expired', 'changed'];
+async function mailCall(fn) {
+  try { return await fn(); } catch (e) {
+    if (e instanceof ApiError && MAIL_CODES.includes(e.code)) throw new mail.MailError(e.code, e.retryAfter);
+    throw e;
+  }
+}
+
+/** Danh sách có thể bị cắt ở 200 dòng mới nhất: luôn xin kèm tổng số, trả mảng dòng như cũ và gắn `page` { total, limit, truncated } để trang nói rõ khi bị cắt. */
+async function pageOf(path, query) {
+  const r = await get(path, { ...query, withTotal: 1 });
+  const items = Array.isArray(r) ? r : r.items;
+  Object.defineProperty(items, 'page', { value: { total: r.total ?? items.length, limit: r.limit ?? items.length, truncated: !!r.truncated } });
+  return items;
 }
 
 const get = (path, query) => request('GET', path, { query });
@@ -134,10 +162,14 @@ export const api = {
     return r;
   },
 
-  /** Xác minh email qua service mail: chỉ có ở bản mock (null ở chế độ thật, nơi giao diện ẩn phần này). Lỗi mạng/service ném MailError (js/mail.js). */
+  /**
+   * Xác minh email. Bản mock: qua service mail riêng, trạng thái trong trình duyệt. Bản thật: server tự gửi mail và giữ trạng thái xác nhận trong DB.
+   * Cùng một dạng cho cả hai nên trang Tài khoản, Xác nhận email và Đăng ký dùng chung. Lỗi mail ném MailError (js/mail.js).
+   */
   email:
     MODE === 'mock'
       ? {
+          enabled: async () => true,
           state: () => get('/api/auth/email'),
           /** Đổi hoặc thêm email (xóa trạng thái đã xác nhận) rồi gửi mail xác nhận. Lỗi gửi ném MailError nhưng email vẫn được lưu. */
           set: async (email) => {
@@ -165,12 +197,20 @@ export const api = {
             return { email: r.email };
           },
         }
-      : null,
+      : {
+          enabled: async () => !!(await get('/api/meta')).mailEnabled,
+          state: () => get('/api/auth/email'),
+          set: (email) => mailCall(() => request('PUT', '/api/auth/email', { body: { email } })),
+          sendVerify: () => mailCall(() => post('/api/auth/email/send')),
+          /** Trạng thái xác nhận nằm trong DB nên chỉ cần đọc lại, không phải hỏi service nào. */
+          check: () => get('/api/auth/email'),
+          confirm: (t) => mailCall(() => post('/api/auth/email/confirm', { t })),
+        },
 
   // Khách hàng
   /** body: { courtId, date, start, note } (idempotencyKey tự thêm nếu thiếu) */
   createBooking: (body) => post('/api/bookings', { idempotencyKey: crypto.randomUUID(), ...body }),
-  myBookings: () => get('/api/bookings/mine'),
+  myBookings: () => pageOf('/api/bookings/mine'),
   myReliability: () => get('/api/bookings/reliability'),
   booking: (id) => get(`/api/bookings/${id}`),
   cancelBooking: (id, reason = '', refundBank) => post(`/api/bookings/${id}/cancel`, { reason, refundBank }),
@@ -246,7 +286,7 @@ export const api = {
     block: (body) => post('/api/owner/blocks', body),
     unblock: (id) => request('DELETE', `/api/owner/blocks/${id}`),
     /** params: { status, date, venueId, q } */
-    bookings: (params) => get('/api/owner/bookings', params),
+    bookings: (params) => pageOf('/api/owner/bookings', params),
     approve: (id) => post(`/api/owner/bookings/${id}/approve`),
     reject: (id, reason) => post(`/api/owner/bookings/${id}/reject`, { reason }),
     cancel: (id, reason) => post(`/api/owner/bookings/${id}/cancel`, { reason }),
@@ -281,7 +321,7 @@ export const api = {
     createOwner: (body) => post('/api/admin/owners', body),
     setActive: (id, active) => post(`/api/admin/users/${id}/active`, { active }),
     /** params: { status, q } */
-    bookings: (params) => get('/api/admin/bookings', params),
+    bookings: (params) => pageOf('/api/admin/bookings', params),
     cancel: (id, reason) => post(`/api/admin/bookings/${id}/cancel`, { reason }),
     markPaid: (id, note) => post(`/api/admin/bookings/${id}/paid`, { note }),
     markRefunded: (id, note, part) => post(`/api/admin/bookings/${id}/refund`, { note, part }),
