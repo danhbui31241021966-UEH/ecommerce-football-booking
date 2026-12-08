@@ -1,5 +1,5 @@
 // Tải lại trang xác nhận email (F5) và bấm một dòng thông báo. Soi điều khách thấy: câu hướng dẫn, dòng đã đọc, số trên chuông.
-import { start, step, save, loginAs, U, W, logs } from './lib.mjs';
+import { start, step, save, loginAs, U, W, logs, skip, isReal } from './lib.mjs';
 const { b, p } = await start();
 const must = (c, m) => { if (!c) throw new Error(m); };
 const dot = async () => { const el = p.locator('.header-actions > .icon-btn[href="/notifications.html"] .dot'); return (await el.count()) ? Number((await el.first().innerText()).trim()) : 0; };
@@ -18,12 +18,15 @@ await step(p, 'verify', '01-reload-says-open-the-mail-link-again', async () => {
 
 await step(p, 'notify', '02-click-row-marks-read-and-lowers-bell', async () => {
   await loginAs(p, 'khach1@datsan.local');
+  const REAL = await isReal(p); const plainRows = REAL ? 0 : 1;
+  if (REAL) skip('notify', '02-row-without-link', 'chỉ chạy ở mock: backend luôn gắn trang liên quan cho thông báo, không có đường API hay dev tạo dòng không link; phần dòng có link bên dưới vẫn chạy ở backend');
   // một thông báo không có trang liên quan (dữ liệu mẫu đều có link): sửa trong kho mock để dựng ca đó
-  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('sannhanh.mock')) { const st = JSON.parse(localStorage.getItem(k)); const n = st.notifications.filter((x) => !x.isRead && x.userId === 4); if (n.length >= 2) { n[0].link = '/notifications.html'; n[0].message = 'Thông báo không có trang liên quan'; localStorage.setItem(k, JSON.stringify(st)); } } });
+  if (!REAL) await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('sannhanh.mock')) { const st = JSON.parse(localStorage.getItem(k)); const n = st.notifications.filter((x) => !x.isRead && x.userId === 4); if (n.length >= 2) { n[0].link = '/notifications.html'; n[0].message = 'Thông báo không có trang liên quan'; localStorage.setItem(k, JSON.stringify(st)); } } });
   await p.goto(U + '/notifications.html'); await p.waitForSelector('.notif-item');
   const unread = await p.locator('.notif-item.unread').count();
   must(unread >= 2, 'cần ít nhất 2 thông báo chưa đọc, đang có ' + unread);
   must(await dot() === unread, `số trên chuông ${await dot()} ≠ số chưa đọc ${unread}`);
+  if (!REAL) {
   // dòng không có trang liên quan: trang không tải lại, dòng thành đã đọc, chuông giảm đúng 1
   await p.evaluate(() => { window.__alive = 1; });
   const plain = rowByText('Thông báo không có trang liên quan');
@@ -32,6 +35,7 @@ await step(p, 'notify', '02-click-row-marks-read-and-lowers-bell', async () => {
   must(await p.evaluate(() => window.__alive === 1), 'bấm dòng không có link mà trang bị tải lại');
   must(!/unread/.test(await rowByText('Thông báo không có trang liên quan').getAttribute('class')), 'dòng không có link chưa thành đã đọc');
   must(await dot() === unread - 1, `chuông ${await dot()} ≠ ${unread - 1} sau khi đọc một dòng`);
+  }
   // dòng có link: vẫn đi tới link, quay lại thì dòng đã đọc và chuông giảm thêm 1
   const linked = p.locator('.notif-item.unread').first();
   const href = await linked.getAttribute('href'); const msg = (await linked.locator('.msg').innerText()).replace(/^Mới\s*·\s*/, "").trim();
@@ -39,9 +43,9 @@ await step(p, 'notify', '02-click-row-marks-read-and-lowers-bell', async () => {
   await Promise.all([p.waitForURL((u) => !u.pathname.includes('notifications')), linked.click()]);
   await p.goto(U + '/notifications.html'); await p.waitForSelector('.notif-item');
   must(!/unread/.test(await rowByText(msg).first().getAttribute('class')), 'dòng đã bấm để đi tới link vẫn chưa đọc khi quay lại');
-  must(await dot() === unread - 2, `chuông ${await dot()} ≠ ${unread - 2}`);
+  must(await dot() === unread - 1 - plainRows, `chuông ${await dot()} ≠ ${unread - 1 - plainRows}`);
   await p.screenshot({ path: `e2e/out/notify-after-click-${W}.png` });
-  return `chưa đọc ${unread} → ${await dot()}; dòng không link ở lại trang, dòng có link đi tới ${href}`;
+  return `chưa đọc ${unread} → ${await dot()}; ${plainRows ? 'dòng không link ở lại trang, ' : ''}dòng có link đi tới ${href}`;
 }, { shot: false });
 
 await step(p, 'verify', '03-console-clean', async () => {

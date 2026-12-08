@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { start, step, save, api, U, W, logs, dayPlus } from './lib.mjs';
+import { start, step, save, api, U, W, logs, dayPlus, skip } from './lib.mjs';
 const { b, p } = await start();
 const phone = `091${String(W).padStart(7, '0')}`;
 // Bản live dùng URL không đuôi .html (Cloudflare đổi /owner.html thành /owner), bản máy giữ nguyên: so đường dẫn sau khi bỏ đuôi.
@@ -105,7 +105,8 @@ await step(p, 'auth-intent', 'duplicate-phone-and-login-phone', async () => {
   assert.equal(logged.user.email, `khach.${phone}@example.test`);
   return `${duplicate}; UI login normalized to ${logged.user.phone}`;
 });
-await step(p, 'auth-intent', 'admin-renders-null-email', async () => {
+if (await p.evaluate(async () => (await import('/js/api.js')).MODE === 'real')) skip('auth-intent', 'admin-renders-null-email', 'chỉ chạy ở mock: bước dựng tài khoản không email bằng cách sửa kho localStorage; backend bắt buộc email khi đăng ký và không có đường API/dev tạo tài khoản không email');
+else await step(p, 'auth-intent', 'admin-renders-null-email', async () => {
   // Tài khoản cũ chưa có email: bản mock giờ bắt buộc email khi đăng ký, nên bỏ email của tài khoản vừa tạo trong kho mock.
   await p.evaluate((ph) => { for (const k of Object.keys(localStorage)) if (k.startsWith('sannhanh.mock')) { const st = JSON.parse(localStorage.getItem(k)); for (const u of st.users) if (u.phone === ph) u.email = null; localStorage.setItem(k, JSON.stringify(st)); } }, phone);
   await p.goto(U + '/about.html'); await p.waitForLoadState('networkidle'); // nạp lại để module mock đọc kho đã sửa, không ghi đè bằng bản trong bộ nhớ

@@ -1,5 +1,5 @@
 // Chủ sân dùng khu mới: làm việc hằng ngày, đếm số lần bấm; kiểm bố cục Hôm nay, lịch từng sân, link cũ.
-import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, dayPlus } from './lib.mjs';
+import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, dayPlus, pickAny, isReal } from './lib.mjs';
 const { b, p } = await start();
 const attempt = (expr) => p.evaluate(`(async()=>{const {api}=await import('/js/api.js');try{const r=await (${expr})(api);return {ok:true,r}}catch(e){return {ok:false,status:e.status,msg:e.message}}})()`);
 const must = (c, m) => { if (!c) throw new Error(m); };
@@ -23,7 +23,19 @@ const goMenu = async (label) => {
 
 await step(p, 'ownux', 'notification-badge-caps-at-99-plus', async () => {
   await reset(); await loginAs(p, OWNER);
-  await p.evaluate(() => {
+  if (await isReal(p)) {
+    // Backend: chủ sân nhận thông báo thật khi khách đặt rồi huỷ; lặp lại tới khi đủ 100 chưa đọc.
+    const day = dayPlus((await mockNow(p)).slice(0, 10), 1);
+    await loginAs(p, 'khach1@datsan.local');
+    const unread = async () => (await api(p, 'a=>a.notifications()')).unread;
+    for (let i = 0; i < 110; i++) {
+      const slot = await pickAny(p, 1, day, '06:00'); must(slot, 'hết giờ trống để tạo thông báo');
+      const r = await p.evaluate(async ([c, d, st]) => { const { api } = await import('/js/api.js'); try { const b = await api.createBooking({ courtId: c, date: d, start: st }); await api.cancelBooking(b.id || b.booking?.id, 'thử'); return 'ok'; } catch (e) { return 'err ' + e.status + ' ' + e.message; } }, [slot.court, day, slot.start]);
+      if (r !== 'ok') throw new Error('tạo thông báo qua API thật bị chặn sau ' + i + ' vòng: ' + r);
+    }
+    await loginAs(p, OWNER);
+    must(await unread() >= 100, 'chủ sân chưa đủ 100 chưa đọc: ' + await unread());
+  } else await p.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('sannhanh.mock')); const state = JSON.parse(localStorage.getItem(key));
     const ownerId = state.sessionUserId;
     for (let i = 0; i < 100; i++) state.notifications.push({ id: ++state.ids.notification, userId: ownerId, message: 'test', link: '/notifications.html', isRead: false, createdAt: new Date().toISOString() });
@@ -167,7 +179,7 @@ await step(p, 'ownux', '10-pass-and-match-cards-in-today', async () => {
   const codes = (await text()).match(/SN\d{5}/g) || []; const dup = await dupCodes(); must(!dup.length, 'đơn trùng: ' + dup);
   // Chủ sân xử lý pass ngay trong Hôm nay.
   await p.click('[data-tr-confirm]'); await p.waitForSelector('dialog[open]'); await p.click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
-  await p.waitForTimeout(500); must(await p.locator('[data-tr-confirm]').count() === 0, 'thẻ pass chưa biến mất');
+  await p.waitForFunction(() => !document.querySelector('[data-tr-confirm]'), null, { timeout: 15000 }).catch(() => {}); must(await p.locator('[data-tr-confirm]').count() === 0, 'thẻ pass chưa biến mất');
   const tr = (await attempt('a=>a.owner.transfers()')).r.find((x) => x.id === T.id); must(tr.status === 'completed', 'pass chưa xong: ' + tr.status);
   must(await p.locator('[data-act=refund]').count() >= 1, 'chưa hiện thẻ "Đã chuyển lại" cho đội pass');
   await shot('today-cards');

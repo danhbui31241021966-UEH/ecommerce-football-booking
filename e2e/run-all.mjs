@@ -13,7 +13,7 @@ for (const w of widths) for (const f of flows) {
   const out = (r.stdout || '') + (r.stderr || '');
   fs.writeFileSync(`e2e/out/out-${f}-${w}.txt`, out);
   const n = (re) => out.split('\n').filter((l) => re.test(l)).length;
-  const line = `${f} ${w} exit=${r.status} ok=${n(/^OK/)} fail=${n(/^FAIL\s/)}`;
+  const line = `${f} ${w} exit=${r.status} ok=${n(/^OK/)} fail=${n(/^FAIL\s/)} skip=${n(/^SKIP\s/)}`;
   console.log(line); lines.push(line);
 }
 fs.writeFileSync('e2e/out/summary.txt', lines.join('\n') + '\nDONE\n');

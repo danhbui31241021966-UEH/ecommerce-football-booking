@@ -26,6 +26,9 @@ export async function step(p, flow, name, fn, { shot = true, full = false } = {}
   console.log(ok ? 'OK  ' : 'FAIL', flow, name, note);
   return ok;
 }
+// Bước chỉ có nghĩa ở một chế độ: bỏ qua và IN lý do (không tính FAIL, không im lặng).
+export const isReal = (p) => p.evaluate(async () => (await import('/js/api.js')).MODE === 'real');
+export function skip(flow, name, reason) { results.push({ flow, name, ok: true, skipped: true, note: reason, path: '' }); console.log('SKIP', flow, name, reason); }
 export const save = () => fs.writeFileSync(`e2e/out/results-${process.argv[1].split('/').pop().replace('.mjs','')}-${W}.json`, JSON.stringify({ results, logs }, null, 1));
 export async function loginAs(p, identifier) {
   await p.goto(U + '/');
