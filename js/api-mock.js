@@ -2698,6 +2698,14 @@ route('GET', '/api/notifications', (c) => {
   const items = S.notifications.filter((n) => n.userId === u.id).sort((a, b) => b.id - a.id).map(({ userId, ...n }) => n);
   return { unread: items.filter((n) => !n.isRead).length, items };
 });
+route('POST', '/api/notifications/:id/read', (c) => {
+  const u = need(c);
+  const n = S.notifications.find((x) => x.id === Number(c.params.id) && x.userId === u.id);
+  if (!n) fail(404, 'Không tìm thấy thông báo');
+  n.isRead = true;
+  save();
+  return { ok: true };
+});
 route('POST', '/api/notifications/read-all', (c) => {
   const u = need(c);
   S.notifications.filter((n) => n.userId === u.id).forEach((n) => (n.isRead = true));

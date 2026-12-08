@@ -212,6 +212,7 @@ export const api = {
   cancelRequest: (id) => request('DELETE', `/api/requests/${id}`),
   acceptOffer: (requestId, offerId) => post(`/api/requests/${requestId}/accept`, { offerId }),
   notifications: () => get('/api/notifications'),
+  readNotification: (id) => post(`/api/notifications/${id}/read`),
   readAllNotifications: () => post('/api/notifications/read-all'),
 
   // Chủ sân
