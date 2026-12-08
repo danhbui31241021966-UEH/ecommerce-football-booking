@@ -132,7 +132,7 @@ function render() {
   const [label, cls] = matchLabel(m);
   const qr = m.paymentQr || m.topUpQr;
   $('root').innerHTML = `
-    <p class="crumb"><a href="/matches.html">Ghép kèo</a> / #${m.id}</p>
+    <p class="crumb"><a href="/matches.html">Ghép kèo</a> / ${esc(m.bookingCode || `${m.venueName} · ${m.startAt.slice(11, 16)} ${m.startAt.slice(8, 10)}/${m.startAt.slice(5, 7)}`)}</p>
     <div class="booking-layout${qr ? ' has-side' : ''}" style="margin-top:var(--sp-3)">
       <div class="area-sum"><div class="card card-pad stack">
         <div class="row"><h1 class="booking-code">${timeOf(m.startAt)}–${timeOf(m.endAt)} · ${dayLabel(dateOf(m.startAt))}</h1><span class="spacer"></span><span class="badge badge-${cls}">${label}</span></div>

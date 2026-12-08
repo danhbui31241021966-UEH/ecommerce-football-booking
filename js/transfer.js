@@ -53,7 +53,7 @@ function render() {
   const [label, cls] = STATUS[t.status] || [t.status, 'pending'];
   const qr = t.paymentQr;
   $('root').innerHTML = `
-    <p class="crumb"><a href="/transfers.html">Pass sân</a> / #${t.id}</p>
+    <p class="crumb"><a href="/transfers.html">Pass sân</a> / ${esc(t.bookingCode || `${t.venueName} · ${t.startAt.slice(11, 16)} ${t.startAt.slice(8, 10)}/${t.startAt.slice(5, 7)}`)}</p>
     <div class="booking-layout${qr ? ' has-side' : ''}" style="margin-top:var(--sp-3)">
       <div class="area-sum"><div class="card card-pad stack">
         <div class="row"><h1 class="booking-code">${timeOf(t.startAt)}–${timeOf(t.endAt)} · ${dayLabel(dateOf(t.startAt))}</h1><span class="spacer"></span><span class="badge badge-${cls}">${label}</span></div>
