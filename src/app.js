@@ -36,7 +36,6 @@ function createApp({ production = config.isProduction, devRoutes = process.env.E
   api.use(loadUser);
   api.use(csrfProtection);
   api.use(sweepDue);
-  api.use(require('./middleware/transfer-sweep'));
   api.use('/meta', require('./routes/meta'));
   api.use('/auth', require('./routes/auth').router);
   api.use('/venues', require('./routes/venues'));
