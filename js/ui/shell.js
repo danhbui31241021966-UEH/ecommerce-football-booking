@@ -309,7 +309,7 @@ export async function mountShell() {
           <div>
             <p><a class="footer-link" href="/about.html">Giới thiệu GGO</a></p>
             <p>Đồ án môn Phát triển ứng dụng TMĐT – Nhóm 8</p>
-            ${MODE === 'mock' ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên trình duyệt này.</p><p class="footer-demo" data-demo-stale hidden></p>' : ''}
+            ${MODE === 'mock' ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên trình duyệt này.</p><p class="footer-demo" data-demo-stale hidden></p>' : DEV_TOOLS ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên máy chủ.</p>' : ''}
           </div>
           ${proto ? `<div class="footer-role"><span>Xem với vai trò</span>${roleSwitch}${protoTools}</div>` : ''}
         </div>
