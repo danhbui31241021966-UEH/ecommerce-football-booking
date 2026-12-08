@@ -3,12 +3,15 @@ import {
   $, esc, todayStr, initPage, loadVenues, venueSelect, errorBox, bookingRow, withDetail,
   tickCountdowns, wireActions, api, dm, syncClock, mountViewSwitch,
 } from './common.js';
+import { truncatedText } from '/js/ui/page.js';
 import { transferRow, matchRow, wireTasks } from './tasks.js';
 
 const content = $('#content');
 let venues = [];
 let venueId;
 let all = [];
+let cut = ''; // câu báo danh sách đang bị cắt ở 200 đơn mới nhất; rỗng khi đủ
+let loadedDate = ''; // ngày đã gửi lên server ở lần tải gần nhất
 let transfers = [];
 let matches = [];
 const q = new URLSearchParams(location.search);
@@ -78,6 +81,7 @@ function render() {
     ${transfers.length ? `<div class="panel tr-panel"><h2 class="h3">Pass sân (${transfers.length})</h2><ul class="tr-list">${transfers.map(transferRow).join('')}</ul></div>` : ''}
     ${matches.length ? `<div class="panel tr-panel" id="matches"><h2 class="h3">Ghép kèo (${matches.length})</h2><ul class="tr-list">${matches.map(matchRow).join('')}</ul></div>` : ''}
     ${state.id ? `<p class="notice" style="margin-bottom:var(--sp-3)">Đang xem một lịch đặt theo liên kết. <button class="btn btn-sm" type="button" data-clear-id>Xem tất cả lịch đặt</button></p>` : ''}
+    ${cut ? `<p class="notice" role="status" id="truncated-note">${esc(cut)}</p>` : ''}
     <p class="result-note" role="status">${rows.length} lịch đặt${state.date ? ` ngày ${dm(state.date)}` : ''} · ${esc(pick[1].toLowerCase())}</p>
     <div class="panel bk-table">
       <div class="bk-head" aria-hidden="true"><span>Giờ đá</span><span>Khách</span><span>Sân</span><span>Tình trạng</span><span>Tiền</span><span></span></div>
@@ -108,13 +112,13 @@ content.addEventListener('click', (e) => {
   if ('status' in c.dataset) state.status = c.dataset.status;
   if ('date' in c.dataset) state.date = c.dataset.date;
   syncUrl();
-  render();
+  applyFilters();
 });
 content.addEventListener('change', (e) => {
   if (e.target.id !== 'date') return;
   state.date = e.target.value;
   syncUrl();
-  render();
+  applyFilters();
 });
 content.addEventListener('input', (e) => {
   if (e.target.id !== 'text') return;
@@ -127,15 +131,26 @@ content.addEventListener('input', (e) => {
   t.setSelectionRange(pos, pos);
 });
 
+// Danh sách bị cắt ở 200 đơn mới nhất thì chọn ngày phải hỏi lại server theo ngày đó, nếu không đơn cũ không bao giờ tới được.
+// Danh sách đủ thì lọc ngày ngay trên máy như cũ.
+function applyFilters() {
+  if (cut || loadedDate) {
+    if (state.date !== loadedDate) return load();
+  }
+  render();
+}
+
 async function load() {
   try {
     await syncClock();
-    const [list, trs, mts] = await Promise.all([api.owner.bookings({ venueId }), api.owner.transfers(), api.owner.matches()]);
+    const [list, trs, mts] = await Promise.all([api.owner.bookings({ venueId, ...(state.date ? { date: state.date } : {}) }), api.owner.transfers(), api.owner.matches()]);
     matches = mts.filter((m) => m.venueId === venueId);
     transfers = trs.filter((t) => t.venueId === venueId);
     const detailed = await withDetail(list.filter((b) => b.status === 'pending'));
     const byId = new Map(detailed.map((b) => [b.id, b]));
     all = list.map((b) => byId.get(b.id) || b);
+    loadedDate = state.date;
+    cut = truncatedText(list, state.date ? 'Chọn ngày khác hoặc gõ tìm kiếm để thu hẹp.' : 'Chọn một ngày ở bộ lọc để tới đơn cũ hơn.');
     const v = venues.find((x) => x.id === venueId);
     $('#sub').textContent = `${v.name} · ${all.length} lịch đặt`;
     render();

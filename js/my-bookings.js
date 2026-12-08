@@ -1,7 +1,7 @@
 // Màn 6: lịch đặt của tôi (Sắp tới / Đã qua / Đang chờ giờ), lượt giữ chỗ từ danh sách chờ.
 import { api } from '/js/api.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
-import { $, countdown, decorate, esc, paymentBadge, redirectToLogin, statusBadge } from '/js/ui/page.js';
+import { $, countdown, decorate, esc, paymentBadge, redirectToLogin, statusBadge, truncatedText } from '/js/ui/page.js';
 import { matchLabel, refundText, stakeText } from '/js/ui/match.js';
 import { dayLabel, mmss, money, secondsLeft, timeOf, vnToMs } from '/js/ui/format.js';
 
@@ -85,11 +85,13 @@ function render() {
     matches: ['Bạn chưa có kèo nào', 'Bạn có thể mở kèo mới hoặc vào một kèo đang cần thêm đội.', '/matches.html', 'Xem các kèo đang mở'],
     waiting: ['Bạn không chờ giờ nào', 'Ở giờ đang có người đặt, bấm “Báo tôi khi trống” để được báo khi giờ đó trống.', '/products.html', 'Tìm sân'],
   }[tab];
+  const trunc = truncatedText(bookings, 'Các đơn cũ hơn chưa hiện ở đây; cần xem đơn cũ, hãy liên hệ chủ sân hoặc hỗ trợ.');
   $('root').innerHTML = `
     <div class="page-head"><h1 class="h1">Lịch đặt của tôi</h1><p class="sub">Xin chào ${esc(getUser().fullName)}.</p></div>
     ${offers
       .map((w) => `<div class="card card-pad offer-banner stack" role="status"><div class="row"><span class="badge badge-offered">Đang giữ cho bạn</span><b>${esc(w.venueName)} · ${esc(w.courtName)} · ${timeOf(w.startAt)} ${dayLabel(w.startAt.slice(0, 10))}</b></div><p>Giờ bạn chờ vừa trống. Đặt ngay trước khi hết hạn: <span class="countdown" data-cd="${esc(w.offerExpiresAt)}" data-pre="còn "></span></p><div class="row"><a class="btn btn-lime" href="${venueLink(w)}">Đặt ngay</a></div></div>`)
       .join('')}
+    ${trunc ? `<p class="notice" role="status" id="truncated-note">${esc(trunc)}</p>` : ''}
     <div class="tabs" role="tablist" style="margin-top:var(--sp-5)">${TABS.map(([k, label]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${label}${counts[k] ? `<span class="count">${counts[k]}</span>` : ''}</button>`).join('')}</div>
     <div class="booking-list" role="tabpanel">${
       lists[tab].length
