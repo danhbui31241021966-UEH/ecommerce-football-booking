@@ -1,5 +1,5 @@
 // Đăng nhập / đăng ký: gọi api.login / api.register rồi chuyển về trang đích theo vai trò.
-import { api } from '/js/api.js';
+import { api, MODE } from '/js/api.js';
 import { mountShell, getUser } from '/js/ui/shell.js';
 import { safeNext as sameOriginPath } from '/js/safe-next.js';
 import { isTemporary, mailErrorText } from '/js/mail.js';
@@ -91,7 +91,7 @@ function firstEmptyRequired() {
 // đăng nhập bằng đúng đường đăng nhập thường; các tài khoản này dùng chung nên server không cho đổi email hay gửi mail xác nhận.
 const demo = document.getElementById('demo-accounts');
 if (demo) {
-  if (!api.proto) {
+  if (MODE === 'real') {
     try {
       const { demoAccounts } = await api.meta();
       if (demoAccounts?.accounts?.length) {
