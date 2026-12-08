@@ -3,6 +3,7 @@
 // Back/Forward khôi phục trang từ bộ nhớ đệm thì mountShell nạp lại trang; trang có ô nhập khai <body data-restore="keep"> (giữ chữ đang gõ) hoặc "reload" (nạp lại); e2e/f-back-forward.mjs đỏ nếu quên khai.
 import { icon, brandMark } from './icons.js';
 import { api, MODE } from '/js/api.js';
+import { DEV_TOOLS } from '/js/mode.js';
 import '/js/cart.js';
 
 // main: luôn hiện trên thanh. more: gom vào mục "Thêm" (trên điện thoại hiện thẳng dưới nhãn "Thêm", không cần bấm thêm).
