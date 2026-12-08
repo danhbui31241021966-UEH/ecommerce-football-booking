@@ -79,7 +79,7 @@ Biến môi trường (tên và ý nghĩa ở `.env.example`): `MAIL_TRANSPORT=s
 
 Hành vi vận hành cần biết: thư gửi qua hàng đợi trong RAM (tối đa 200, 5 kết nối SMTP song song), nên yêu cầu của người dùng trả lời ngay; SMTP hỏng thì thao tác đặt sân vẫn thành công, lỗi chỉ hiện trong log dạng `mail: send_failed code=...` (không có token hay mật khẩu), và lúc khởi động có dòng `mail: SMTP sẵn sàng` hoặc `mail: SMTP không dùng được code=...`. Khởi động lại server thì thư đang xếp hàng mất (thông báo trong web vẫn còn). Giới hạn đếm trong RAM nên cũng về 0 khi khởi động lại.
 
-Cấp bí mật cho `ggo-api`: `ggo-mail` đọc bí mật từ `/opt/ggo-mail/{smtp-user,smtp-pass,token-secret}` (chmod 600, uid 1000, mount chỉ đọc vào `/run/ggo-mail`, biến `*_FILE`). `ggo-api` đọc cùng các tệp đó, không sao chép: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail`, và `deploy/api/entrypoint.sh` đọc `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` thành biến cùng tên. Biến không bí mật đặt trong `/opt/ggo-api/api.env` (nạp bằng `--env-file`), ví dụ:
+Cấp bí mật cho `ggo-api`: `ggo-mail` đọc bí mật từ `/opt/ggo-mail/{smtp-user,smtp-pass,token-secret}` (chmod 600, uid 1000, mount chỉ đọc vào `/run/ggo-mail`, biến `*_FILE`). `ggo-api` đọc cùng các tệp đó, không sao chép: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail`, và chính `src/mail/config.js` đọc `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` (entrypoint không được đọc hộ các biến này: đặt cả `X` lẫn `X_FILE` là lỗi). Biến không bí mật đặt trong `/opt/ggo-api/api.env` (nạp bằng `--env-file`), ví dụ:
 
 ```
 MAIL_TRANSPORT=smtp
