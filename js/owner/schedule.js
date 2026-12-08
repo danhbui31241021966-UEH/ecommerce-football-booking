@@ -15,6 +15,7 @@ let date = new URLSearchParams(location.search).get('date');
 let defaultDate = false;
 let rolledOver = false; // ngày mặc định đã hết giờ nên tự chuyển sang ngày mai
 let sched;
+let shownKey = '';
 let bookings = [];
 let nowTimer;
 let courtTab = null;
@@ -85,6 +86,14 @@ function render() {
     <div class="sched" tabindex="0" aria-label="Lịch ${esc(dayLabel(date))}">
       <div class="sched-grid" style="--n:${courts.length};--row-h:${ROW_H}px">${head}${rows}<div class="now-line" hidden><span></span></div></div>
     </div>`;
+  // Mở một ngày: đưa khung giờ cao điểm của sân (giờ vàng) vào màn hình, không để chủ sân phải cuộn dò. Vẽ lại sau thao tác thì giữ nguyên chỗ đang xem.
+  const key = `${venueId}|${date}|${courtTab}`;
+  if (shownKey !== key) {
+    const peak = venues.find((x) => x.id === venueId)?.peakStart;
+    const row = [...document.querySelectorAll('.sg-t')].find((el) => peak && el.textContent.trim() >= peak);
+    if (row) scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + scrollY - 130) });
+    shownKey = key;
+  }
   placeNow(starts);
   clearInterval(nowTimer);
   nowTimer = setInterval(() => placeNow(starts), 30000);
