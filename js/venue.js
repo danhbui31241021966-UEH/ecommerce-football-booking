@@ -334,7 +334,7 @@ function openConfirm() {
       ? `Sân được giữ ${payMin} phút để bạn chuyển khoản. Quá hạn thì giờ này trống lại.`
       : 'Sân được giữ cho bạn. Sân này chưa có mã QR, bạn liên hệ chủ sân để biết cách chuyển khoản.';
   }
-  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now);
+  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now, false); // lúc đặt chưa chuyển khoản: cùng câu với trang đơn chưa trả tiền
   $('dlg-error').hidden = true;
   $('do-book').textContent = `${needsApproval ? 'Gửi yêu cầu' : 'Đặt sân'} · ${money(s.price)}`;
   $('do-book').disabled = false;

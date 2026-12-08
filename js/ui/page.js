@@ -70,7 +70,7 @@ export function policyStepsHtml(startAt, nowTs, paid = true) {
   const { percent } = refundFor({ startAt, price: 0, paid: false }, nowTs);
   if (!paid) {
     const late = vnToMs(d.half) <= now;
-    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: bạn chưa chuyển khoản nên không mất tiền.</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
+    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: bạn chưa chuyển khoản nên không mất tiền (đã chuyển khoản rồi mới hủy thì tiền được trả lại theo mốc giờ của sân).</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
   }
   const steps = [];
   if (vnToMs(d.full) > now) steps.push(`<div class="step"><b>100%</b><span>nếu hủy trước <b>${at(d.full)}</b></span></div>`);
