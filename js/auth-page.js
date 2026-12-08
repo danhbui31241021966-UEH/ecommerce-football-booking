@@ -121,6 +121,7 @@ form.addEventListener('submit', async (e) => {
       // Tài khoản đã tạo; gửi mail xác nhận. Không gửi được thì nói rõ rồi cho đi tiếp, xác nhận sau ở trang Tài khoản.
       try {
         await api.email.sendVerify();
+        sessionStorage.setItem('ggo.flash', `Đã gửi mail xác nhận tới ${user.email}. Bấm liên kết trong mail để xác nhận.`);
       } catch (mailErr) {
         const notice = document.getElementById('mail-notice');
         document.getElementById('mail-notice-text').textContent = `Tài khoản đã được tạo. ${isTemporary(mailErr) ? mailErrorText(mailErr) : 'Chưa gửi được mail xác nhận.'} Email của bạn đang ở trạng thái chưa xác nhận; bạn có thể gửi lại trong trang Tài khoản.`;

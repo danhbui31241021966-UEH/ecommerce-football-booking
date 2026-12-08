@@ -233,6 +233,14 @@ function bindGlobalKeys() {
 }
 
 export async function mountShell() {
+  // Back/Forward có thể trả về nguyên trang cũ từ bộ nhớ đệm quay lui (danh sách chưa cập nhật, hộp xác nhận còn mở, nút đã khóa): nạp lại để lấy dữ liệu hiện tại.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  // Lời nhắn từ trang trước (vd. vừa đăng ký xong): hiện một lần ở trang đích.
+  const flash = sessionStorage.getItem('ggo.flash');
+  if (flash) {
+    sessionStorage.removeItem('ggo.flash');
+    queueMicrotask(() => toast(flash));
+  }
   // Vẽ header ngay, không chờ phiên đăng nhập: logo và nút chính hiện cùng lúc với trang. Khi api.me trả lời thì chỉnh lại cho đúng.
   const guessed = hintRole();
   const header = document.getElementById('app-header');
