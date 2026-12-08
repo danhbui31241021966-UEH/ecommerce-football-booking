@@ -78,9 +78,18 @@ function mountStatic(app, root = ROOT) {
     }
   }
   const send = (file) => (req, res, next) => res.sendFile(file, { root, dotfiles: 'deny' }, (e) => e && next());
+  // Giống bản tĩnh đang chạy (nginx và Pages): /x phục vụ x.html; /x.html và /x/ chuyển 308 sang /x; /index và /index.html sang /.
+  const query = (req) => (req.originalUrl.indexOf('?') >= 0 ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '');
+  const toClean = (target) => (req, res) => res.redirect(308, target + query(req));
   for (const f of pagesOf(root)) {
     const name = f.slice(0, -5);
-    app.get(name === 'index' ? ['/', '/index', '/index.html'] : [`/${name}`, `/${f}`], send(f));
+    if (name === 'index') {
+      app.get('/', send(f));
+      app.get(['/index', '/index.html'], toClean('/'));
+    } else {
+      app.get(`/${name}`, (req, res, next) => (req.path.endsWith('/') ? toClean(`/${name}`)(req, res) : send(f)(req, res, next)));
+      app.get(`/${f}`, toClean(`/${name}`));
+    }
   }
   for (const f of STATIC_FILES) if (fs.existsSync(path.join(root, f))) app.get(`/${f}`, send(f));
   for (const d of STATIC_DIRS) if (fs.existsSync(path.join(root, d))) app.use(`/${d}`, express.static(path.join(root, d)));

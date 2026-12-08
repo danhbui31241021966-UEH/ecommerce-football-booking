@@ -24,14 +24,30 @@ const server = app.listen(config.port, config.host, () => {
 const sweeper = setInterval(() => sweep().catch((e) => console.error('Quét hết hạn lỗi:', e.message)), 30000);
 sweeper.unref();
 
-// Làm mới dữ liệu mẫu (mặc định tắt; test và dev không bao giờ tự chạy): một lần sau khi khởi động rồi mỗi 24 giờ. Idempotent nên
-// khởi động lại không hại; lỗi của lượt chạy chỉ được ghi log, không làm sập tiến trình.
+// Làm mới dữ liệu mẫu (mặc định tắt; chỉ ở production): một lần sau khi khởi động rồi mỗi giờ (SAMPLE_REFRESH_MINUTES). Lượt không còn gì để làm
+// tốn vài chục mili giây, nên chạy dày để ngày mới ở cuối chân trời không trống gần một ngày và phần hỏng vì va chạm được làm lại sớm.
+// Idempotent nên khởi động lại không hại; lỗi của lượt chạy chỉ được ghi log, không làm sập tiến trình.
 let sampleTimer = null;
 if (config.isProduction && process.env.SAMPLE_REFRESH === 'true') {
   const { refreshSamples, describe } = require('./services/sampleRefresh');
-  const run = () => refreshSamples().then((s) => console.log(describe(s)), (e) => console.error('Làm mới dữ liệu mẫu lỗi:', e.message));
+  const minutes = Number(process.env.SAMPLE_REFRESH_MINUTES) > 0 ? Number(process.env.SAMPLE_REFRESH_MINUTES) : 60;
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const s = await refreshSamples();
+      // Lượt không ghi gì không cần dòng log mỗi giờ; có ghi hoặc có lỗi thì ghi đúng một dòng.
+      if (s.errors.length || s.played + s.leagueScores + s.crowd + s.templates + s.matches + s.requests + s.transfers + s.collisions > 0 || !sampleTimer.first) console.log(describe(s));
+      sampleTimer.first = true;
+    } catch (e) {
+      console.error('Làm mới dữ liệu mẫu lỗi:', e.message);
+    } finally {
+      running = false;
+    }
+  };
   setTimeout(run, 10000).unref();
-  sampleTimer = setInterval(run, 24 * 3600000);
+  sampleTimer = setInterval(run, minutes * 60000);
   sampleTimer.unref();
 }
 

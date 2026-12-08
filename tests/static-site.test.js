@@ -25,9 +25,20 @@ test('gốc repo chỉ phục vụ file tĩnh của trang, không lộ mã ngu�
 
 test('trang chính và tài nguyên tĩnh trả 200', async () => {
   await withServer(async (base) => {
-    for (const p of ['/', '/index.html', '/products', '/products.html', '/product-detail', '/product-detail.html?id=1', '/cart', '/cart.html', '/about', '/css/app.css', '/js/api.js', '/images/favicon.svg', '/fonts/fonts.css', '/mock/venues.json', '/robots.txt', '/sitemap.xml', '/favicon.ico']) {
+    for (const p of ['/', '/products', '/product-detail', '/cart', '/about', '/css/app.css', '/js/api.js', '/images/favicon.svg', '/fonts/fonts.css', '/mock/venues.json', '/robots.txt', '/sitemap.xml', '/favicon.ico']) {
       assert.equal((await get(base, p)).status, 200, `${p} phải là 200`);
     }
+  });
+});
+
+test('đường dẫn đuôi .html, dấu gạch cuối và /index chuyển 308 sang dạng sạch, giữ query (giống bản tĩnh đang chạy)', async () => {
+  await withServer(async (base) => {
+    for (const [from, to] of [['/index.html', '/'], ['/index', '/'], ['/products.html', '/products'], ['/product-detail.html?id=1', '/product-detail?id=1'], ['/cart.html', '/cart'], ['/products/', '/products'], ['/login.html?next=%2Fcart', '/login?next=%2Fcart']]) {
+      const r = await get(base, from);
+      assert.equal(r.status, 308, from);
+      assert.equal(r.headers.get('location'), to, from);
+    }
+    assert.equal((await get(base, '/nope.html')).status, 404);
   });
 });
 

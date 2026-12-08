@@ -35,9 +35,23 @@ async function seedBookings(tx, job = null) {
   const users = Object.fromEntries((await tx.query('SELECT id, full_name, role FROM users')).map((u) => [u.id, u]));
   const claimed = new Set();
   const byKey = {};
-  const count = { templates: 0, crowd: 0, waitlist: 0, notifications: 0 };
+  const count = { templates: 0, crowd: 0, waitlist: 0, notifications: 0, collisions: 0 };
 
+  /** Chế độ bổ sung: người thật có thể giành ô giữa lúc ta đọc và lúc ghi; va chạm thì bỏ riêng đơn đó (null), không hỏng cả lượt. */
   async function insert(b, venue, history = []) {
+    if (!job) return insertRow(b, venue, history);
+    await tx.query('SAVEPOINT sample_insert');
+    try {
+      return await insertRow(b, venue, history);
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      await tx.query('ROLLBACK TO SAVEPOINT sample_insert');
+      count.collisions += 1;
+      return null;
+    }
+  }
+
+  async function insertRow(b, venue, history = []) {
     const r = await tx.query(
       `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, expires_at, price, base_price, discount_percent,
          payment_status, paid_at, paid_via, refund_status, refund_percent, refund_amount, cancelled_by, cancelled_at, cancel_reason, late_cancel,
@@ -115,7 +129,9 @@ async function seedBookings(tx, job = null) {
       b.cancelledAt = ago(tpl.cancelledMinAgo ?? Math.max(1, tpl.createdMinAgo - 60));
       b.refundAmount = b.paid ? Math.round((price * b.refundPercent) / 100) : 0;
     }
-    byKey[tpl.key] = { id: await insert(b, venue, historyOf(b, venue)), booking: b, venue };
+    const id = await insert(b, venue, historyOf(b, venue));
+    if (id == null) continue;
+    byKey[tpl.key] = { id, booking: b, venue };
     count.templates += 1;
   }
 
@@ -162,12 +178,13 @@ async function seedBookings(tx, job = null) {
           const holdLeft = 2 + Math.floor(rand01(`hold|${key}`) * (RULES.holdMinutes - 1));
           const createdMin = pending || awaitingPay ? RULES.holdMinutes - holdLeft : 40 + Math.floor(rand01(`new|${key}`) * 4000);
           const startMs = vnToMs(`${date} ${start}:00`);
-          await insert({
+          const crowdId = await insert({
             userId: cfg.customerIds[ci], courtId: court.id, startAt: `${date} ${start}:00`, endAt: slotEndAt(venue, date, start),
             status: pending ? 'pending' : 'confirmed', expiresAt: pending ? inMin(holdLeft) : awaitingPay ? msToVn(Math.min(t + holdLeft * 60000, startMs)) : null, price: basePriceOf(venue, court, start),
             paid, refundStatus: 'none', refundPercent: 0, refundAmount: 0,
             cancelledBy: null, cancelReason: null, lateCancel: false, cancelledAt: null, note: '', createdAt: ago(createdMin),
           }, venue);
+          if (crowdId == null) continue;
           count.crowd += 1;
           filled++;
         }

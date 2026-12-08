@@ -17,6 +17,7 @@ const build = (over = {}) => createMailService({
 const waitFor = async (fn, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await new Promise((r) => setTimeout(r, 25)); } return false; };
 const tokenIn = (m) => /verify-email\.html\?t=([A-Za-z0-9_.-]+)/.exec(m.text)[1];
 const login = async (email) => { const a = app.agent(); const r = await a.post('/api/auth/login', { identifier: email, password: 'Matkhau@123' }); assert.equal(r.status, 200, r.text); return a; };
+const REFUND = { bin: '970423', account: '10002544163', accountName: 'NGUYEN VAN A' };
 let seq = 0;
 const newUser = async (role = 'customer') => { seq += 1; const email = `u${seq}${Date.now()}@test.local`; const u = await h.makeUser({ role, email }); return { ...u, email }; };
 const book = (a, venueInfo, start, extra = {}) => a.post('/api/bookings', { courtId: venueInfo.courtIds[0], date: addDays(h.clock.today(), 2), start, ...extra });
@@ -117,8 +118,8 @@ test('token sai, hết hạn, của tài khoản khác hoặc của người xó
 
 test('giới hạn gửi tới người dùng bằng rate_limited kèm retryAfter; SMTP hỏng thì yêu cầu vẫn nhận (thư xếp hàng nền)', async () => {
   const u = await newUser(); const a = await login(u.email);
-  for (let i = 0; i < 4; i += 1) assert.equal((await a.post('/api/auth/email/send')).status, 200);
-  const r = await a.post('/api/auth/email/send');
+  for (let i = 0; i < 3; i += 1) assert.equal((await a.post('/api/auth/email/send')).status, 200);
+  const r = await a.post('/api/auth/email/send'); // giới hạn 3 thư/giờ cho một hộp thư
   assert.equal(r.status, 429);
   assert.equal(r.body.code, 'rate_limited');
   assert.ok(r.body.retryAfter > 0);
@@ -178,7 +179,7 @@ test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email
   assert.equal((await ow.post(`/api/owner/bookings/${r.body.id}/paid`, {})).status, 200);
   assert.ok(await waitFor(() => sent.length === 2));
   assert.match(sent[1].subject, /Đã thanh toán/);
-  assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận' })).status, 200);
+  assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận', refundBank: REFUND })).status, 200);
   assert.ok(await waitFor(() => sent.length === 3));
   assert.match(sent[2].subject, /Đã hủy/);
 });
@@ -206,7 +207,7 @@ test('SMTP hỏng hoặc hàng đợi lỗi: đặt, duyệt, trả tiền, hủ
   assert.equal(r.status, 201, r.text);
   const ow = await login(owner.email);
   assert.equal((await ow.post(`/api/owner/bookings/${r.body.id}/paid`, {})).status, 200);
-  assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận' })).status, 200);
+  assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận', refundBank: REFUND })).status, 200);
   assert.ok(await waitFor(() => svc.stats().failed === 3));
   assert.equal((await c.a.get(`/api/bookings/${r.body.id}`)).body.status, 'cancelled');
   mail.configure({ ...svc, notice: () => { throw new Error('hỏng'); } });

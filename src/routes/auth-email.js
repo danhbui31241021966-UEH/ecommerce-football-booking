@@ -41,7 +41,7 @@ router.get('/', async (req, res) => {
 });
 
 router.put('/', requireRole(), async (req, res) => {
-  assertNotShared(req.user);
+  await assertNotShared(req.user);
   const svc = service();
   const email = v.email(req.body?.email);
   const cur = await fresh(req.user.id);
@@ -59,7 +59,7 @@ router.put('/', requireRole(), async (req, res) => {
 });
 
 router.post('/send', requireRole(), async (req, res) => {
-  assertNotShared(req.user);
+  await assertNotShared(req.user);
   const svc = service();
   const u = await fresh(req.user.id);
   if (!u.email) throw Object.assign(new HttpError(400, 'Chưa có email'), { field: 'email' });

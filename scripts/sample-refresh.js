@@ -5,7 +5,10 @@ const { pool } = require('../src/db');
 const { refreshSamples, describe } = require('../src/services/sampleRefresh');
 
 refreshSamples({ dryRun: process.argv.includes('--dry-run') })
-  .then((s) => console.log(describe(s)))
+  .then((s) => {
+    console.log(describe(s));
+    if (s.errors.length) process.exitCode = 1;
+  })
   .catch((err) => {
     console.error(err.message);
     process.exitCode = 1;
