@@ -761,12 +761,13 @@ function courtFilter(params) {
   const type = params.fieldType ? String(params.fieldType) : '';
   return (c) => c.isActive && (!type || c.fieldType === type);
 }
+/** So tên không phân biệt hoa thường và dấu (đ → d), để gõ "ty do" vẫn ra "Tý Đô". */
+const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 function venueMatches(v, params) {
   if (!v.isActive) return false;
   if (params.district && v.district !== params.district) return false;
   if (params.q) {
-    const q = String(params.q).toLowerCase();
-    if (!`${v.name} ${v.address} ${v.district}`.toLowerCase().includes(q)) return false;
+    if (!fold(`${v.name} ${v.address} ${v.district}`).includes(fold(params.q))) return false;
   }
   const cf = courtFilter(params);
   const cs = v.courts.filter(cf);
@@ -1068,11 +1069,11 @@ function listBookings(user, query) {
   if (query.date) rows = rows.filter((b) => dateOf(b.startAt) === query.date);
   if (query.venueId) rows = rows.filter((b) => b.venueId === Number(query.venueId));
   if (query.q) {
-    const q = String(query.q).toLowerCase();
+    const q = fold(query.q);
     rows = rows.filter((b) => {
       const c = customerOf(b);
       const v = courtOf(b.courtId)[0];
-      return `${b.code} ${c.fullName} ${c.phone} ${v.name}`.toLowerCase().includes(q);
+      return fold(`${b.code} ${c.fullName} ${c.phone} ${v.name}`).includes(q);
     });
   }
   return rows.sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, LIST_LIMIT).map((b) => toBooking(b, { admin: true }));
