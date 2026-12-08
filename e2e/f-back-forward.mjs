@@ -60,6 +60,49 @@ try {
     return 'danh sách nạp lại, đơn hiện đã hủy';
   });
 
+  await run('restored-pass-list-drops-claimed-pass', async () => {
+    const court = await pickFree('18:00'); must(court, 'không có sân trống 18:00');
+    await login('khach2@datsan.local');
+    const bk = await api(`a=>a.createBooking({ courtId: ${court}, date: '${day}', start: '18:00', note: '' })`);
+    await login('chusan1@datsan.local');
+    await api(`async a=>{ const x = await a.booking(${bk.id}); if (x.status === 'pending') await a.owner.approve(${bk.id}); await a.owner.markPaid(${bk.id}, ''); }`);
+    await login('khach2@datsan.local');
+    await api(`a=>a.offerTransfer(${bk.id}, { askPrice: ${bk.price} })`);
+    const tr = (await api('a=>a.myTransfers()')).find((t) => t.bookingId === bk.id);
+    must(tr, 'không đăng được pass');
+    await login('khach3@datsan.local');
+    await p.goto(U + '/transfers.html');
+    const link = `a[href="/transfer.html?id=${tr.id}"]`;
+    await p.waitForSelector(link, { state: 'attached' });
+    await api(`a=>a.claimTransfer(${tr.id})`); // nhận ở nơi khác trong lúc danh sách này nằm trong bộ nhớ
+    await persisted(); await p.waitForTimeout(1500);
+    await p.waitForSelector('.page-head, .empty, .booking-item', { state: 'attached' });
+    must(await p.locator(link).count() === 0, 'trang khôi phục vẫn liệt kê pass vừa nhận');
+    return 'danh sách pass nạp lại, pass vừa nhận không còn';
+  });
+
+  // Trang mới có ô nhập (<form> hoặc <textarea>, trong html hoặc script riêng của trang) phải chọn rõ: giữ chữ đang gõ
+  // (data-restore="keep") hay nạp lại (data-restore="reload"). Quên khai thì bài này đỏ, nên không ai vô tình làm mất chữ.
+  await run('every-input-page-declares-restore-mode', async () => {
+    const dir = process.cwd(); const undeclared = [];
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.html') && x !== 'styleguide.html')) {
+      const html = fs.readFileSync(`${dir}/${f}`, 'utf8');
+      const src = [...html.matchAll(/src="(\/js\/[^"]+)"/g)].map((m) => { try { return fs.readFileSync(`${dir}${m[1]}`, 'utf8'); } catch { return ''; } });
+      if (/<(form|textarea)[\s>]/.test([html, ...src].join('\n')) && !/<body[^>]*data-restore="(keep|reload)"/.test(html)) undeclared.push(f);
+    }
+    must(!undeclared.length, 'trang có ô nhập chưa khai data-restore (keep hoặc reload): ' + undeclared.join(', '));
+    return 'mọi trang có ô nhập đã khai cách khôi phục';
+  });
+
+  await run('restored-form-keeps-typed-text', async () => {
+    await p.goto(U + '/'); await api('a=>a.logout().catch(()=>{})');
+    await p.goto(U + '/login'); await p.fill('input[name=identifier]', 'dang.go.do@example.test');
+    await p.evaluate(() => { window.__alive = 1; });
+    await persisted(); await p.waitForTimeout(1200);
+    must(await alive() && (await p.inputValue('input[name=identifier]')) === 'dang.go.do@example.test', 'form đăng nhập mất chữ đang gõ khi trang được khôi phục');
+    return 'chữ đang gõ còn nguyên, trang không nạp lại';
+  });
+
   // Chỉ để ghi nhận: Back thật có dùng bfcache ở trình duyệt này không (không quyết đỏ/xanh).
   await run('real-back-info', async () => {
     await p.goto(`${U}/product-detail.html?id=1&date=${day}`); await p.locator('[data-pick]:visible').first().waitFor();

@@ -1,5 +1,6 @@
 // Khung trang dùng chung: header + menu theo vai trò, footer, toast.
 // Trang chỉ cần <div id="app-header"></div> và <div id="app-footer"></div>, rồi gọi mountShell().
+// Back/Forward khôi phục trang từ bộ nhớ đệm thì mountShell nạp lại trang; trang có ô nhập khai <body data-restore="keep"> (giữ chữ đang gõ) hoặc "reload" (nạp lại); e2e/f-back-forward.mjs đỏ nếu quên khai.
 import { icon, brandMark } from './icons.js';
 import { api, MODE } from '/js/api.js';
 import '/js/cart.js';
@@ -234,7 +235,8 @@ function bindGlobalKeys() {
 
 export async function mountShell() {
   // Back/Forward có thể trả về nguyên trang cũ từ bộ nhớ đệm quay lui (danh sách chưa cập nhật, hộp xác nhận còn mở, nút đã khóa): nạp lại để lấy dữ liệu hiện tại.
-  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  // Trang nhập liệu (form đang gõ dở) khai <body data-restore="keep"> để giữ nguyên chữ khi được khôi phục.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && document.body.dataset.restore !== 'keep') location.reload(); });
   // Lời nhắn từ trang trước (vd. vừa đăng ký xong): hiện một lần ở trang đích.
   const flash = sessionStorage.getItem('ggo.flash');
   if (flash) {
