@@ -22,7 +22,7 @@ function smtpOptions({ host, port, user, pass }) {
 
 function createSmtp(smtp) {
   const t = require('nodemailer').createTransport(smtpOptions(smtp));
-  return { send: (msg) => t.sendMail(msg) };
+  return { send: (msg) => t.sendMail(msg), verify: () => t.verify() };
 }
 
 function createTransport(cfg) {

@@ -6,8 +6,10 @@ const v = require('../utils/validate');
 const { HttpError, badRequest, conflict, unauthorized, forbidden } = require('../utils/errors');
 const { issueToken, ensureToken } = require('../middleware/csrf');
 const { perIp, perIdentifierFailures } = require('../middleware/auth-limit');
+const mail = require('../mail/embedded');
 
 const router = express.Router();
+router.use('/email', require('./auth-email'));
 
 const publicUser = (u) => u && { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, role: u.role };
 
@@ -43,6 +45,8 @@ router.post('/register', perIp, async (req, res) => {
   };
   const fullName = atField('fullName', () => v.str(req.body.fullName, 'Họ tên', { min: 2, max: 100 }));
   const rawEmail = String(req.body.email ?? '').trim();
+  // Có mail xác nhận thì email bắt buộc (như bản mock); không cấu hình mail thì vẫn tùy chọn.
+  if (!rawEmail && mail.current()) throw Object.assign(badRequest('Vui lòng nhập email'), { field: 'email' });
   const email = rawEmail ? atField('email', () => v.email(rawEmail)) : null;
   const phone = atField('phone', () => v.phone(req.body.phone));
   const password = atField('password', () => v.password(req.body.password));

@@ -44,6 +44,7 @@ CREATE TABLE users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   full_name     VARCHAR(100) NOT NULL,
   email         VARCHAR(191) NULL,
+  email_verified_at DATETIME NULL,                      -- NULL = chưa xác nhận; đổi email thì về NULL
   phone         VARCHAR(15)  NOT NULL,
   password_hash VARCHAR(100) NOT NULL,
   role          ENUM('customer','owner','admin') NOT NULL DEFAULT 'customer',
