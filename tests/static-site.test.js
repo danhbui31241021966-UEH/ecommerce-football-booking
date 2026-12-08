@@ -25,10 +25,25 @@ test('gốc repo chỉ phục vụ file tĩnh của trang, không lộ mã ngu�
 
 test('trang chính và tài nguyên tĩnh trả 200', async () => {
   await withServer(async (base) => {
-    for (const p of ['/', '/products', '/product-detail', '/cart', '/about', '/css/app.css', '/js/api.js', '/images/favicon.svg', '/fonts/fonts.css', '/mock/venues.json', '/robots.txt', '/sitemap.xml', '/favicon.ico']) {
+    for (const p of ['/', '/products', '/product-detail', '/cart', '/about', '/css/app.css', '/js/api.js', '/images/favicon.svg', '/fonts/fonts.css', '/robots.txt', '/sitemap.xml', '/favicon.ico']) {
       assert.equal((await get(base, p)).status, 200, `${p} phải là 200`);
     }
   });
+});
+
+test('bản backend không phục vụ /mock/ (lộ danh sách tài khoản mẫu), bản tĩnh thì có', async () => {
+  await withServer(async (base) => {
+    for (const p of ['/mock/users.json', '/mock/venues.json', '/mock/', '/mock/meta.json']) assert.equal((await get(base, p)).status, 404, `${p} phải là 404`);
+  });
+  assert.ok(staticEntries().includes('mock'), 'bản tĩnh vẫn mang mock/ cho chế độ mock');
+  const proto = express();
+  mountStatic(proto, undefined, { serveMock: true });
+  const s = await new Promise((r) => { const x = proto.listen(0, '127.0.0.1', () => r(x)); });
+  try {
+    assert.equal((await get(`http://127.0.0.1:${s.address().port}`, '/mock/users.json')).status, 200, 'máy chủ của bản mock vẫn phục vụ /mock/');
+  } finally {
+    s.close();
+  }
 });
 
 test('đường dẫn đuôi .html, dấu gạch cuối và /index chuyển 308 sang dạng sạch, giữ query (giống bản tĩnh đang chạy)', async () => {
