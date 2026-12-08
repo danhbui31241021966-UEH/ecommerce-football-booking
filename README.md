@@ -149,3 +149,4 @@ Agent hỗ trợ viết mã, test và tài liệu dưới sự điều phối c�
 
 - `npm test` – test backend; cấu hình database kiểm thử theo hướng dẫn trong `.env.example`/scripts.
 - `npm run e2e` – chạy một luồng trình duyệt; `npm run e2e:all` – chạy toàn bộ bộ e2e.
+  Một bước chỉ có nghĩa ở một chế độ (mock hoặc backend) in dòng `SKIP <flow> <bước> <lý do>` thay vì chạy; `run-all` đếm riêng cột `skip=`. Bước SKIP không phải FAIL nhưng cũng không phải đã kiểm: đọc lý do.

@@ -34,8 +34,8 @@ await step(p, 'night', '04-add-booking-from-today-page', async () => {
   await p.goto(`${U}/owner-schedule?date=${today}`);
   await p.waitForSelector('#add-booking');
   await p.click('#add-booking');
-  await p.waitForSelector('#pb-start option', { state: 'attached' });
-  await p.waitForFunction(() => document.querySelector('#pb-start option[value]:not([disabled])') || document.querySelector('#pb-slot-hint')?.textContent);
+  // Hộp mở với ngày đang xem rồi mới lùi sang ngày còn giờ sau một lần hỏi lịch; câu gợi ý chỉ hiện khi lùi xong.
+  await p.waitForFunction(() => document.querySelector('#pb-slot-hint')?.textContent, null, { timeout: 8000 }).catch(() => {});
   const d = await p.inputValue('#pb-date');
   must(d === dayPlus(today, 1), `chủ sân chọn hôm nay nhưng hôm nay hết giờ, form phải gợi ý ngày còn giờ, đang là ${d}`);
   return d;
