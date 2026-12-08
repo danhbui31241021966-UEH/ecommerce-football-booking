@@ -283,3 +283,11 @@
   .sched { overflow-x: clip; }
   .sg-h { top: var(--header-h, 60px); }
 }
+
+/* Dải chip trạng thái cuộn ngang: mép nào còn chip bị khuất thì mờ dần ở mép đó (js/owner/bookings.js gắn --fade-l / --fade-r), tới mép thì hết mờ */
+.filters .chips {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}

@@ -83,8 +83,19 @@ function render() {
       <div class="bk-head" aria-hidden="true"><span>Giờ đá</span><span>Khách</span><span>Sân</span><span>Tình trạng</span><span>Tiền</span><span></span></div>
       ${rows.length ? `<ul class="bk-list">${rows.map((b) => bookingRow(b)).join('')}</ul>` : '<p class="panel-empty">Không có lịch đặt nào khớp. Thử chọn "Tất cả" hoặc "Mọi ngày".</p>'}
     </div>`;
+  paintAllChipFades();
   tickCountdowns(load);
 }
+
+// Mép nào còn chip bị khuất thì dải chip mờ dần ở mép đó (CSS đọc --fade-l / --fade-r).
+function paintChipFade(el) {
+  const max = el.scrollWidth - el.clientWidth;
+  el.style.setProperty('--fade-l', el.scrollLeft > 1 ? '28px' : '0px');
+  el.style.setProperty('--fade-r', max - el.scrollLeft > 1 ? '28px' : '0px');
+}
+function paintAllChipFades() { content.querySelectorAll('.filters .chips').forEach(paintChipFade); }
+content.addEventListener('scroll', (e) => { if (e.target.matches?.('.filters .chips')) paintChipFade(e.target); }, true);
+window.addEventListener('resize', paintAllChipFades);
 
 content.addEventListener('click', (e) => {
   if (e.target.closest('[data-clear-id]')) {
