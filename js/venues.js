@@ -12,6 +12,7 @@ const MAX_PILLS = 8;
 let today;
 let nowTs;
 let windowDays = 3;
+let movedOn = false;
 const state = { date: '', at: '', fieldType: '', district: '', maxPrice: '', lastMinute: '', q: '', sort: '' };
 
 document.getElementById('filters')?.addEventListener('submit', (event) => event.preventDefault());
@@ -20,7 +21,10 @@ function readUrl() {
   const p = new URLSearchParams(location.search);
   for (const k of Object.keys(state)) state[k] = p.get(k) || '';
   if (!state.date || state.date > addDays(today, windowDays - 1)) state.date = today;
-  if (state.at || state.date < today) Object.assign(state, settleChoice({ ...state, date: state.date < today ? today : state.date }, nowTs, windowDays));
+  // Hôm nay hết giờ đá thì sang ngày kế, giống ô tìm ở trang chủ; ghi lại để báo cho khách.
+  const asked = state.date < today ? today : state.date;
+  Object.assign(state, settleChoice({ ...state, date: asked }, nowTs, windowDays));
+  movedOn = asked === today && state.date !== today;
 }
 function writeUrl() {
   const p = new URLSearchParams();
@@ -138,7 +142,8 @@ async function load() {
       .sort((a, b) => Number(!!a.v.requiresApproval) - Number(!!b.v.requiresApproval) || gap(a) - gap(b) || b.pills.length - a.pills.length);
     const without = rows.filter((x) => !x.pills.length);
     const total = withSlots.reduce((n, x) => n + x.pills.length, 0);
-    $('summary').textContent = withSlots.length ? `${withSlots.length} sân còn ${total} giờ trống` : 'Không sân nào còn giờ trống';
+    const count = withSlots.length ? `${withSlots.length} sân còn ${total} giờ trống` : 'Không sân nào còn giờ trống';
+    $('summary').textContent = movedOn && state.date === addDays(today, 1) ? `Hôm nay đã hết giờ đá, đang xem ngày mai · ${count}` : count;
     const byPrice = (a, b) => (state.sort === 'asc' ? 1 : -1) * (a.v.minPrice - b.v.minPrice) || a.v.name.localeCompare(b.v.name, 'vi');
     const ordered = state.sort
       ? [...withSlots.slice().sort(byPrice), ...without.slice().sort(byPrice)]

@@ -1,5 +1,6 @@
 import { api } from '/js/api.js';
 import { mountShell } from '/js/ui/shell.js';
+import { adminOnly } from '/js/admin/guard.js';
 import { shortTs } from '/js/ui/format.js';
 import { showDialog } from '/js/admin/dialog.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,4 +13,4 @@ async function load(){feedback('Đang tải tài khoản…');$('#user-list').in
 $('#user-search').addEventListener('input',render);$('#user-role').addEventListener('change',render);$('#create-owner').addEventListener('click',()=>{$('#owner-error').hidden=true;$('#owner-dialog').showModal()});$('#owner-dialog').addEventListener('click',e=>{if(e.target===$('#owner-dialog'))e.target.close()});document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#owner-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,error=$('#owner-error');error.hidden=true;if(!form.checkValidity()){error.textContent='Vui lòng kiểm tra lại các trường bắt buộc.';error.hidden=false;return}const body=Object.fromEntries(new FormData(form));try{await api.admin.createOwner(body);$('#owner-dialog').close();form.reset();feedback('Đã tạo tài khoản chủ sân.');await load()}catch(err){error.textContent=err.message;error.hidden=false}});
 $('#user-list').addEventListener('click',async e=>{const b=e.target.closest('[data-toggle]');if(!b)return;const u=users.find(x=>String(x.id)===b.dataset.toggle),active=b.dataset.active==='true';const confirmed=await showDialog({title:`${active?'Mở khóa':'Khóa'} tài khoản?`,body:`<p>${esc(u?.fullName||'Tài khoản')} · ${esc(u?.email || 'Không có email')}</p><p>${active?'Tài khoản sẽ có thể đăng nhập lại.':'Tài khoản sẽ mất quyền đăng nhập.'}</p>`,confirm:active?'Mở khóa':'Khóa tài khoản',danger:!active});if(!confirmed)return;try{await api.admin.setActive(b.dataset.toggle,active);feedback(active?'Đã mở khóa tài khoản.':'Đã khóa tài khoản.');await load()}catch(err){feedback(err.message,true)}});
-try{await api.me();}catch{}mountShell();load();
+mountShell();if(await adminOnly())load();

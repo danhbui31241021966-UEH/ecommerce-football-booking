@@ -49,14 +49,14 @@
     { "key": "w4", "userId": 4, "courtId": 5, "day": 1, "start": "20:00", "status": "offered", "offerExpiresInMin": 8, "createdMinAgo": 40 }
   ],
   "notifications": [
-    { "userId": 4, "bookingKey": "k1", "message": "Booking đã được xác nhận. Vui lòng thanh toán bằng VietQR trong 15 phút, quá giờ đơn tự hết hạn.", "minAgo": 3, "isRead": false },
+    { "userId": 4, "bookingKey": "k1", "message": "Lịch đặt đã được xác nhận. Vui lòng chuyển khoản bằng mã QR trong 15 phút, quá giờ đơn tự hết hạn.", "minAgo": 3, "isRead": false },
     { "userId": 4, "bookingKey": "k2", "message": "Đã gửi yêu cầu đặt sân, chờ chủ sân duyệt trong 15 phút.", "minAgo": 6, "isRead": false },
-    { "userId": 4, "bookingKey": null, "slot": "w4", "message": "Slot 20:00 ngày mai tại Sân cỏ nhân tạo Hoàng Gia đang giữ cho bạn.", "minAgo": 2, "isRead": false },
-    { "userId": 4, "bookingKey": "k11", "message": "Booking bị từ chối: Sân bảo trì khung giờ này.", "minAgo": 800, "isRead": true },
+    { "userId": 4, "bookingKey": null, "slot": "w4", "message": "Giờ 20:00 ngày mai tại Sân cỏ nhân tạo Hoàng Gia đang giữ cho bạn.", "minAgo": 2, "isRead": false },
+    { "userId": 4, "bookingKey": "k11", "message": "Lịch đặt bị từ chối: Sân bảo trì khung giờ này.", "minAgo": 800, "isRead": true },
     { "userId": 2, "bookingKey": "k9", "message": "Có lịch đặt mới chờ bạn đồng ý. Khách này từng bùng sân nên cần bạn đồng ý trước.", "minAgo": 3, "isRead": false },
-    { "userId": 2, "bookingKey": "k5", "message": "Booking của Lê Minh Khách đã qua giờ đá, hãy đánh dấu có mặt hoặc bùng sân.", "minAgo": 60, "isRead": false },
-    { "userId": 3, "bookingKey": "k8", "message": "Có booking mới chờ duyệt.", "minAgo": 4, "isRead": false },
-    { "userId": 3, "bookingKey": "k10", "message": "Khách hủy booking đã thanh toán, cần hoàn 100% tiền.", "minAgo": 120, "isRead": false }
+    { "userId": 2, "bookingKey": "k5", "message": "Lịch đặt của Lê Minh Khách đã qua giờ đá, hãy đánh dấu có mặt hoặc bùng sân.", "minAgo": 60, "isRead": false },
+    { "userId": 3, "bookingKey": "k8", "message": "Có lịch đặt mới chờ bạn đồng ý.", "minAgo": 4, "isRead": false },
+    { "userId": 3, "bookingKey": "k10", "message": "Khách hủy lịch đặt đã chuyển khoản, cần hoàn 100% tiền.", "minAgo": 120, "isRead": false }
   ],
   "phoneBookings": [
     { "courtId": 1, "day": 0, "start": "17:00", "name": "Anh Tùng", "phone": "0903 111 222", "paid": true, "note": "Gọi điện đặt, đá hằng tuần" },
@@ -65,7 +65,9 @@
   "league": {
     "venueId": 1,
     "fieldType": "5",
+    "_doc": "link = nhóm Zalo hoặc fanpage của giải, chỉ lấy từ đây (cả league lẫn moreLeagues). Để trống thì mọi nút và dòng dẫn tới nhóm đều ẩn; có link thật thì điền vào đây rồi nâng STORE_KEY trong js/api-mock.js để trình duyệt đã mở nhận seed mới.",
     "name": "Giải phủi Thành Phát mùa thu",
+    "link": "",
     "publishedDaysAgo": 9,
     "futureStart": "19:00",
     "teams": [

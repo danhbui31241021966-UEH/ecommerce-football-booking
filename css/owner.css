@@ -97,7 +97,7 @@
 .sc-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sc-legend i { width: 14px; height: 14px; border: 1.5px solid var(--line-strong); border-radius: 3px; display: inline-block; }
 
-.sched { position: relative; overflow: auto; max-height: 72vh; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
+.sched { position: relative; overflow-x: auto; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
 .sched-grid { position: relative; display: grid; grid-template-columns: 56px repeat(var(--n), minmax(132px, 1fr)); min-width: min-content; }
 .sg-h { position: sticky; top: 0; z-index: 3; display: grid; align-content: center; height: 52px; padding: 4px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
 .sg-h b { font-weight: 800; }
@@ -277,3 +277,9 @@
 .view-switch a { padding-inline: 4px; font-size: var(--fs-sm); line-height: 1.2; }
 .sc-league { background: var(--pitch-950); color: var(--on-dark); }
 .sc-league .why { color: var(--lime-400); }
+
+/* Lịch sân cuộn theo trang (không cuộn lồng): hàng tên sân dính dưới header khi không có cột nào bị cắt ngang */
+@media (max-width: 700px), (min-width: 1000px) {
+  .sched { overflow-x: clip; }
+  .sg-h { top: var(--header-h, 60px); }
+}

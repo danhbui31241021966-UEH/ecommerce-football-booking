@@ -3576,3 +3576,10 @@ body:has(.booking-bar) { scroll-padding-bottom: 104px; }
 .account-email-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
 .account-change summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 #email-msg { font-weight: 600; margin: 0; }
+
+/* Điện thoại: vùng bấm tối thiểu 44px cho tên sân trên thẻ, breadcrumb và link chân trang */
+@media (max-width: 599px) {
+  .venue-card .title { display: block; padding-block: 10px; }
+  .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
+  .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+}

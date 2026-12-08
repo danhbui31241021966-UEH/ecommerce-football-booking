@@ -138,8 +138,7 @@ await step(p, 'lgpub', '04-open-league-and-contact-button', async () => {
   must(/chưa cho đội tự đăng ký/.test(note) && /chủ sân là người thêm đội/i.test(note), 'thiếu câu nói rõ chủ sân thêm đội: ' + note);
   const rows = [];
   for (const l of ALL) {
-    const want = l.link ? { kind: 'link', href: l.link } : { kind: 'tel', href: 'tel:' + tel(l.venuePhone) };
-    must(l.link || l.venuePhone, `giải ${l.id} không có link lẫn số sân`);
+    const want = l.link ? { kind: 'link', href: l.link } : l.venuePhone ? { kind: 'tel', href: 'tel:' + tel(l.venuePhone) } : { kind: 'venue', href: `/product-detail.html?id=${l.venueId}` };
     // trên thẻ
     await p.goto(U + '/leagues'); await p.waitForSelector('.lg-pubcard');
     const a = p.locator(`.lg-pubcard[data-id="${l.id}"] a[data-contact]`);
@@ -157,7 +156,7 @@ await step(p, 'lgpub', '04-open-league-and-contact-button', async () => {
     await p.goto(U + `/league?id=${l.id}`); await p.waitForSelector('.lg-title');
     rows.push(`#${l.id} ${want.kind} ${onCard}`);
     if (l.id === ALL[0].id) await snap('league-contact-link');
-    if (!l.link && !rows.some((r) => r.includes('shot'))) { await snap('league-contact-tel'); rows.push('shot'); }
+    if (!l.link && l.venuePhone && !rows.some((r) => r.includes('shot'))) { await snap('league-contact-tel'); rows.push('shot'); }
   }
   await noOverflow('trang giải');
   return rows.filter((r) => r !== 'shot').join(', ');
