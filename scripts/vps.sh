@@ -7,6 +7,7 @@
 #   bash scripts/vps.sh build          git archive HEAD (cây phải sạch) → /opt/ggo-api/src-<commit> → docker build ggo-api:<commit>
 #   bash scripts/vps.sh db             mạng + ggo-db (volume ggo-db-data, không publish cổng)
 #   bash scripts/vps.sh init           khởi tạo LẦN ĐẦU (schema + dữ liệu mẫu + mật khẩu quản trị); từ chối nếu DB đã có bảng
+#   [GGO_MAIL=1] bash scripts/vps.sh api   GGO_MAIL=1 mount chỉ đọc /opt/ggo-mail (cùng bí mật SMTP/token với ggo-mail); biến MAIL_* khác đặt trong /opt/ggo-api/api.env
 #   bash scripts/vps.sh api            (thay) ggo-api bằng image của commit hiện tại, publish 127.0.0.1:$GGO_API_PORT; dữ liệu không đổi
 #   bash scripts/vps.sh backup         ggo-backup (mysqldump mỗi 6 giờ trong container, giữ 14 bản)
 #   bash scripts/vps.sh backup-now     một bản sao lưu ngay
@@ -85,12 +86,13 @@ api)
   remote <<R
 set -e
 ENVFILE=""; [ -f $BASE/api.env ] && ENVFILE="--env-file $BASE/api.env"
+MAILMOUNT=""; [ "${GGO_MAIL:-}" = 1 ] && MAILMOUNT="-v /opt/ggo-mail:/run/ggo-mail:ro"
 docker rm -f $API >/dev/null 2>&1 || true
 docker run -d --name $API --network $NET --restart unless-stopped --memory $MEM_API --pids-limit 200 \
   --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:$PORT:3000 \
   -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro \
   -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret \
-  -e SAMPLE_REFRESH=true \$ENVFILE \
+  -e SAMPLE_REFRESH=true \$ENVFILE \$MAILMOUNT \
   $(img) >/dev/null
 for i in \$(seq 1 40); do s=\$(docker inspect -f '{{.State.Health.Status}}' $API); [ "\$s" = healthy ] && break; [ "\$s" = unhealthy ] && break; sleep 2; done
 docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API

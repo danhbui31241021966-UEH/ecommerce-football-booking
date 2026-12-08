@@ -5,7 +5,7 @@
 #   scripts/test-env.sh up      dựng ggo-test-mysql (bind 127.0.0.1 trên VPS) + SSH tunnel local; ghi e2e/out/test-env.env (mật khẩu ngẫu nhiên, đã ignore)
 #   scripts/test-env.sh api     container ggo-test-api (node) cùng mạng với MySQL, chép mã nguồn hiện tại + npm ci
 #   scripts/test-env.sh test [tests/x.test.js ...]   chạy npm test trong ggo-test-api
-#   scripts/test-env.sh serve   (GGO_SERVE_DEV=false tắt công cụ dev; giới hạn đăng nhập mặc định được nới tới 100000 để e2e chạy, đặt GGO_SERVE_AUTH_IP_LIMIT / GGO_SERVE_AUTH_FAILED_LIMIT để thử ngưỡng thật; NODE_ENV mặc định development) nạp lại schema + dữ liệu mẫu, chạy Express trong ggo-test-api, tunnel HTTP về máy
+#   scripts/test-env.sh serve   (GGO_SERVE_ENV_FILE=<tệp KEY=VALUE> thêm biến môi trường cho Express; GGO_SERVE_DEV=false tắt công cụ dev; giới hạn đăng nhập mặc định được nới tới 100000 để e2e chạy, đặt GGO_SERVE_AUTH_IP_LIMIT / GGO_SERVE_AUTH_FAILED_LIMIT để thử ngưỡng thật; NODE_ENV mặc định development) nạp lại schema + dữ liệu mẫu, chạy Express trong ggo-test-api, tunnel HTTP về máy
 #   scripts/test-env.sh down    dọn sạch: tunnel, container, mạng ggo-test-*; xóa tệp env
 #   scripts/test-env.sh status
 set -euo pipefail
@@ -67,7 +67,15 @@ test)
   shift; $SSH "docker exec $API npm test -- $*"
   ;;
 serve)
-  $SSH "docker exec -e GGO_SERVE_ENV=${GGO_SERVE_ENV:-development} -e GGO_SERVE_DEV=${GGO_SERVE_DEV:-true} -e AUTH_IP_LIMIT=${GGO_SERVE_AUTH_IP_LIMIT:-100000} -e AUTH_FAILED_LIMIT=${GGO_SERVE_AUTH_FAILED_LIMIT:-100000} $API sh -c 'if [ -f /tmp/api.pid ]; then kill \$(cat /tmp/api.pid) 2>/dev/null; fi; node scripts/db-init.js && node scripts/db-seed.js && (ENABLE_DEV_ROUTES=\$GGO_SERVE_DEV NODE_ENV=\$GGO_SERVE_ENV nohup node src/server.js >/tmp/api.log 2>&1 & echo \$! >/tmp/api.pid)'"
+  # GGO_SERVE_ENV_FILE=<tệp cục bộ KEY=VALUE>: biến thêm (vd MAIL_*) chuyển qua stdin vào /tmp/serve.env (600) trong container, không nằm trên dòng lệnh.
+  EXTRA=''
+  if [ -n "${GGO_SERVE_ENV_FILE:-}" ]; then
+    $SSH "docker exec -i $API sh -c 'umask 077; cat > /tmp/serve.env'" < "$GGO_SERVE_ENV_FILE"
+    EXTRA='set -a; . /tmp/serve.env; set +a; '
+  else
+    $SSH "docker exec $API rm -f /tmp/serve.env"
+  fi
+  $SSH "docker exec -e GGO_SERVE_ENV=${GGO_SERVE_ENV:-development} -e GGO_SERVE_DEV=${GGO_SERVE_DEV:-true} -e AUTH_IP_LIMIT=${GGO_SERVE_AUTH_IP_LIMIT:-100000} -e AUTH_FAILED_LIMIT=${GGO_SERVE_AUTH_FAILED_LIMIT:-100000} $API sh -c '${EXTRA}if [ -f /tmp/api.pid ]; then kill \$(cat /tmp/api.pid) 2>/dev/null; fi; node scripts/db-init.js && node scripts/db-seed.js && (ENABLE_DEV_ROUTES=\$GGO_SERVE_DEV NODE_ENV=\$GGO_SERVE_ENV nohup node src/server.js >/tmp/api.log 2>&1 & echo \$! >/tmp/api.pid)'"
   for i in $(seq 1 30); do $SSH "docker exec $API node -e \"fetch('http://127.0.0.1:3000/api/meta').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\"" && break; sleep 1; done
   pgrep -f "ssh .*-L 127.0.0.1:$LOCAL_API_PORT:" >/dev/null || tunnel $LOCAL_API_PORT $VPS_API_PORT
   echo "Express: http://127.0.0.1:$LOCAL_API_PORT"

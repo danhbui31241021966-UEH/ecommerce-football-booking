@@ -73,7 +73,18 @@ Bỏ `ggo-api` khỏi đường đi: `docker rm -f ggo-api` (hoặc bỏ nhãn T
 
 ## 7. Mail (chưa bật)
 
-`ggo-mail` đọc bí mật SMTP từ `/opt/ggo-mail/{smtp-user,smtp-pass,token-secret}` (chmod 600, uid 1000, mount chỉ đọc vào `/run/ggo-mail`, biến `*_FILE`). Khi `ggo-api` gọi dịch vụ mail, đọc cùng nguồn đó bằng mount chỉ đọc đúng tệp cần dùng (đừng sao chép bí mật); biến không bí mật đặt trong `/opt/ggo-api/api.env`. Chưa có gì được cấu hình cho mail ở `ggo-api`.
+`ggo-mail` đọc bí mật từ `/opt/ggo-mail/{smtp-user,smtp-pass,token-secret}` (chmod 600, uid 1000, mount chỉ đọc vào `/run/ggo-mail`, biến `*_FILE`). `ggo-api` đọc cùng các tệp đó, không sao chép: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail`, và `deploy/api/entrypoint.sh` đọc `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` thành biến cùng tên. Biến không bí mật đặt trong `/opt/ggo-api/api.env` (nạp bằng `--env-file`), ví dụ:
+
+```
+MAIL_TRANSPORT=smtp
+MAIL_PUBLIC_ORIGIN=https://ggo.srv1741374.hstgr.cloud
+MAIL_TOKEN_SECRET_FILE=/run/ggo-mail/token-secret
+SMTP_USER_FILE=/run/ggo-mail/smtp-user
+SMTP_PASS_FILE=/run/ggo-mail/smtp-pass
+# tùy chọn: SMTP_HOST, SMTP_PORT, MAIL_FROM, MAIL_IP_VERIFY_LIMIT, MAIL_DAILY_LIMIT, MAIL_DAILY_VERIFY_LIMIT
+```
+
+Không đặt `MAIL_TRANSPORT` thì mail tắt. Đã đặt mà thiếu cấu hình thì server không khởi động (cố ý). Chưa thử trên VPS vì phần email chưa gộp vào nhánh này.
 
 ## 8. Giới hạn đã biết
 
