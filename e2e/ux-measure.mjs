@@ -6,7 +6,8 @@ if (![390, 1366].includes(width)) throw new Error('Usage: U=http://127.0.0.1:411
 const base = process.env.U || 'http://127.0.0.1:4110';
 const out = process.env.OUT || '/tmp/ggo-ux-before';
 fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+process.on('exit', () => { try { browser.process()?.kill(); } catch {} }); // thoát bất thường vẫn không để trình duyệt mồ côi
 const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, isMobile: width < 600, hasTouch: width < 600 });
 const page = await context.newPage();
 await page.addInitScript(() => {
