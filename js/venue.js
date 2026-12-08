@@ -274,11 +274,17 @@ function paintPickedNote() {
   const want = params.get('slot');
   const el = $('picked-note');
   el.innerHTML = '';
-  if (!want || date !== params.get('date') || picked) return;
+  const asked = params.get('date');
+  if (!want || !asked || picked) return;
+  if (asked !== date) {
+    const why = asked < today ? 'đã qua nên không đặt được' : `chưa mở đặt (chỉ đặt trước ${meta.bookingWindowDays} ngày)`;
+    el.innerHTML = `<div class="notice warn picked-note" role="status">Ngày ${esc(`${asked.slice(8, 10)}/${asked.slice(5, 7)}/${asked.slice(0, 4)}`)} bạn chọn ${why}; trang đang hiện lịch ${esc(relativeDayLabel(date, today).split(',')[0].toLowerCase())}. Chọn giờ khác bên dưới.</div>`;
+    return;
+  }
   const court = Number(params.get('court')) || null;
   const s = court ? findSlot(court, want) : schedule.courts.map((c) => findSlot(c.id, want)).find(Boolean);
   if (!s) {
-    if (params.get('book')) el.innerHTML = `<div class="notice warn picked-note" role="status">Giờ ${esc(want)} bạn chọn không còn trong lịch của sân này. Chọn giờ khác bên dưới.</div>`;
+    el.innerHTML = `<div class="notice warn picked-note" role="status">Giờ ${esc(want)} bạn chọn không còn trong lịch của sân này. Chọn giờ khác bên dưới.</div>`;
     return;
   }
   const why = { booked: 'đã có người đặt', held: 'đang có người giữ', blocked: 'bị chủ sân chặn', past: 'đã qua', offered: 'đang giữ cho người đã đăng ký chờ' }[s.status];
