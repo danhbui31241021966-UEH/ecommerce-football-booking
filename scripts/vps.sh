@@ -101,7 +101,7 @@ backup)
 set -e
 docker volume inspect $VOL_BAK >/dev/null 2>&1 || docker volume create $VOL_BAK >/dev/null
 docker rm -f $BAK >/dev/null 2>&1 || true
-docker run -d --name $BAK --network $NET --restart unless-stopped --memory $MEM_BAK --cap-drop ALL --security-opt no-new-privileges \
+docker run -d --name $BAK --network $NET --restart unless-stopped --memory $MEM_BAK --cap-drop ALL --cap-add DAC_OVERRIDE --security-opt no-new-privileges \
   -v $VOL_BAK:/backups -v $CONF/backup.sh:/usr/local/bin/ggo-backup:ro -v $SECRETS/db-password:/run/ggo/db-password:ro \
   -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo/db-password \
   --entrypoint /bin/sh $MYSQL_IMAGE /usr/local/bin/ggo-backup >/dev/null

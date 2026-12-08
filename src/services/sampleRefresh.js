@@ -83,37 +83,56 @@ async function recordSeeded(tx) {
 
 class DryRun extends Error {}
 
-/** Chạy một lượt. dryRun: làm hết rồi hoàn tác, chỉ trả số liệu. Trả số dòng đã ghi và số mục bỏ qua vì đã làm rồi. */
+/**
+ * Chạy một lượt, chia thành các phần, mỗi phần MỘT transaction riêng (khóa ngắn, người thật đặt sân không phải chờ cả lượt; một phần hỏng thì
+ * các phần khác vẫn ghi và lượt chạy kế tiếp làm lại đúng phần đó vì dấu đã làm nằm cùng transaction). dryRun: làm hết trong MỘT transaction
+ * rồi hoàn tác, chỉ trả số liệu. Trả số dòng đã ghi, số mục bỏ qua vì đã làm, số va chạm ô với người thật và danh sách phần lỗi.
+ */
 async function refreshSamples({ dryRun = false } = {}) {
   await db.query(ENSURE_TABLE);
-  const summary = { played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, dryRun };
-  try {
-    await withTransaction(async (tx) => {
-      const ids = await sampleUsers(tx);
-      if (!ids.size) return;
-      const gate = async (kind, key, date) => {
-        const r = await tx.query('INSERT IGNORE INTO sample_runs (kind, seed_key, target_date, created_at) VALUES (?, ?, ?, ?)', [kind, key, date, clock.now()]);
-        if (r.affectedRows !== 1) summary.skippedAlreadyDone += 1;
-        return r.affectedRows === 1;
-      };
-      const job = { gate, ownerOk: (ownerId) => ids.has(ownerId) };
-      await markPlayed(tx, ids, summary);
-      await scoreLeagues(tx, ids, summary);
-      const b = await seedBookings(tx, job);
-      summary.crowd = b.crowd;
-      summary.templates = b.templates;
-      summary.matches = (await seedMatches(tx, job)).matches;
-      const r = await seedRequests(tx, job);
-      summary.requests = r.requests;
-      summary.transfers = (await seedTransfers(tx, job)).transfers;
-      if (dryRun) throw new DryRun();
-    });
-  } catch (err) {
-    if (!(err instanceof DryRun)) throw err;
+  const summary = { played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
+  const parts = [
+    ['điểm danh', (tx, ids) => markPlayed(tx, ids, summary)],
+    ['tỉ số giải', (tx, ids) => scoreLeagues(tx, ids, summary)],
+    ['đám đông và đơn mẫu', async (tx, ids, job) => { const b = await seedBookings(tx, job); summary.crowd += b.crowd; summary.templates += b.templates; summary.collisions += b.collisions; }],
+    ['kèo', async (tx, ids, job) => { summary.matches += (await seedMatches(tx, job)).matches; }],
+    ['nhu cầu', async (tx, ids, job) => { summary.requests += (await seedRequests(tx, job)).requests; }],
+    ['pass', async (tx, ids, job) => { summary.transfers += (await seedTransfers(tx, job)).transfers; }],
+  ];
+  const run = async (tx, part) => {
+    const ids = await sampleUsers(tx);
+    if (!ids.size) return;
+    const gate = async (kind, key, date) => {
+      const r = await tx.query('INSERT IGNORE INTO sample_runs (kind, seed_key, target_date, created_at) VALUES (?, ?, ?, ?)', [kind, key, date, clock.now()]);
+      if (r.affectedRows !== 1) summary.skippedAlreadyDone += 1;
+      return r.affectedRows === 1;
+    };
+    await part(tx, ids, { gate, ownerOk: (ownerId) => ids.has(ownerId) });
+  };
+  if (dryRun) {
+    try {
+      await withTransaction(async (tx) => {
+        for (const [, part] of parts) await run(tx, part);
+        throw new DryRun();
+      });
+    } catch (err) {
+      if (!(err instanceof DryRun)) throw err;
+    }
+    return summary;
+  }
+  for (const [name, part] of parts) {
+    // Mỗi phần tự tính lại số liệu của mình: chỉ cộng khi transaction của phần đó đã commit.
+    const before = JSON.stringify(summary);
+    try {
+      await withTransaction((tx) => run(tx, part));
+    } catch (err) {
+      Object.assign(summary, JSON.parse(before));
+      summary.errors.push(`${name}: ${err.code || err.message}`);
+    }
   }
   return summary;
 }
 
-const describe = (s) => `${s.dryRun ? '[chạy thử, không ghi] ' : ''}Làm mới dữ liệu mẫu: đánh dấu đã đá ${s.played}, tỉ số giải ${s.leagueScores}, đám đông ${s.crowd}, đơn mẫu ${s.templates}, kèo ${s.matches}, nhu cầu ${s.requests}, pass ${s.transfers}; bỏ qua vì đã làm ${s.skippedAlreadyDone}.`;
+const describe = (s) => `${s.dryRun ? '[chạy thử, không ghi] ' : ''}Làm mới dữ liệu mẫu: đánh dấu đã đá ${s.played}, tỉ số giải ${s.leagueScores}, đám đông ${s.crowd}, đơn mẫu ${s.templates}, kèo ${s.matches}, nhu cầu ${s.requests}, pass ${s.transfers}; bỏ qua vì đã làm ${s.skippedAlreadyDone}, va chạm ô với người thật ${s.collisions}${s.errors.length ? `; LỖI: ${s.errors.join(', ')}` : ''}.`;
 
 module.exports = { recordSeeded, refreshSamples, describe, ENSURE_TABLE, ATTENDANCE_GRACE_HOURS };

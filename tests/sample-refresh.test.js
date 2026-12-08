@@ -105,3 +105,42 @@ test('DB không có tài khoản mẫu (id trùng nhưng email khác): lượt l
   assert.equal(s.crowd + s.matches + s.requests + s.transfers + s.played, 0);
   assert.deepEqual(await counts(), before);
 });
+
+test('người thật giành ô giữa lúc job đang dựng: job không hỏng cả lượt, chỉ bỏ riêng đơn va chạm, ô vẫn của người thật', async () => {
+  const { pool } = require('../src/db');
+  const { slotGrid } = require('../src/services/slotGrid');
+  const { loadVenue } = require('../src/services/venueStore');
+  const realCustomer = await h.makeUser({ email: 'khach.dua@example.com' });
+  rewindTo(2);
+  const date = addDays(h.clock.today(), 3);
+  const row = await db.one('SELECT c.id AS court_id, c.venue_id FROM courts c JOIN venues v ON v.id = c.venue_id WHERE v.owner_id IN (2, 3) AND v.id >= 7 ORDER BY c.id LIMIT 1');
+  const venue = await loadVenue(row.venueId, { activeOnly: false });
+  const starts = slotGrid(venue);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const start of starts) {
+      const at = `${date} ${start}:00`;
+      const [r] = await conn.query(
+        `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, price, base_price, discount_percent, payment_status, rules_snapshot, policy_snapshot, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'confirmed', 'web', 300000, 300000, 0, 'paid', '', '', ?, ?)`,
+        [`TRACE${start.replace(':', '')}0000000`, realCustomer.id, row.venueId, row.courtId, at, `${date} 23:59:00`, h.clock.now(), h.clock.now()],
+      );
+      await conn.query("INSERT INTO slot_claims (court_id, start_at, kind, booking_id) VALUES (?, ?, 'booking', ?)", [row.courtId, at, r.insertId]);
+    }
+    const job = refreshSamples();
+    await new Promise((resolve) => setTimeout(resolve, 800)); // job đã đọc ảnh chụp ô và đang chờ khóa ô của giao dịch chưa commit
+    await conn.commit();
+    const s = await job;
+    assert.deepEqual(s.errors, [], JSON.stringify(s));
+    assert.ok(s.crowd > 0, 'phần còn lại của đám đông vẫn được dựng');
+    assert.ok(s.collisions > 0, 'có va chạm với ô người thật vừa giành');
+  } finally {
+    conn.release();
+  }
+  const claims = await db.query('SELECT b.user_id FROM slot_claims c JOIN bookings b ON b.id = c.booking_id WHERE c.court_id = ? AND c.start_at >= ? AND c.start_at < ?', [row.courtId, `${date} 00:00:00`, `${addDays(date, 1)} 00:00:00`]);
+  assert.equal(claims.length, starts.length);
+  assert.ok(claims.every((c) => c.userId === realCustomer.id), 'mọi ô của sân đó vẫn thuộc người thật');
+  const again = await refreshSamples();
+  assert.equal(again.crowd + again.matches + again.requests + again.transfers + again.collisions, 0, 'lượt sau không làm lại phần đã xong');
+});
