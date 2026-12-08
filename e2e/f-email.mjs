@@ -9,11 +9,18 @@ const CAPTURE = process.env.MAIL_CAPTURE_DIR || '/tmp/ggo-mail-e2e';
 // Loại thư theo tiêu đề thư cố định của service, chỉ đủ để phân biệt ba loại mail đặt sân; mail xác nhận nhận ra bằng link trong nội dung.
 const SUBJECT = { booking_held: /giữ chỗ/i, booking_paid: /thanh toán/i, booking_cancelled: /hủy/i };
 const LINK_RE = /https?:\/\/\S*verify-email\.html\?t=\S+/;
-const all = () => (fs.existsSync(CAPTURE) ? fs.readdirSync(CAPTURE).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(CAPTURE, f), 'utf8'))) : []);
+// Bản mock: đọc thư service mail ghi vào thư mục capture. Bản thật (Express tự gửi mail, transport capture): đọc qua /api/dev/mails.
+let real = false;
+const all = async () => (real
+  ? (await (await fetch(`${U}/api/dev/mails`)).json()).mails
+  : (fs.existsSync(CAPTURE) ? fs.readdirSync(CAPTURE).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(CAPTURE, f), 'utf8'))) : []));
+const SEND_ROUTE = () => (real ? '**/api/auth/email/send' : '**/mail-api/verify/send');
+const MAIL_ROUTES = () => (real ? '**/api/auth/email/**' : '**/mail-api/**');
+const FAIL_BODY = (error) => (real ? { error: 'Tạm thời chưa gửi được mail', code: error, retryAfter: 3600 } : { error, retryAfter: 3600 });
 // type: 'verify' | 'booking_*'; code (tùy chọn): mã đơn có trong tiêu đề hoặc nội dung. Trả { to, subject, link } theo thứ tự gửi.
-const mails = (to, type, code) => all().filter((m) => [].concat(m.to).join(',').toLowerCase().includes(to)).map((m) => ({ ...m, link: (m.text.match(LINK_RE) || [])[0] }))
+const mails = async (to, type, code) => (await all()).filter((m) => [].concat(m.to).join(',').toLowerCase().includes(to)).map((m) => ({ ...m, link: (m.text.match(LINK_RE) || [])[0] }))
   .filter((m) => (!type ? true : type === 'verify' ? !!m.link : !m.link && SUBJECT[type].test(m.subject)) && (!code || `${m.subject}\n${m.text}`.includes(code)));
-const waitMail = async (to, type, code) => { for (let i = 0; i < 60; i++) { const m = mails(to, type, code); if (m.length) return m; await new Promise((r) => setTimeout(r, 250)); } throw new Error(`không có mail ${type} ${code || ''} cho ${to}`); };
+const waitMail = async (to, type, code) => { for (let i = 0; i < 60; i++) { const m = await mails(to, type, code); if (m.length) return m; await new Promise((r) => setTimeout(r, 250)); } throw new Error(`không có mail ${type} ${code || ''} cho ${to}`); };
 const { b, p, c } = await start();
 const sfx = `${W}${String(Date.now()).slice(-5)}`;
 const emailA = `an.${sfx}@example.test`, emailB = `binh.${sfx}@example.test`, emailC = `chi.${sfx}@example.test`;
@@ -31,7 +38,7 @@ const book = async (after, confirmed = false, only = 0) => {
   throw new Error('không đặt được sân nào');
 };
 
-await step(p, 'email', '00-reset', async () => { const now = await anchor(p, '08:00'); await api(p, 'a=>a.logout()'); day = now.slice(0, 10); return now; }, { shot: false });
+await step(p, 'email', '00-reset', async () => { const now = await anchor(p, '08:00'); real = await p.evaluate(async () => (await import('/js/api.js')).MODE === 'real'); await api(p, 'a=>a.logout()'); day = now.slice(0, 10); return now; }, { shot: false });
 await step(p, 'email', '01-register-form-390', async () => {
   await p.goto(U + '/register'); await p.waitForSelector('#email');
   assert.equal(await p.locator('#email').getAttribute('required'), '');
@@ -51,7 +58,7 @@ await step(p, 'email', '04-no-notice-mail-before-verified', async () => {
   const pick = await pickAny(p, 1, day, '18:00'); assert.ok(pick, 'không có giờ trống');
   const bk = await api(p, `a=>a.createBooking({courtId:${pick.court},date:"${day}",start:"${pick.start}"})`);
   await p.waitForTimeout(1500);
-  assert.equal(mails(emailA).filter((m) => !m.link).length, 0, 'chưa xác nhận mà đã có mail thông báo');
+  assert.equal((await mails(emailA)).filter((m) => !m.link).length, 0, 'chưa xác nhận mà đã có mail thông báo');
   const n = (await api(p, 'a=>a.notifications()')).items.length; assert.ok(n > 0, 'thông báo trong web phải còn');
   return `booking ${bk.code}, thông báo web=${n}`;
 }, { shot: false });
@@ -77,7 +84,7 @@ await step(p, 'email', '06-book-sends-held-mail', async () => {
   return `${m.subject}`;
 }, { shot: false });
 await step(p, 'email', '07-paid-and-cancelled-mails', async () => {
-  const mine = await api(p, 'a=>a.myBookings()'); const bk = mine.find((x) => mails(emailA, 'booking_held', x.code).length);
+  const mine = await api(p, 'a=>a.myBookings()'); let bk; for (const x of mine) if ((await mails(emailA, 'booking_held', x.code)).length) { bk = x; break; }
   await p.evaluate(async (id) => { const { api } = await import('/js/api.js'); await api.logout(); await api.login({ identifier: 'admin@datsan.local', password: 'Matkhau@123' }); await api.admin.markPaid(id, ''); await api.logout(); }, bk.id);
   const [paid] = await waitMail(emailA, 'booking_paid', bk.code);
   await p.evaluate(async (email) => { const { api } = await import('/js/api.js'); await api.logout(); await api.login({ identifier: email, password: 'Matkhau@123' }); }, emailA);
@@ -101,13 +108,13 @@ await step(p, 'email', '09-bad-link-neutral', async () => {
 }, { full: true });
 await step(p, 'email', '10-register-when-daily-cap', async () => {
   await api(p, 'a=>a.logout()');
-  await p.route('**/mail-api/verify/send', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'daily_cap', retryAfter: 3600 }) }));
+  await p.route(SEND_ROUTE(), (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify(FAIL_BODY('daily_cap')) }));
   await register('Chi Hạn Mức', phone(3), emailC);
   await p.waitForSelector('#mail-notice:not([hidden])');
   const text = await p.locator('#mail-notice-text').innerText(); assert.match(text, /Tạm thời chưa gửi được mail/); assert.match(text, /Tài khoản đã được tạo/);
   const me = await api(p, 'a=>a.me()'); assert.equal(me.user?.email, emailC, 'tài khoản phải được tạo');
   await p.screenshot({ path: `e2e/out/email-10b-notice-${W}.png` });
-  await p.unroute('**/mail-api/verify/send');
+  await p.unroute(SEND_ROUTE());
   await p.click('#mail-notice-go'); await p.waitForURL((u) => u.pathname === '/');
   await p.goto(U + '/account.html'); await p.waitForSelector('#email-status');
   assert.match(await p.locator('#email-status').innerText(), /chưa xác nhận/); assert.equal(await p.locator('#resend').count(), 1);
@@ -116,16 +123,16 @@ await step(p, 'email', '10-register-when-daily-cap', async () => {
 }, { full: true });
 await step(p, 'email', '11-notice-failure-does-not-break-booking', async () => {
   await api(p, 'a=>a.logout()'); await p.evaluate(async (e) => { const { api } = await import('/js/api.js'); await api.login({ identifier: e, password: 'Matkhau@123' }); }, emailA);
-  await p.route('**/mail-api/**', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }));
+  await p.route(MAIL_ROUTES(), (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify(FAIL_BODY('unavailable')) }));
   const pick = await pickAny(p, 4, day, '18:00'); const bk = await api(p, `a=>a.createBooking({courtId:${pick.court},date:"${day}",start:"${pick.start}"})`);
-  await p.unroute('**/mail-api/**'); assert.ok(bk.code); return bk.code;
+  await p.unroute(MAIL_ROUTES()); assert.ok(bk.code); return bk.code;
 }, { shot: false });
 await step(p, 'email', '12-needs-approval-mail-only-after-owner-approves', async () => {
   // Hoàng Gia (sân 2, chủ chusan2) cần chủ đồng ý: đặt xong chưa có mail giữ chỗ; chủ đồng ý rồi mới có, số tiền và hạn khớp trang đơn.
   await api(p, 'a=>a.logout()'); await p.evaluate(async (e) => { const { api } = await import('/js/api.js'); await api.login({ identifier: e, password: 'Matkhau@123' }); }, emailA);
   const bk = await book('08:00', false, 2); assert.equal(bk.status, 'pending', 'đơn Hoàng Gia phải chờ chủ sân đồng ý');
   await p.waitForTimeout(2000);
-  assert.equal(mails(emailA, 'booking_held', bk.code).length, 0, 'chưa được đồng ý mà đã có mail giữ chỗ');
+  assert.equal((await mails(emailA, 'booking_held', bk.code)).length, 0, 'chưa được đồng ý mà đã có mail giữ chỗ');
   await api(p, 'a=>a.logout()'); await api(p, 'a=>a.login({identifier:"chusan2@datsan.local",password:"Matkhau@123"})');
   await api(p, `a=>a.owner.approve(${bk.id})`); await api(p, 'a=>a.logout()');
   await p.evaluate(async (e) => { const { api } = await import('/js/api.js'); await api.login({ identifier: e, password: 'Matkhau@123' }); }, emailA);

@@ -1076,7 +1076,13 @@ function listBookings(user, query) {
       return fold(`${b.code} ${c.fullName} ${c.phone} ${v.name}`).includes(q);
     });
   }
-  return rows.sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, LIST_LIMIT).map((b) => toBooking(b, { admin: true }));
+  return pageOf(rows.sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => toBooking(b, { admin: true }), query);
+}
+
+/** Danh sách cắt ở LIST_LIMIT dòng mới nhất; withTotal=1 thì kèm tổng số và cờ bị cắt, cùng dạng với backend thật. */
+function pageOf(sorted, map, query) {
+  const items = sorted.slice(0, LIST_LIMIT).map(map);
+  return query?.withTotal === '1' ? { items, total: sorted.length, limit: LIST_LIMIT, truncated: sorted.length > items.length } : items;
 }
 
 
@@ -2578,7 +2584,7 @@ route('POST', '/api/auth/logout', () => {
 route('POST', '/api/bookings', createBooking);
 route('GET', '/api/bookings/mine', (c) => {
   const u = need(c, 'customer');
-  return S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, LIST_LIMIT).map((b) => toBooking(b));
+  return pageOf(S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => toBooking(b), c.query);
 });
 route('POST', '/api/matches', openMatch);
 route('GET', '/api/matches', (c) => {
@@ -3439,7 +3445,7 @@ route('POST', '/api/admin/users/:id/active', (c) => {
 });
 route('GET', '/api/admin/bookings', (c) => {
   need(c, 'admin');
-  return listBookings(c.user, { status: c.query.status, q: c.query.q });
+  return listBookings(c.user, { status: c.query.status, q: c.query.q, withTotal: c.query.withTotal });
 });
 route('POST', '/api/admin/bookings/:id/cancel', adminAction((b, u, p) => doCancel(b, u, p.reason, 'admin')));
 route('POST', '/api/admin/bookings/:id/paid', adminAction((b, u, p) => doPaid(b, u, p.note)));

@@ -4,6 +4,11 @@ import { getUser } from '/js/ui/shell.js';
 import { api } from '/js/api.js';
 import { cancelDeadlines, dayLabel, money, PAYMENT_LABEL, refundFor, STATUS_LABEL, vnToMs } from '/js/ui/format.js';
 
+/** Danh sách đơn từ api (có list.page) bị cắt ở số dòng mới nhất: câu nói rõ đang thấy bao nhiêu trong tổng số, kèm cách thu hẹp. Rỗng khi không bị cắt. */
+export const truncatedText = (list, hint) => {
+  const p = list?.page;
+  return p?.truncated ? `Đang hiện ${p.limit} đơn mới nhất trong ${p.total} đơn. ${hint}` : '';
+};
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

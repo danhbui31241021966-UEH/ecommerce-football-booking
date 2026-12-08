@@ -22,10 +22,14 @@ await step(p, 'auth-intent', 'demo-role-shortcuts', async () => {
     { identifier: 'chusan2@datsan.local', role: 'owner', path: '/owner', recommendedVenue: 'Sân cỏ nhân tạo Hoàng Gia' },
     { identifier: 'admin@datsan.local', role: 'admin', path: '/admin' },
   ];
+  // Bản thật (server dựng khối từ /api/meta): chỉ khách và chủ sân, quản trị không lộ ra web dù công cụ dev bật hay tắt.
+  const real = await p.evaluate(async () => (await import('/js/api.js')).MODE === 'real');
+  if (real) accounts.pop();
   for (const account of accounts) {
-    await p.goto(U + '/login');
+    await p.goto(U + '/login'); await p.waitForSelector('#demo-accounts:not([hidden])');
     assert.equal(await p.locator('#demo-accounts').isVisible(), true);
-    assert.equal(await p.locator('#demo-accounts button').count(), 3);
+    assert.equal(await p.locator('#demo-accounts button').count(), accounts.length);
+    if (real) assert.equal(await p.locator('#demo-accounts button[data-identifier*="admin"]').count(), 0);
     await Promise.all([
       p.waitForURL((url) => pathOf(url) === account.path),
       p.locator(`#demo-accounts button[data-identifier="${account.identifier}"]`).click(),

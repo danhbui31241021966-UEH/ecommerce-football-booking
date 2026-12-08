@@ -1,5 +1,5 @@
 // Đăng nhập / đăng ký: gọi api.login / api.register rồi chuyển về trang đích theo vai trò.
-import { api } from '/js/api.js';
+import { api, MODE } from '/js/api.js';
 import { mountShell, getUser } from '/js/ui/shell.js';
 import { safeNext as sameOriginPath } from '/js/safe-next.js';
 import { isTemporary, mailErrorText } from '/js/mail.js';
@@ -43,12 +43,17 @@ if (safeNext) {
   alt.href += `?next=${encodeURIComponent(safeNext)}`;
 }
 
-// Email chỉ bắt buộc khi có xác minh (bản mock); backend thật vẫn cho để trống và không có bước xác nhận.
+// Email chỉ bắt buộc khi có xác minh (mock, hoặc backend đã cấu hình mail); không có thì để trống được.
+// Chạy nền: trình xử lý submit phải gắn ngay khi trang tải (không chờ mạng), nếu không bấm sớm sẽ gửi form theo kiểu trình duyệt.
+let mailOn = false; // chỉ đọc sau khi mailReady xong; mặc định html để email bắt buộc
 const emailInput = form.elements.namedItem('email');
-if (emailInput && !api.email) {
-  emailInput.required = false;
-  document.getElementById('email-hint').textContent = 'Không bắt buộc.';
-}
+const mailReady = (async () => {
+  mailOn = !!api.email && (await api.email.enabled().catch(() => false));
+  if (emailInput && !mailOn) {
+    emailInput.required = false;
+    document.getElementById('email-hint').textContent = 'Không bắt buộc.';
+  }
+})();
 
 const showError = (msg) => {
   errorBox.textContent = msg;
@@ -86,17 +91,35 @@ function firstEmptyRequired() {
   if (getUser()) location.replace(safeNext || HOME[getUser().role] || '/');
 })();
 
-// Đường tắt tài khoản demo chỉ tồn tại ở prototype; bản thật không xuất api.proto.
+// Khối tài khoản demo. Prototype: ba nút khai sẵn trong html. Bản thật: khách và chủ sân (không quản trị) theo danh sách server trả ở /api/meta,
+// đăng nhập bằng đúng đường đăng nhập thường; các tài khoản này dùng chung nên server không cho đổi email hay gửi mail xác nhận.
 const demo = document.getElementById('demo-accounts');
-if (demo && api.proto) {
-  demo.hidden = false;
+async function showDemo() {
+  if (MODE !== 'real') { demo.hidden = false; return; }
+  try {
+    const { demoAccounts } = await api.meta();
+    if (!demoAccounts?.accounts?.length) return;
+    const label = demo.querySelector('span'); const code = document.createElement('code'); code.textContent = demoAccounts.password;
+    label.textContent = 'Tài khoản demo dùng chung, mật khẩu '; label.append(code);
+    demo.querySelectorAll('button').forEach((x) => x.remove());
+    for (const a of demoAccounts.accounts) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.identifier = a.email; btn.textContent = a.label;
+      demo.append(btn);
+    }
+    demo.dataset.password = demoAccounts.password;
+    demo.hidden = false;
+  } catch { /* không lấy được danh sách: không hiện khối demo */ }
+}
+if (demo) {
   demo.addEventListener('click', (e) => {
     const button = e.target.closest('button[data-identifier]');
     if (!button) return;
     form.elements.namedItem('identifier').value = button.dataset.identifier;
-    form.elements.namedItem('password').value = 'Matkhau@123';
+    form.elements.namedItem('password').value = demo.dataset.password || 'Matkhau@123';
     form.requestSubmit();
   });
+  void showDemo();
 }
 
 form.addEventListener('submit', async (e) => {
@@ -117,7 +140,7 @@ form.addEventListener('submit', async (e) => {
     const registering = form.dataset.mode === 'register';
     const { user } = await (registering ? api.register(body) : api.login(body));
     const dest = safeNext || HOME[user.role] || '/';
-    if (registering && user.email && api.email) {
+    if (registering && user.email && mailOn) {
       // Tài khoản đã tạo; gửi mail xác nhận. Không gửi được thì nói rõ rồi cho đi tiếp, xác nhận sau ở trang Tài khoản.
       try {
         await api.email.sendVerify();

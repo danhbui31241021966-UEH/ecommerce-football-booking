@@ -74,7 +74,7 @@ test('dev: cờ ENABLE_DEV_ROUTES bật đường tắt demo, tua đồng hồ, 
     const mode = await a.get('/js/mode.js');
     assert.match(mode.text, /DEV_TOOLS = true/);
 
-    assert.equal((await a.post('/api/dev/login', { role: 'owner' })).body.user.email, 'chusan1@datsan.local');
+    assert.equal((await a.post('/api/dev/login', { role: 'owner' })).body.user.email, 'chusan2@datsan.local');
     assert.equal((await a.get('/api/auth/me')).body.user.role, 'owner');
     assert.equal((await a.post('/api/dev/login', { role: 'guest' })).body.user, null);
     assert.equal((await a.get('/api/auth/me')).body.user, null);

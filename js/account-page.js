@@ -6,11 +6,12 @@ import { isTemporary, mailErrorText } from '/js/mail.js';
 
 let st = null; // { email, verified, requestId } khi có xác minh email
 let notice = '';
+let mailOn = false; // server/mock có xác nhận email
 
 const ROLE = { customer: 'Khách hàng', owner: 'Chủ sân', admin: 'Quản trị viên' };
 
 function emailCard(user) {
-  if (!api.email || user.role !== 'customer') {
+  if (!mailOn || user.role !== 'customer') {
     return `<section class="card card-pad" id="email-card"><h2 class="h3">Email</h2><p>${user.email ? esc(user.email) : '<span class="muted">Chưa có email</span>'}</p></section>`;
   }
   const form = (label, value) => `<form id="email-form" class="account-email-form" novalidate>
@@ -39,7 +40,7 @@ function render() {
 }
 
 async function refresh({ quiet = false } = {}) {
-  if (!api.email || getUser().role !== 'customer') return render();
+  if (!mailOn || getUser().role !== 'customer') return render();
   try { st = await api.email.check(); } catch { st ??= await api.email.state(); } // service mail lỗi: vẫn hiện trạng thái đã lưu
   if (!quiet) notice = '';
   render();
@@ -73,5 +74,6 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && st && !st.verified) void refresh({ quiet: true }); });
 
 await mountShell();
+mailOn = !!api.email && (await api.email.enabled().catch(() => false));
 if (!getUser()) redirectToLogin();
 else await refresh();

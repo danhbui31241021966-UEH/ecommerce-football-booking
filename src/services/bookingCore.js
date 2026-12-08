@@ -14,6 +14,7 @@ const { isHolding, claimForBooking, payByFor, TAKEN } = require('./bookingState'
 const { loadOccupancy, slotInfo } = require('./schedule');
 const { reliabilityOf } = require('./reliability');
 const { notify, addHistory, shortTs } = require('./notify');
+const { mailNotice } = require('./bookingMail');
 const { bankName } = require('../lib/bank');
 
 const bookingCode = (id) => `SN${String(id).padStart(5, '0')}`;
@@ -167,6 +168,8 @@ async function createBooking(user, body = {}, opts = {}) {
         await notify(tx, user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)}. Chủ sân có ${RULES.holdMinutes} phút để đồng ý.`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
       } else {
         await notify(tx, user.id, `Bạn đã có ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}). Hãy chuyển khoản${expiresAt ? ` trước ${expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
+        // Thư giữ chỗ chỉ khi sân đã giữ cho khách và chờ chuyển tiền; đơn chờ chủ sân đồng ý gửi lúc chủ sân duyệt, khi đã có hạn chuyển khoản.
+        mailNotice(tx, { id: r.insertId, code, startAt, price: opts.offer ? opts.offer.price : slot.price, userId: user.id }, 'booking_held', expiresAt ? { deadline: expiresAt.slice(11, 16) } : {});
       }
       if (opts.inTx) await opts.inTx(tx, r.insertId);
       return r.insertId;
