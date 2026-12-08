@@ -45,7 +45,7 @@ if (safeNext) {
 
 // Email chỉ bắt buộc khi có xác minh (mock, hoặc backend đã cấu hình mail); không có thì để trống được.
 // Chạy nền: trình xử lý submit phải gắn ngay khi trang tải (không chờ mạng), nếu không bấm sớm sẽ gửi form theo kiểu trình duyệt.
-let mailOn = false;
+let mailOn = false; // chỉ đọc sau khi mailReady xong; mặc định html để email bắt buộc
 const emailInput = form.elements.namedItem('email');
 const mailReady = (async () => {
   mailOn = !!api.email && (await api.email.enabled().catch(() => false));
@@ -124,7 +124,6 @@ if (demo) {
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  await mailReady; // quyết định email bắt buộc hay không phải xong trước khi kiểm ô trống
   showError('');
   clearFieldErrors();
   const empty = firstEmptyRequired();
