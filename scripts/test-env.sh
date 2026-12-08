@@ -52,7 +52,7 @@ api)
   [ -f $ENVF ] || { echo "chạy up trước"; exit 1; }
   . $ENVF
   $SSH "docker rm -f $API >/dev/null 2>&1; docker run -d --name $API --network $NET -p 127.0.0.1:$VPS_API_PORT:3000 --memory 768m --restart no \
-    -e PORT=3000 -e HOST=0.0.0.0 -e NODE_ENV=development -e ENABLE_DEV_ROUTES=true -e DB_HOST=$MYSQL -e DB_PORT=3306 -e DB_USER=root -e DB_PASSWORD=$DB_PASSWORD \
+    -e PORT=3000 -e HOST=0.0.0.0 -e NODE_ENV=development -e DB_HOST=$MYSQL -e DB_PORT=3306 -e DB_USER=root -e DB_PASSWORD=$DB_PASSWORD \
     -e SESSION_SECRET=$SESSION_SECRET -e DB_NAME=football_booking -w /app node:24-bookworm-slim sleep infinity >/dev/null"
   COPYFILE_DISABLE=1 tar --exclude=node_modules --exclude=.git --exclude=e2e --exclude=docs --exclude=.env -czf - . | $SSH "docker exec -i $API tar xzf - -C /app"
   $SSH "docker exec $API npm ci --omit=dev --no-audit --no-fund" | tail -2
