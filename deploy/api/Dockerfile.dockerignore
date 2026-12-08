@@ -1,0 +1,18 @@
+# Context của deploy/api/Dockerfile (docker build -f deploy/api/Dockerfile): chặn hết rồi mở đúng phần backend cần.
+*
+!package.json
+!package-lock.json
+!src
+!db
+!mock
+!js
+!css
+!fonts
+!images
+!*.html
+!robots.txt
+!sitemap.xml
+!favicon.ico
+!scripts/vps-init.js
+!scripts/sample-refresh.js
+!deploy/api/entrypoint.sh
