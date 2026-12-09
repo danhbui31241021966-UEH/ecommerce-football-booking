@@ -167,6 +167,8 @@ async function createBooking(user, body = {}, opts = {}) {
         await notify(tx, venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}) và đang chờ bạn đồng ý, còn ${RULES.holdMinutes} phút.`, { bookingId: r.insertId, link: `/owner-bookings.html?id=${r.insertId}` });
         await notify(tx, user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)}. Chủ sân có ${RULES.holdMinutes} phút để đồng ý.`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
       } else {
+        // Sân tự xác nhận: chủ sân không phải duyệt nhưng vẫn cần biết có đơn mới. Chỉ thông báo trong web; không gửi mail cho chủ sân.
+        if (venue.ownerId !== user.id) await notify(tx, venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}). Đơn đã tự xác nhận, đang chờ khách chuyển khoản.`, { bookingId: r.insertId, link: `/owner-bookings.html?id=${r.insertId}` });
         await notify(tx, user.id, `Bạn đã có ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}). Hãy chuyển khoản${expiresAt ? ` trước ${expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
         // Thư giữ chỗ chỉ khi sân đã giữ cho khách và chờ chuyển tiền; đơn chờ chủ sân đồng ý gửi lúc chủ sân duyệt, khi đã có hạn chuyển khoản.
         mailNotice(tx, { id: r.insertId, code, startAt, price: opts.offer ? opts.offer.price : slot.price, userId: user.id }, 'booking_held', expiresAt ? { deadline: expiresAt.slice(11, 16) } : {});

@@ -17,7 +17,7 @@ async function seedRequests(tx, job = null) {
   const ago = (min) => msToVn(nowMs - min * 60000);
   const venues = (await loadVenues({ conn: tx })).filter((v) => !job || job.ownerOk(v.ownerId));
   const note = (userId, bookingId, message, link, isRead, at) =>
-    tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, bookingId, message, link, isRead ? 1 : 0, at]);
+    tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, bookingId, message, link, job || isRead ? 1 : 0, at]);
   let requests = 0;
   let offers = 0;
 

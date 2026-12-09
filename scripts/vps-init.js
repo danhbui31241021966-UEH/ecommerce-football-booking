@@ -26,7 +26,7 @@ async function main() {
   const { pool, db } = require('../src/db');
   const { resetDemo } = require('../src/seed');
   try {
-    const seeded = await resetDemo();
+    const seeded = await resetDemo({ lived: true });
     const hash = await bcrypt.hash(adminPassword, 12);
     const r = await db.query("UPDATE users SET password_hash = ? WHERE id = 1 AND role = 'admin'", [hash]);
     if (r.affectedRows !== 1) throw new Error('không tìm thấy tài khoản quản trị mẫu để đặt mật khẩu');
