@@ -261,16 +261,21 @@ await step(p, 'ownux', '16-settings-groups-save-separately', async () => {
   await p.click('.set-group[data-key=info] > summary'); await p.click('.set-group[data-key=rules] > summary');
   const v1 = (await attempt('a=>a.owner.venues()')).r[0];
   await p.fill('#name', v1.name + ' (mới)'); await p.fill('#rules', 'Không mang giày đinh. Không hút thuốc.');
-  const rulesBtn = p.locator('.set-form[data-group=rules] button[type=submit]'); await rulesBtn.click(); await p.waitForTimeout(600);
+  const rulesBtn = p.locator('.set-form[data-group=rules] button[type=submit]');
+  // Chờ theo điều kiện thật, hạn 10s: sau khi lưu nhóm nội quy trang gọi lại danh sách sân rồi vẽ lại, ô tên (đang sửa dở) phải về giá trị đã lưu.
+  // Trang không vẽ lại thì hết hạn và bước đỏ.
+  const t0 = Date.now(); await rulesBtn.click();
+  await p.waitForFunction((n) => document.querySelector('#name')?.value === n, v1.name, { timeout: 10000 }).catch(async () => { throw new Error(`ô tên không về giá trị đã lưu sau 10s (đang là "${await p.inputValue('#name')}")`); });
+  const redrawMs = Date.now() - t0;
   const v2 = (await attempt('a=>a.owner.venues()')).r[0];
   must(v2.rules.includes('giày đinh'), 'nhóm nội quy chưa lưu'); must(v2.name === v1.name, 'lưu nhóm nội quy đã lưu cả tên sân đang sửa dở');
   must(await p.locator('.set-group[data-key=info]').evaluate((d) => d.open), 'nhóm đang mở bị đóng sau khi lưu');
   must((await p.inputValue('#name')) === v1.name, 'ô tên sân phải về giá trị đã lưu');
-  await p.fill('#name', v1.name + ' (mới)'); await p.click('.set-form[data-group=info] button[type=submit]'); await p.waitForTimeout(600);
-  must((await attempt('a=>a.owner.venues()')).r[0].name === v1.name + ' (mới)', 'nhóm thông tin chưa lưu');
-  await p.fill('#name', v1.name); await p.click('.set-form[data-group=info] button[type=submit]'); await p.waitForTimeout(500);
+  const nameIs = async (want) => { const end = Date.now() + 10000; let got; while (Date.now() < end) { got = (await attempt('a=>a.owner.venues()')).r?.[0]?.name; if (got === want) { await p.waitForFunction(() => document.querySelector('form[data-group=info] .state')?.textContent.trim() === 'Đã lưu', null, { timeout: 10000 }).catch(() => { throw new Error('API đã có tên mới nhưng form thông tin không báo Đã lưu (trang chưa vẽ lại) sau 10s'); }); return; } await p.waitForTimeout(150); } throw new Error(`API không trả tên "${want}" sau 10s, đang là "${got}"`); };
+  await p.fill('#name', v1.name + ' (mới)'); await p.click('.set-form[data-group=info] button[type=submit]'); await nameIs(v1.name + ' (mới)');
+  await p.fill('#name', v1.name); await p.click('.set-form[data-group=info] button[type=submit]'); await nameIs(v1.name);
   await p.click('.set-group[data-key=info] > summary'); await p.click('.set-group[data-key=rules] > summary'); await p.click('.set-group[data-key=courts] > summary'); await p.waitForSelector('.court');
-  await shot('settings'); return groups.join(' | ');
+  await shot('settings'); return `ô tên về giá trị đã lưu sau ${redrawMs}ms kể từ lúc bấm lưu nội quy; ` + groups.join(' | ');
 }, { shot: false });
 
 console.log('\nBảng số lần bấm (' + W + 'px):'); for (const [n, c] of table) console.log(`  ${String(c).padStart(2)}  ${n}`);
