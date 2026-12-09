@@ -6,10 +6,10 @@ const money = (n) => `${Number(n).toLocaleString('vi-VN')}đ`;
 const shortTs = (ts) => `${ts.slice(11, 16)} ${ts.slice(8, 10)}/${ts.slice(5, 7)}`;
 
 /** userId null (lịch chủ sân thêm tay, khách không có tài khoản) thì không có ai để báo. */
-async function notify(tx, userId, message, { bookingId = null, link = '/notifications.html', at = null } = {}) {
+async function notify(tx, userId, message, { bookingId = null, link = '/notifications.html', at = null, read = false } = {}) {
   if (userId == null) return;
-  await tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, 0, ?)', [
-    userId, bookingId, String(message).slice(0, 300), link, at || clock.now(),
+  await tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    userId, bookingId, String(message).slice(0, 300), link, read ? 1 : 0, at || clock.now(),
   ]);
 }
 

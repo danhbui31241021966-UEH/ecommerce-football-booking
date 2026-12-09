@@ -22,9 +22,11 @@ const weekdayOf = (date) => new Date(vnToMs(date) + 7 * 3600000).getUTCDay();
 
 /**
  * `job` (chỉ do lệnh làm mới dữ liệu mẫu truyền vào, nạp lần đầu thì để trống) đổi seeder sang chế độ bổ sung trên DB đang có người thật:
- * chỉ lịch mẫu có đăng pass, chỉ cụm sân của chủ sân mẫu, chỉ ô còn trống, chỉ đám đông các ngày chưa lấp, không sinh đơn giữ chỗ chưa trả.
+ * chỉ lịch mẫu có đăng pass, chỉ cụm sân của chủ sân mẫu, chỉ ô còn trống, chỉ đám đông các ngày chưa lấp.
+ * `opts.lived` (khởi tạo production) và `job` cùng một hình dạng đám đông: gần hết đơn nền đã có sân/đã trả tiền (không tự hết hạn hàng loạt sau 15 phút),
+ * chỉ vài đơn đang giữ chỗ ở lần khởi tạo. Không có cả hai (test, dev, e2e) thì đám đông giữ nguyên như trước.
  */
-async function seedBookings(tx, job = null) {
+async function seedBookings(tx, job = null, opts = {}) {
   const seeds = readMock('bookings');
   const t = clock.nowMs();
   const today = clock.today();
@@ -139,6 +141,7 @@ async function seedBookings(tx, job = null) {
   const cfg = seeds.crowd;
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
   const taken = new Set();
+  let holdBudget = 4;
   const crowdDates = new Set();
   if (job) {
     for (let d = 0; d <= RULES.bookingWindowDays; d++) if (await job.gate('crowd', 'all', addDays(today, d))) crowdDates.add(addDays(today, d));
@@ -169,12 +172,16 @@ async function seedBookings(tx, job = null) {
           let ci = hash32(`who|${key}`) % cfg.customerIds.length;
           while (taken.has(`${venue.id}|${ci}|${date} ${start}`)) ci = (ci + 1) % cfg.customerIds.length;
           taken.add(`${venue.id}|${ci}|${date} ${start}`);
-          const pending = rand01(`st|${key}`) < pendingShare;
-          if (job && pending) continue; // đơn giữ chỗ tự hết hạn sau vài phút, làm mới hằng ngày chỉ để lại đơn hết hạn
-          const paid = !pending && rand01(`pay|${key}`) < cfg.paidShare;
+          let pending = rand01(`st|${key}`) < pendingShare;
+          let paid = !pending && rand01(`pay|${key}`) < cfg.paidShare;
           // R3: đơn đã có sân mà chưa trả tiền (sân có VietQR) chỉ đang giữ ô trong hạn chuyển khoản, không tồn tại lâu.
-          const awaitingPay = !pending && !paid && !!(venue.bank?.bin && venue.bank?.account);
-          if (job && awaitingPay) continue;
+          let awaitingPay = !pending && !paid && !!(venue.bank?.bin && venue.bank?.account);
+          if ((job || opts.lived) && (pending || awaitingPay)) {
+            // Đám đông "đã chạy vài tuần": đơn chờ duyệt/chờ chuyển khoản tự hết hạn sau vài phút nên không để cả loạt; chỉ vài đơn đang giữ chỗ lúc khởi tạo.
+            const keepHolding = !job && holdBudget > 0 && rand01(`keephold|${key}`) < 0.01;
+            if (keepHolding) holdBudget -= 1;
+            else { pending = false; awaitingPay = false; paid = true; }
+          }
           const holdLeft = 2 + Math.floor(rand01(`hold|${key}`) * (RULES.holdMinutes - 1));
           const createdMin = pending || awaitingPay ? RULES.holdMinutes - holdLeft : 40 + Math.floor(rand01(`new|${key}`) * 4000);
           const startMs = vnToMs(`${date} ${start}:00`);
