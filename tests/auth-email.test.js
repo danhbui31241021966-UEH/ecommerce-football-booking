@@ -182,6 +182,15 @@ test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email
   assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận', refundBank: REFUND })).status, 200);
   assert.ok(await waitFor(() => sent.length === 3));
   assert.match(sent[2].subject, /Đã hủy/);
+  // Mọi loại thư đặt sân mang đủ mã đơn, giờ đá, số tiền và link tới trang đơn (không tên sân hay tên khách).
+  for (const m of sent.slice(0, 3)) {
+    assert.match(m.text, new RegExp(`Mã đặt sân: ${r.body.code}`), m.subject);
+    assert.match(m.text, /Giờ đá: \d\d:\d\d ngày \d\d\/\d\d\/\d{4}/, m.subject);
+    assert.match(m.text, /(Số tiền|Đã thanh toán): [\d.]+đ/, m.subject);
+    assert.match(m.text, new RegExp(`/booking\\.html\\?id=${r.body.id}`), m.subject);
+    assert.ok(!m.text.includes('Sân thử') && !m.text.includes(c.email) && !/Nguyễn|Khách/.test(m.text), 'thư không có tên: ' + m.subject);
+  }
+  assert.match(sent[2].text, /Hoàn lại: [\d.]+đ/);
 });
 
 test('đơn chờ chủ sân đồng ý: không có thư lúc đặt, thư giữ chỗ khi chủ sân duyệt; từ chối gửi thư hủy', async () => {
@@ -198,6 +207,11 @@ test('đơn chờ chủ sân đồng ý: không có thư lúc đặt, thư giữ
   assert.equal((await ow.post(`/api/owner/bookings/${r2.body.id}/reject`, { reason: 'bảo trì' })).status, 200);
   assert.ok(await waitFor(() => sent.length === 2));
   assert.match(sent[1].subject, /Đã hủy/);
+  assert.match(sent[1].text, new RegExp(`Mã đặt sân: ${r2.body.code}`));
+  assert.match(sent[1].text, /Giờ đá: .* ngày /);
+  assert.match(sent[1].text, /Số tiền: [\d.]+đ/);
+  assert.match(sent[1].text, new RegExp(`/booking\\.html\\?id=${r2.body.id}`));
+  assert.match(sent[0].text, /Thanh toán trước|Số tiền: [\d.]+đ/);
 });
 
 test('SMTP hỏng hoặc hàng đợi lỗi: đặt, duyệt, trả tiền, hủy vẫn thành công', async () => {

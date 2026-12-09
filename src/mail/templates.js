@@ -41,7 +41,7 @@ function booking(type, d, url) {
   }
   return render({
     subject: `Đã hủy đặt sân ${d.bookingCode}`, title: 'Đặt sân đã bị hủy',
-    rows: [...base, ...(d.refund !== undefined ? [['Hoàn lại', vnd(d.refund)]] : [])],
+    rows: [...base, ['Số tiền', vnd(d.amount)], ...(d.refund !== undefined ? [['Hoàn lại', vnd(d.refund)]] : [])],
     url, buttonLabel: 'Xem đặt sân',
   });
 }

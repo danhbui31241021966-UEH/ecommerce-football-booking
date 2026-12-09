@@ -55,8 +55,9 @@ export function moneyShort(n) {
 export function secondsLeft(deadline, nowTs) {
   return Math.max(0, Math.round((vnToMs(deadline) - vnToMs(nowTs)) / 1000));
 }
-/** 905 → "15:05". */
+/** 905 → "15:05". Từ 1 giờ trở lên đọc theo giờ và phút (120084 → "33 giờ 21 phút"), không để số phút dài như "2001:24". */
 export function mmss(sec) {
+  if (sec >= 3600) return `${Math.floor(sec / 3600)} giờ ${Math.floor((sec % 3600) / 60)} phút`;
   return `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`;
 }
 

@@ -71,7 +71,7 @@ await step(p, 'search', '03-daytime-default-day-stays-today', async () => {
 
 await step(p, 'search', '04-name-search-without-accents', async () => {
   await anchor(p, '08:00');
-  const titles = async (q) => { await p.goto(`${U}/products.html?q=${encodeURIComponent(q)}`); await p.waitForSelector('#summary:not(:has-text("Đang tìm"))'); await p.waitForTimeout(500); return (await p.locator('.venue-card .title').allTextContents()).map((t) => t.trim()); };
+  const titles = async (q) => { await p.goto(`${U}/products.html?q=${encodeURIComponent(q)}`); await p.waitForSelector('#summary:not(:has-text("Đang tìm"))'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(300); return (await p.locator('.venue-card .title').allTextContents()).map((t) => t.trim()); };
   const withAccent = await titles('Tý Đô'); must(withAccent.some((t) => /Tý Đô/.test(t)), 'có dấu mà không ra Tý Đô: ' + withAccent);
   const plain = await titles('ty do'); must(plain.some((t) => /Tý Đô/.test(t)), 'gõ "ty do" không ra Tý Đô: ' + JSON.stringify(plain));
   const tp = await titles('thanh phat'); must(tp.some((t) => /Thành Phát/.test(t)), 'gõ "thanh phat" không ra Thành Phát: ' + JSON.stringify(tp));

@@ -2,7 +2,7 @@
 import { mountShell, toast } from '/js/ui/shell.js';
 import { icon } from '/js/ui/icons.js';
 import { api } from '/js/api.js';
-import { vnToMs, msToVn, secondsLeft, addDays } from '/js/ui/format.js';
+import { vnToMs, msToVn, secondsLeft, addDays, mmss } from '/js/ui/format.js';
 
 export { toast, icon, api };
 
@@ -13,7 +13,6 @@ export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
-const p2 = (n) => String(n).padStart(2, '0');
 // Thời điểm trong contract là giờ Việt Nam; đổi qua format.js để không phụ thuộc múi giờ máy.
 // Giờ hiện tại lấy từ meta().now (mock có thể tua đồng hồ), không dùng giờ máy.
 let clockOffset = 0;
@@ -133,7 +132,7 @@ export function tickCountdowns(onExpire) {
         expired = true;
         return;
       }
-      el.textContent = `${el.dataset.pre || ''}Còn ${p2(Math.floor(left / 60))}:${p2(left % 60)}`;
+      el.textContent = `${el.dataset.pre || ''}Còn ${mmss(left)}`;
       el.classList.toggle('soon', left < 180);
     });
     if (expired && onExpire) {

@@ -1,7 +1,7 @@
 // Màn 13 – Quản lý lịch đặt: lọc theo trạng thái / ngày / từ khóa, đồng ý, thu tiền, trả lại tiền, đã đá / bùng.
 import {
   $, esc, todayStr, initPage, loadVenues, venueSelect, errorBox, bookingRow, withDetail,
-  tickCountdowns, wireActions, api, dm, syncClock, mountViewSwitch,
+  tickCountdowns, wireActions, api, dm, syncClock, mountViewSwitch, rememberVenue,
 } from './common.js';
 import { truncatedText } from '/js/ui/page.js';
 import { transferRow, matchRow, wireTasks } from './tasks.js';
@@ -165,6 +165,11 @@ if (await initPage()) {
     if (!venues.length) {
       content.innerHTML = '<div class="empty"><p>Bạn chưa có sân nào.</p><a class="btn btn-primary" href="/owner-settings.html">Thêm sân</a></div>';
     } else {
+      // Liên kết (kể cả từ thông báo) tới đơn của một sân khác của chính chủ sân: chuyển sang sân đó. Đơn của người khác hoặc không có thì để trang báo không tìm thấy.
+      if (state.id) {
+        const b = await api.booking(state.id).catch(() => null);
+        if (b && b.venueId !== venueId && venues.some((v) => v.id === b.venueId)) { venueId = b.venueId; rememberVenue(venueId); }
+      }
       mountViewSwitch('list');
       $('#tools').innerHTML = `<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue"></select>`;
       venueSelect($('#venue'), venues, venueId, (id) => {
