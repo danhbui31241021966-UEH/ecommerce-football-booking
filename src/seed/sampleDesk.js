@@ -11,16 +11,46 @@ const { bookingCode } = require('../services/bookingCore');
 const { crowdCustomers } = require('./pool');
 const { readMock } = require('./core');
 const { defaultVenueIds } = require('./bookings');
+const { setStatus } = require('../services/bookingState');
+const { notify, addHistory } = require('../services/notify');
 
 const DESK_PENDING = 2;
-const DESK_HOLD_MIN = 75;
-const MIN_LEFT_MIN = 30;
+const DESK_HOLD_MIN = 480; // dài hơn hạn giữ chỗ của khách thật: đơn mẫu được chủ sân mẫu "xử lý" (resolveAged) trước khi hết hạn nên không dồn đơn hết hạn
+const MIN_LEFT_MIN = 60;
+const RESOLVE_AFTER_MIN = 300; // đơn chờ duyệt của khách nền đã nằm quá lâu: chủ sân mẫu đã trả lời
+const APPROVE_SHARE = 0.6; // phần còn lại bị từ chối (trả lại ô, nên chân trời ngày tới không cạn ô)
 
 const hash32 = (s) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 };
+
+
+/** Đơn chờ duyệt của khách nền ở sân mặc định đã quá RESOLVE_AFTER_MIN: chủ sân mẫu đã trả lời (đồng ý và đã nhận tiền, hoặc từ chối), không để hết hạn. */
+async function resolveAged(tx, venue, customers) {
+  const cutoff = msToVn(clock.nowMs() - RESOLVE_AFTER_MIN * 60000);
+  const rows = await tx.query(
+    "SELECT id, code, user_id, price FROM bookings WHERE venue_id = ? AND status = 'pending' AND source = 'web' AND created_at <= ? AND user_id IN (?) ORDER BY id",
+    [venue.id, cutoff, customers],
+  );
+  const now = clock.now();
+  const actor = { id: venue.ownerId, role: 'owner' };
+  for (const r of rows) {
+    const link = `/booking.html?id=${r.id}`;
+    if (hash32(`deskans|${r.id}`) / 4294967296 < APPROVE_SHARE) {
+      await setStatus(tx, r.id, 'confirmed', { expires_at: null, payment_status: 'paid', paid_at: now, paid_via: 'owner' });
+      await addHistory(tx, r.id, 'approve', { from: 'pending', to: 'confirmed', actor });
+      await addHistory(tx, r.id, 'paid', { actor, note: 'Đã nhận tiền', at: now });
+      await notify(tx, r.userId, `Chủ sân đã đồng ý lịch đặt ${r.code} và đã nhận tiền.`, { bookingId: r.id, link, read: true });
+    } else {
+      await setStatus(tx, r.id, 'rejected', { expires_at: null, cancel_reason: 'Sân đã có lịch khác' });
+      await addHistory(tx, r.id, 'reject', { from: 'pending', to: 'rejected', actor, note: 'Sân đã có lịch khác' });
+      await notify(tx, r.userId, `Chủ sân từ chối lịch đặt ${r.code}: Sân đã có lịch khác`, { bookingId: r.id, link, read: true });
+    }
+  }
+  return rows.length;
+}
 
 /** ownerOk: chỉ chạm sân của chủ sân mẫu (chế độ làm mới); mặc định mọi chủ sân (khởi tạo). Trả số đơn đã thêm. */
 async function topUpPending(tx, { ownerOk = () => true } = {}) {
@@ -31,6 +61,7 @@ async function topUpPending(tx, { ownerOk = () => true } = {}) {
   const venues = (await loadVenues({ activeOnly: false, conn: tx })).filter((v) => defaults.has(v.id) && v.isActive && v.requiresApproval && ownerOk(v.ownerId));
   let added = 0;
   for (const venue of venues) {
+    await resolveAged(tx, venue, customers);
     const live = Number((await tx.one(
       "SELECT COUNT(*) AS n FROM bookings WHERE venue_id = ? AND status = 'pending' AND expires_at > ?", [venue.id, msToVn(nowMs + MIN_LEFT_MIN * 60000)],
     )).n);
