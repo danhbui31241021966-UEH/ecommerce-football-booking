@@ -52,7 +52,7 @@ const isBookable = (s) => s && (s.status === 'available' || s.offeredToYou);
 function setUrl() {
   const p = new URLSearchParams({ id: venueId, date });
   if (picked) (p.set('slot', picked.start), p.set('court', picked.courtId));
-  history.replaceState(null, '', `/product-detail.html?${p}`);
+  history.replaceState(null, '', `${location.pathname}?${p}`);
 }
 
 // Tiêu đề, mô tả, thẻ xem trước (Open Graph) và canonical theo từng sân; trang tĩnh chỉ có bản chung.

@@ -39,7 +39,7 @@ function offerCard(o) {
     <p class="transfer-price"><b class="num">${money(o.price)}</b> ${off ? `<span class="price-old">${money(o.listedPrice)}</span> <span class="tag-sale">-${off}%</span>` : '<span class="muted">bằng giá thường</span>'}
       <span class="badge ${o.overBudget ? 'badge-pending' : 'badge-confirmed'}">${o.overBudget ? `Cao hơn mức bạn muốn ${money(o.price - r.budget)}` : 'Đúng mức bạn muốn'}</span></p>
     ${o.note ? `<p class="muted" style="font-size:var(--fs-sm)">“${esc(o.note)}”</p>` : ''}
-    ${o.status === 'open' ? `<p class="muted" style="font-size:var(--fs-sm)">Giá này có hiệu lực đến ${shortTs(o.validUntil)}. ${esc(addressOf(o))}</p>` : ''}
+    ${o.status === 'open' ? `<p class="muted" style="font-size:var(--fs-sm)">Giá này có hiệu lực đến ${shortTs(o.validUntil)}.</p><p class="muted" style="font-size:var(--fs-sm)">Địa chỉ: ${esc(addressOf(o))}</p>` : ''}
     ${action}
   </article>`;
 }

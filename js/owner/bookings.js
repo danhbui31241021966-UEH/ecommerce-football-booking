@@ -63,7 +63,7 @@ function render() {
   const today = todayStr();
   content.innerHTML = `
     <div class="filters">
-      <div class="chips" role="group" aria-label="Lọc theo trạng thái">${CHIPS.map(
+      <div class="chips status-chips" role="group" aria-label="Lọc theo trạng thái">${CHIPS.map(
         ([k, label, fn]) => `<button class="chip" type="button" data-status="${k}" aria-pressed="${state.status === k}">${label}<span class="n">${base.filter(fn).length}</span></button>`,
       ).join('')}</div>
       <div class="filter-row">

@@ -25,6 +25,8 @@ await step(p, 'night', '03-add-booking-dialog-defaults-to-free-day', async () =>
   await p.waitForSelector('#add-booking');
   await p.click('#add-booking');
   await p.waitForSelector('#pb-start option[value]:not([disabled])', { state: 'attached', timeout: 8000 });
+  // Hộp lùi sang ngày còn giờ sau một lần hỏi lịch; câu gợi ý chỉ hiện khi lùi xong.
+  await p.waitForFunction(() => document.querySelector('#pb-slot-hint')?.textContent, null, { timeout: 8000 }).catch(() => {});
   const d = await p.inputValue('#pb-date');
   must(d === dayPlus(today, 1), `ngày trong form là ${d}`);
   return `${d}; ${await p.locator('#pb-slot-hint').innerText()}`;
