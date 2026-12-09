@@ -2553,10 +2553,14 @@ route('POST', '/api/auth/login', (c) => {
   return { user: userOut(u) };
 });
 // Email xác minh (chỉ bản mock): đổi email, lưu requestId đang chờ và proof lấy được từ service mail.
-const emailState = (u) => ({ email: u.email ?? null, fullName: u.fullName, verified: !!(u.email && u.emailProof), requestId: u.verifyRid ?? null });
+// Tài khoản demo dùng chung: có trong dữ liệu mẫu với đúng id và email mẫu (trừ quản trị), như bản backend.
+const isSharedUser = (u) => seeds.users.users.some((x) => x.id === u.id && x.role !== 'admin' && x.email?.toLowerCase() === u.email?.toLowerCase());
+const SHARED_EMAIL_MESSAGE = 'Đây là tài khoản demo dùng chung nên không đổi được email hay gửi mail xác nhận. Hãy đăng ký tài khoản riêng của bạn để dùng tính năng này.';
+const emailState = (u) => ({ email: u.email ?? null, fullName: u.fullName, verified: !!(u.email && u.emailProof), requestId: u.verifyRid ?? null, shared: isSharedUser(u) });
 route('GET', '/api/auth/email', (c) => (c.user ? emailState(c.user) : { email: null, fullName: '', verified: false, requestId: null }));
 route('PUT', '/api/auth/email', (c) => {
   const u = need(c, 'customer');
+  if (isSharedUser(u)) fail(403, SHARED_EMAIL_MESSAGE);
   const email = String(c.body?.email ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Email không hợp lệ', 'email');
   if (S.users.some((x) => x.id !== u.id && x.email?.toLowerCase() === email)) fail(409, 'Email này đã được đăng ký', 'email');

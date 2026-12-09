@@ -139,10 +139,12 @@ test('tài khoản demo dùng chung không đổi được email hay gửi mail 
     assert.match(r.body.error, /tài khoản riêng/);
   }
   assert.equal((await demo.get('/api/auth/me')).body.user.email, 'khach1@datsan.local');
+  assert.equal((await demo.get('/api/auth/email')).body.shared, true, 'trang Tài khoản cần biết đây là tài khoản dùng chung');
   assert.equal(sent.length, 0);
   const own = await app.agent();
   assert.equal((await own.post('/api/auth/register', { fullName: 'Người Thật', email: 'that@test.local', phone: '0912000003', password: 'matkhau123' })).status, 201);
   assert.equal((await own.put('/api/auth/email', { email: 'that2@test.local' })).status, 200);
+  assert.equal((await own.get('/api/auth/email')).body.shared, false);
   const meta = (await app.agent().get('/api/meta')).body.demoAccounts;
   assert.deepEqual(meta.accounts.map((x) => x.role), ['customer', 'owner']);
   assert.ok(!JSON.stringify(meta).includes('admin'));

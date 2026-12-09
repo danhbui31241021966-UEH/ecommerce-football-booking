@@ -306,6 +306,14 @@ function loginToBook() {
   location.href = `/login.html?next=${encodeURIComponent(`/product-detail.html?${p}`)}`;
 }
 
+// Ghi chú gõ dở lúc phiên hết hạn: trả lại đúng ô giờ đó rồi bỏ.
+function restoreNote() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(NOTE_KEY)); } catch { /* bỏ qua */ }
+  sessionStorage.removeItem(NOTE_KEY);
+  if (saved?.slotKey === `${picked.courtId}|${date}|${picked.start}`) $('note').value = saved.note || '';
+}
+
 function openConfirm() {
   const user = getUser();
   const s = picked && findSlot(picked.courtId, picked.start);
@@ -344,6 +352,7 @@ function openConfirm() {
 // Một khóa chống trùng cho mỗi giờ đang đặt, giữ qua các lần bấm lại khi mất mạng: yêu cầu trước có thể đã tạo đơn mà phản hồi không về,
 // lần sau cùng khóa thì server trả lại đơn đó thay vì báo "giờ vừa có người khác đặt" hoặc tạo đơn thứ hai.
 let attempt = null;
+const NOTE_KEY = 'ggo.bookNote';
 
 async function submitBooking() {
   const btn = $('do-book');
@@ -362,6 +371,9 @@ async function submitBooking() {
       setUrl();
       await reloadGrid(e.message);
     } else if (e instanceof ApiError && e.status === 401) {
+      // Phiên đã hết hạn giữa lúc đặt: báo rõ, giữ ghi chú đã gõ cho lần quay lại sau khi đăng nhập.
+      sessionStorage.setItem(NOTE_KEY, JSON.stringify({ slotKey, note: $('note').value }));
+      sessionStorage.setItem('ggo.flash', 'Phiên đăng nhập đã hết hạn nên chưa đặt được. Đăng nhập lại để tiếp tục, ghi chú của bạn được giữ.');
       loginToBook();
     } else {
       $('confirm-dialog').showModal();
@@ -447,6 +459,7 @@ async function main() {
     if (params.get('book') && want) {
       params.delete('book');
       setUrl();
+      if (picked) restoreNote();
       if (picked && isCustomer()) openConfirm();
     }
   } catch (e) {
