@@ -36,7 +36,7 @@ up)
   PW=$(openssl rand -hex 16); SS=$(openssl rand -hex 32)
   $SSH "docker network create $NET >/dev/null && docker run -d --name $MYSQL --network $NET --tmpfs /var/lib/mysql:rw,size=1g \
     -p 127.0.0.1:$VPS_DB_PORT:3306 -e MYSQL_ROOT_PASSWORD=$PW -e MYSQL_DATABASE=football_booking --memory 1g --restart no mysql:8.0 \
-    --character-set-server=utf8mb4 >/dev/null"
+    --character-set-server=utf8mb4 --skip-log-bin >/dev/null"
   : > $PIDS
   ( umask 077; cat > $ENVF <<E
 DB_HOST=127.0.0.1

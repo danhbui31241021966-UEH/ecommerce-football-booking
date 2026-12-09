@@ -8,6 +8,7 @@ const { vnToMs, msToVn, addDays } = require('../lib/time');
 const { loadVenues } = require('../services/venueStore');
 const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { bookingCode } = require('../services/bookingCore');
+const { crowdCustomers } = require('./pool');
 const { readMock } = require('./core');
 const { defaultVenueIds } = require('./bookings');
 
@@ -25,7 +26,7 @@ const hash32 = (s) => {
 async function topUpPending(tx, { ownerOk = () => true } = {}) {
   const nowMs = clock.nowMs();
   const today = clock.today();
-  const customers = readMock('bookings').crowd.customerIds;
+  const customers = (await crowdCustomers(tx)).ids;
   const defaults = await defaultVenueIds(tx);
   const venues = (await loadVenues({ activeOnly: false, conn: tx })).filter((v) => defaults.has(v.id) && v.isActive && v.requiresApproval && ownerOk(v.ownerId));
   let added = 0;

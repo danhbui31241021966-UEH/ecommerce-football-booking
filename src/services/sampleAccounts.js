@@ -1,6 +1,7 @@
 // Tài khoản mẫu: id VÀ email khớp mock/users.json. Một chỗ duy nhất khai báo, dùng cho việc làm mới dữ liệu mẫu và cho giới hạn đăng nhập.
 // DB chưa từng nạp mẫu mà id trùng thì email khác nên không ai bị tính nhầm là tài khoản mẫu.
 const { readMock } = require('../seed/core');
+const { poolIds } = require('../seed/pool');
 
 let specs = null;
 const spec = () => (specs ||= readMock('users').users);
@@ -8,7 +9,9 @@ const spec = () => (specs ||= readMock('users').users);
 async function sampleUsers(conn) {
   const rows = await conn.query('SELECT id, email FROM users WHERE id IN (?)', [spec().map((u) => u.id)]);
   const emailOf = new Map(spec().map((u) => [u.id, String(u.email).toLowerCase()]));
-  return new Set(rows.filter((r) => String(r.email).toLowerCase() === emailOf.get(r.id)).map((r) => r.id));
+  const ids = new Set(rows.filter((r) => String(r.email).toLowerCase() === emailOf.get(r.id)).map((r) => r.id));
+  if (ids.size) for (const id of await poolIds(conn)) ids.add(id); // khách nền thêm lúc khởi tạo cũng là dữ liệu mẫu
+  return ids;
 }
 
 /**

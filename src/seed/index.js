@@ -10,11 +10,13 @@ const { seedTransfers } = require('./transfers');
 const { seedRequests } = require('./requests');
 const { seedLeagues } = require('./leagues');
 const { seedHistory } = require('./history');
+const { seedPool } = require('./pool');
 const { topUpPending } = require('./sampleDesk');
 const { settleAfterInit, SAMPLE_UNREAD_KEEP } = require('./unread');
 
 const SEEDERS = [
   { name: 'core', run: seedCore },
+  { name: 'pool', run: seedPool, livedOnly: true }, // khách nền thêm cho lịch sử; trước đám đông để đám đông cũng chọn trong nhóm này
   { name: 'bookings', run: seedBookings },
   { name: 'blocks', run: seedBlocks },
   { name: 'phoneBookings', run: seedPhoneBookings }, // sau chặn giờ: chọn ô theo dữ liệu đã dựng

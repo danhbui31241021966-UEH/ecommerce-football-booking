@@ -10,6 +10,7 @@ const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { bookingCode } = require('../services/bookingCore');
 const { HOLDING } = require('../services/bookingState');
 const { readMock } = require('./core');
+const { crowdCustomers } = require('./pool');
 
 const hash32 = (s) => {
   let h = 2166136261;
@@ -141,6 +142,7 @@ async function seedBookings(tx, job = null, opts = {}) {
 
   // 2) Đám đông khách nền ở các sân thật: xác suất một ô có người đặt theo giờ, độ hút khách của sân, số ngày tới.
   const cfg = seeds.crowd;
+  const who = await crowdCustomers(tx);
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
   const taken = new Set();
   let holdBudget = 2;
@@ -173,8 +175,8 @@ async function seedBookings(tx, job = null, opts = {}) {
           const key = `${today}|${court.id}|${date}|${start}`;
           if (rand01(`fill|${key}`) >= Math.min(p, 0.92)) continue;
           if (claimed.has(`${court.id} ${date} ${start}:00`)) continue; // ô đã có lịch mẫu
-          let ci = hash32(`who|${key}`) % cfg.customerIds.length;
-          while (taken.has(`${venue.id}|${ci}|${date} ${start}`)) ci = (ci + 1) % cfg.customerIds.length;
+          let ci = who.pick(`who|${key}`);
+          while (taken.has(`${venue.id}|${ci}|${date} ${start}`)) ci = (ci + 1) % who.ids.length;
           taken.add(`${venue.id}|${ci}|${date} ${start}`);
           let pending = rand01(`st|${key}`) < pendingShare;
           let paid = !pending && rand01(`pay|${key}`) < cfg.paidShare;
@@ -192,7 +194,7 @@ async function seedBookings(tx, job = null, opts = {}) {
           const createdMin = pending || awaitingPay ? RULES.holdMinutes - holdLeft : 40 + Math.floor(rand01(`new|${key}`) * 4000);
           const startMs = vnToMs(`${date} ${start}:00`);
           const crowdId = await insert({
-            userId: cfg.customerIds[ci], courtId: court.id, startAt: `${date} ${start}:00`, endAt: slotEndAt(venue, date, start),
+            userId: who.ids[ci], courtId: court.id, startAt: `${date} ${start}:00`, endAt: slotEndAt(venue, date, start),
             status: pending ? 'pending' : 'confirmed', expiresAt: pending ? inMin(holdLeft) : awaitingPay ? msToVn(Math.min(t + holdLeft * 60000, startMs)) : null, price: basePriceOf(venue, court, start),
             paid, refundStatus: 'none', refundPercent: 0, refundAmount: 0,
             cancelledBy: null, cancelReason: null, lateCancel: false, cancelledAt: null, note: '', createdAt: ago(createdMin),

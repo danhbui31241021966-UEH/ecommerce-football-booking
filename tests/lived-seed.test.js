@@ -63,6 +63,12 @@ for (const clockTime of ['02:30:00', '15:30:00']) {
       assert.equal(r.restricted, false);
     }
 
+    // Số trận mỗi khách tự nhiên: không khách nền nào gánh hàng trăm trận, đa số chỉ vài chục.
+    const per = (await db.query("SELECT user_id, COUNT(*) AS n FROM bookings WHERE status = 'completed' AND source = 'web' AND user_id NOT IN (4, 5, 6) GROUP BY user_id")).map((r) => Number(r.n)).sort((x, y) => x - y);
+    assert.ok(per.length > 150, `số khách đã đá: ${per.length}`);
+    assert.ok(per[per.length - 1] <= 60, `khách đá nhiều nhất: ${per[per.length - 1]}`);
+    assert.ok(per[Math.floor(per.length / 2)] <= 20, `trung vị: ${per[Math.floor(per.length / 2)]}`);
+
     // Chuông: mỗi tài khoản mẫu chỉ chưa đọc vài thông báo mới nhất.
     for (const id of SAMPLE_USERS) assert.ok((await unreadOf(id)) <= SAMPLE_UNREAD_KEEP, `chưa đọc của tài khoản ${id}: ${await unreadOf(id)}`);
 
@@ -149,4 +155,24 @@ test('khởi tạo mặc định (test, dev, e2e) không dựng lịch sử vài
   await h.loadDemo();
   const done = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'completed'")).n);
   assert.ok(done < 20, `đã đá: ${done}`);
+});
+
+test('khách nền thêm lúc khởi tạo: không đăng nhập được, là dữ liệu mẫu của tác vụ làm mới; người đăng ký thật trùng email dạng đó thì không', async () => {
+  h.clock.setOffsetMinutes(0);
+  await resetDemo({ lived: true });
+  const { sampleUsers } = require('../src/services/sampleAccounts');
+  const extra = await db.one("SELECT id, email, phone FROM users WHERE email LIKE 'nen%@datsan.local' ORDER BY id LIMIT 1");
+  assert.ok(extra, 'có khách nền thêm');
+  assert.ok((await sampleUsers(db)).has(extra.id));
+  const app = await h.startApp();
+  const a = app.agent();
+  try {
+    for (const password of ['Matkhau@123', '!', '']) {
+      const r = await a.post('/api/auth/login', { identifier: extra.email, password });
+      assert.ok([400, 401, 403].includes(r.status), `đăng nhập khách nền: ${r.status}`);
+    }
+  } finally { await app.close(); }
+  // Người thật đăng ký email trùng dạng: mật khẩu băm thật nên không bị coi là tài khoản mẫu.
+  const real = await h.makeUser({ email: 'nen999@datsan.local' });
+  assert.ok(!(await sampleUsers(db)).has(real.id));
 });

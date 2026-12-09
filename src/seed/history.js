@@ -12,13 +12,14 @@ const { loadVenues } = require('../services/venueStore');
 const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { refundTier } = require('../services/bookingOps');
 const { readMock } = require('./core');
+const { crowdCustomers } = require('./pool');
 const { defaultVenueIds } = require('./bookings');
 
 const HISTORY_DAYS = 21;
 const DEMO_CUSTOMERS = [4, 5, 6]; // khách mẫu có tên: mỗi người có vài đơn đã đá, không có lượt vi phạm nào
 const MAX_VIOLATIONS_PER_CROWD = 1; // luật R10: tới reliabilityMaxViolations (2) lượt trong 60 ngày là bị chặn; khách nền chỉ được tối đa 1
 const CHUNK = 400;
-const DENSITY = 0.6; // lịch sử thưa hơn ngày sắp tới một chút; mỗi khách nền vẫn có hàng trăm đơn vì chỉ có 12 khách nền
+const DENSITY = 0.6; // lịch sử thưa hơn ngày sắp tới một chút; số trận mỗi khách do nhóm khách nền (pool.js) quyết định
 
 const hash32 = (s) => {
   let h = 2166136261;
@@ -34,6 +35,7 @@ async function insertChunks(tx, sql, rows) {
 
 async function seedHistory(tx, _job = null, { days = HISTORY_DAYS } = {}) {
   const cfg = readMock('bookings').crowd;
+  const who = await crowdCustomers(tx);
   const nowMs = clock.nowMs();
   const today = clock.today();
   const venues = await loadVenues({ activeOnly: false, conn: tx });
@@ -63,10 +65,10 @@ async function seedHistory(tx, _job = null, { days = HISTORY_DAYS } = {}) {
           let userId;
           if (demo) userId = DEMO_CUSTOMERS[hash32(`hdemo|${key}`) % DEMO_CUSTOMERS.length];
           else {
-            let ci = hash32(`hcust|${key}`) % cfg.customerIds.length;
-            while (taken.has(`${venue.id}|${ci}|${startAt}`)) ci = (ci + 1) % cfg.customerIds.length;
+            let ci = who.pick(`hcust|${key}`);
+            while (taken.has(`${venue.id}|${ci}|${startAt}`)) ci = (ci + 1) % who.ids.length;
             taken.add(`${venue.id}|${ci}|${startAt}`);
-            userId = cfg.customerIds[ci];
+            userId = who.ids[ci];
           }
           const price = basePriceOf(venue, court, start);
           const startMs = vnToMs(startAt);
