@@ -83,11 +83,40 @@ Công tắc là một biến: `GGO_TRAEFIK=1 bash scripts/vps.sh api` tạo lạ
 
 Giải thích: `ggo-static` giữ priority mặc định (độ dài rule, 34), nên `priority=50` cho Express đứng trước; router `ggo-mail` ở 100 với `PathPrefix(/mail-api)` vẫn thắng cho `/mail-api`. Giữ `ggo-static` chạy để lùi về nhanh. Tên entrypoint và certresolver lấy theo nhãn của `ggo-static`; phần nhãn này **chưa được thử** (chưa đụng Traefik). Đặt `HOST` nghe trong container là `0.0.0.0` (đã có); app tin đúng một proxy (`trust proxy 1`), khớp một Traefik.
 
-Sau khi chuyển, tắt tunnel/proxy thử, và nhớ `MAIL_ALLOWED_ORIGINS` của `ggo-mail` đã đúng host này.
+### Trình tự chuyển (người phụ trách chạy; chưa chạy lần nào)
+
+Quyết định: khi mở thật, `ggo-mail` dừng và `ggo-api` được cả trần Gmail dùng (400 thư/ngày, trong đó xác nhận 250). Hai dịch vụ dùng chung một tài khoản Gmail nên không được cùng gửi ở trần cao.
+
+```bash
+# 1. Trước khi đụng gì: sao lưu và chụp trạng thái
+bash scripts/vps.sh backup-now
+# 2. Dừng ggo-mail (đang chạy với trần 400; dừng thì không còn ai gửi bằng bộ đếm đó)
+ssh <vps> 'docker stop ggo-mail'
+# 3. Nâng trần của ggo-api: sửa /opt/ggo-api/api.env
+ssh <vps> "sed -i 's/^MAIL_DAILY_LIMIT=.*/MAIL_DAILY_LIMIT=400/; s/^MAIL_DAILY_VERIFY_LIMIT=.*/MAIL_DAILY_VERIFY_LIMIT=250/' /opt/ggo-api/api.env && grep '^MAIL_DAILY' /opt/ggo-api/api.env"
+# 4. Xem trước, rồi tạo lại ggo-api có nhãn Traefik và mail (~6 giây không phục vụ, mục 2)
+GGO_DRY_RUN=1 GGO_TRAEFIK=1 GGO_MAIL=1 bash scripts/vps.sh api | grep -c traefik
+GGO_TRAEFIK=1 GGO_MAIL=1 bash scripts/vps.sh api
+# 5. Kiểm từ ngoài: /api/meta có mailEnabled:true; /mock/users.json là 404; /mail-api vẫn do ggo-mail, nay dừng nên không còn gì ở đó
+curl -s https://ggo.srv1741374.hstgr.cloud/api/meta | head -c 300
+```
+
+Lưu ý: dừng `ggo-mail` làm bản mock mất mail xác nhận (đường `/mail-api` không còn); chấp nhận khi backend đã nhận toàn bộ lưu lượng. Bộ đếm hạn mức của `ggo-mail` về 0 khi nó chạy lại, nên nếu bật lại thì xem phần lùi bên dưới. Sau khi chuyển, tắt tunnel/proxy thử và nhớ `MAIL_ALLOWED_ORIGINS` của `ggo-mail` đúng host này nếu còn dùng.
 
 ## 6. Lùi về bản mock
 
-Bỏ `ggo-api` khỏi đường đi: chạy lại `bash scripts/vps.sh api` không có `GGO_TRAEFIK` (không nhãn), hoặc `docker rm -f ggo-api`; router `ggo` của `ggo-static` lại nhận mọi request. DB và sao lưu giữ nguyên (`ggo-db`, `ggo-backup` vẫn chạy hoặc `down` tùy ý). Không cần đụng `ggo-static`.
+Thứ tự (người phụ trách chạy; chưa chạy lần nào), đảo của mục 5: bật `ggo-mail` lại trước, rồi hạ `ggo-api`.
+
+```bash
+# 1. Bật lại ggo-mail (restart policy unless-stopped; bộ đếm của nó bắt đầu từ 0, trần mặc định 400/250)
+ssh <vps> 'docker start ggo-mail'
+# 2. Hạ trần ggo-api về thấp để 400 + 100 không vượt trần Gmail 500/ngày: sửa api.env
+ssh <vps> "sed -i 's/^MAIL_DAILY_LIMIT=.*/MAIL_DAILY_LIMIT=100/; s/^MAIL_DAILY_VERIFY_LIMIT=.*/MAIL_DAILY_VERIFY_LIMIT=60/' /opt/ggo-api/api.env"
+# 3. Tạo lại ggo-api KHÔNG nhãn (không đặt GGO_TRAEFIK): router `ggo` của ggo-static lại nhận mọi request
+GGO_MAIL=1 bash scripts/vps.sh api
+```
+
+Hoặc bỏ hẳn `ggo-api`: `docker rm -f ggo-api` (bước 1 vẫn làm). DB và sao lưu giữ nguyên (`ggo-db`, `ggo-backup` chạy hoặc `down` tùy ý). Không cần đụng `ggo-static`. Đơn đặt trên backend không sang bản mock (hai nơi dữ liệu khác nhau).
 
 ## 7. Mail
 
@@ -95,9 +124,9 @@ Bỏ `ggo-api` khỏi đường đi: chạy lại `bash scripts/vps.sh api` khô
 
 Biến môi trường (tên và ý nghĩa ở `.env.example`): `MAIL_TRANSPORT=smtp`, `MAIL_TOKEN_SECRET`, `MAIL_PUBLIC_ORIGIN` (https, đúng host công khai), `SMTP_USER`, `SMTP_PASS`, tùy chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `MAIL_IP_VERIFY_LIMIT`, `MAIL_DAILY_LIMIT`, `MAIL_DAILY_VERIFY_LIMIT`. Bí mật đọc từ file bằng `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE`, mount chỉ đọc đúng tệp cần dùng (dùng chung nguồn `/opt/ggo-mail/*` được, đừng sao chép). Không đặt `MAIL_TRANSPORT` thì mail tắt (đăng ký không đòi email).
 
-Bật trên VPS: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail` vào `/run/ggo-mail` và nạp `/opt/ggo-api/api.env` (chmod 600, không nằm trong repo) gồm `MAIL_TRANSPORT=smtp`, `MAIL_PUBLIC_ORIGIN`, `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` (trỏ `/run/ggo-mail/...`), `MAIL_DAILY_LIMIT=100`, `MAIL_DAILY_VERIFY_LIMIT=60`. Ứng dụng tự đọc `*_FILE` của mail; `entrypoint.sh` **không** được đọc hộ các biến này (đặt cả `X` lẫn `X_FILE` là lỗi, container không lên). Dấu hiệu bật đúng: log có `mail: SMTP sẵn sàng`, `/api/meta` có `mailEnabled:true`. Đã kiểm trên bản thử mà không gửi thư nào.
+Bật trên VPS: `GGO_MAIL=1 bash scripts/vps.sh api` mount chỉ đọc `/opt/ggo-mail` vào `/run/ggo-mail` và nạp `/opt/ggo-api/api.env` (chmod 600, không nằm trong repo) gồm `MAIL_TRANSPORT=smtp`, `MAIL_PUBLIC_ORIGIN`, `MAIL_TOKEN_SECRET_FILE`, `SMTP_USER_FILE`, `SMTP_PASS_FILE` (trỏ `/run/ggo-mail/...`), `MAIL_DAILY_LIMIT=100`, `MAIL_DAILY_VERIFY_LIMIT=60`. Ứng dụng tự đọc `*_FILE` của mail; `entrypoint.sh` **không** được đọc hộ các biến này (đặt cả `X` lẫn `X_FILE` là lỗi, container không lên). Dấu hiệu bật đúng: log có `mail: SMTP sẵn sàng`, `/api/meta` có `mailEnabled:true`. Đã kiểm trên bản thử: SMTP verify thành công, và một thư thật gửi bằng đúng service/hàng đợi/transport của ggo-api trong container, Gmail trả `250 2.0.0 OK`. Cách gửi: `docker exec -i ggo-api node -` chạy `sendVerify` của `src/mail/embedded.js` tới chính hộp thư hệ thống (không tạo tài khoản, không ghi gì vào DB).
 
-Hạn mức ngày: Gmail 500 thư/ngày cho một tài khoản, mà `ggo-api` và `ggo-mail` dùng chung tài khoản nhưng đếm riêng. `ggo-mail` giữ mặc định 400 (xác nhận 250), nên `ggo-api` đặt 100 → tổng 400 + 100 = 500, vừa đúng trần; để mặc định cả hai là 800, vượt trần. Đổi một bên thì phải chỉnh bên kia.
+Hạn mức ngày: Gmail 500 thư/ngày cho một tài khoản, mà `ggo-api` và `ggo-mail` dùng chung tài khoản nhưng đếm riêng. `ggo-mail` giữ mặc định 400 (xác nhận 250), nên khi cả hai cùng chạy (bản thử, đường lùi) `ggo-api` đặt 100 → tổng 400 + 100 = 500, vừa đúng trần; để mặc định cả hai là 800, vượt trần. Khi mở thật `ggo-mail` dừng và `ggo-api` lên 400/250 (mục 5). Đổi một bên thì phải chỉnh bên kia.
 
 ## 8. `/mock/` không còn do Express phục vụ
 
@@ -118,9 +147,46 @@ SMTP_PASS_FILE=/run/ggo-mail/smtp-pass
 
 Không đặt `MAIL_TRANSPORT` thì mail tắt. Đã đặt mà thiếu cấu hình thì server không khởi động (cố ý).
 
-## 8. Giới hạn đã biết
+## 9. Giới hạn đã biết
 
 - Webhook ngân hàng (SePay) tắt vì không có khóa. Khi bật mà dùng một tài khoản ngân hàng chung, giao dịch không có mã đơn không hiện cho chủ sân nào (`owner_id` rỗng): rủi ro khoản tiền không mã đơn.
 - Giải mẫu không được tạo mới, nên sau vài tuần mọi giải mẫu đều "đã kết thúc"; giải "Gò Vấp Star" không có bảng tỉ số trong dữ liệu mẫu nên trận đã qua của nó không có tỉ số.
 - Giới hạn đăng nhập nằm trong bộ nhớ tiến trình (mất khi khởi động lại).
 - Sao lưu cùng máy chủ (mục 3). Image dựng trên VPS, chưa có kho image ngoài.
+- **Tài khoản demo dùng chung có mật khẩu công khai.** Người lạ đăng nhập chủ sân demo sửa được tên, mô tả, số điện thoại của sân mẫu và huỷ đơn ở sân đó. Đã chấp nhận cho đồ án.
+- **Khóa nơi nhận tiền của tài khoản demo:** (điền sau khi gộp thay đổi của fe-links; hiện bản thử còn cho người đăng nhập chủ sân demo đổi QR/tài khoản nhận tiền của sân sang tài khoản của họ.)
+- **Thư chờ gửi và bộ đếm trần mail nằm trong RAM**, mất khi `ggo-api` khởi động lại (mỗi lần `upgrade`/`api`). Mất thư chờ chỉ làm mất email, thông báo trong web vẫn có; bộ đếm về 0 nên trong ngày có khởi động lại thì số thư thật có thể vượt trần cấu hình (Gmail vẫn là trần cuối: 500/ngày).
+- **Email là duy nhất cả khi chưa xác minh**: người khác đăng ký trước bằng email của bạn thì bạn không đăng ký được bằng email đó (thông báo "Email này đã được đăng ký"); chưa có cách giành lại ngoài sửa DB.
+- **Phục hồi từ sao lưu mất dữ liệu sau thời điểm sao lưu**: sao lưu mỗi 6 giờ, nên tối đa mất ~6 giờ đơn, tài khoản, thay đổi (và bảng `sessions` có trong bản dump, nên người dùng đăng nhập sau thời điểm đó phải đăng nhập lại). Lệnh (dừng API trước để không ghi vào lúc đang nạp; dump có `DROP TABLE IF EXISTS` từng bảng nên nạp đè được):
+
+```bash
+ssh <vps> 'docker stop ggo-api
+F=$(docker exec ggo-backup sh -c "ls -1t /backups/ggo-*.sql.gz | head -1"); echo "dùng $F"
+docker exec ggo-backup zcat "$F" | docker exec -i ggo-db sh -c '"'"'mysql -uggo -p"$(cat /run/ggo/db-password)" --default-character-set=utf8mb4 football_booking'"'"''
+GGO_MAIL=1 bash scripts/vps.sh api     # chạy trên máy dev: dựng lại ggo-api và chạy migrate nếu dump cũ hơn mã
+```
+
+  **Chưa thử trên DB đang chạy.** Phần đã thử: `restore-test` nạp bản dump mới nhất vào MySQL dùng một lần và số dòng từng bảng khớp (mục 3). Việc nạp đè vào `ggo-db` thật chưa chạy (đã kiểm có sẵn `/run/ggo/db-password` trong `ggo-db` và `DROP TABLE IF EXISTS` trong bản dump); nếu cần chắc, chạy `bash scripts/vps.sh backup-now` ngay trước.
+
+## 10. Trước giờ mở thật
+
+DB bản thử đang có đơn thử (1120, 1127–1130 và những gì lane QA tạo thêm) và có thể có tài khoản đăng ký bằng địa chỉ thật. Người phụ trách chọn một:
+
+**A. Giữ DB này.** Không làm gì thêm; dữ liệu thử nằm lẫn dữ liệu thật. Muốn dọn riêng thì xóa đơn thử bằng SQL theo id sau khi sao lưu (`bash scripts/vps.sh backup-now` trước).
+
+**B. Gỡ sạch rồi khởi tạo lại** (ý đã chốt: làm ngay trước giờ mở). Mất toàn bộ dữ liệu, mật khẩu quản trị cũ, `api.env`, bí mật và mọi image; mật khẩu quản trị mới được sinh trên VPS (đọc ở `/opt/ggo-api/secrets/admin-password`, không in ra). Giữ một bản sao lưu cũ ra khỏi VPS nếu cần: `ssh <vps> 'docker exec ggo-backup sh -c "ls -1t /backups/*.gz | head -1"'` rồi `docker cp`.
+
+```bash
+GGO_CONFIRM_PURGE=yes bash scripts/vps.sh purge
+bash scripts/vps.sh preflight
+bash scripts/vps.sh secrets
+bash scripts/vps.sh build                    # cây git phải sạch
+bash scripts/vps.sh db
+bash scripts/vps.sh init                     # schema + dữ liệu mẫu + mật khẩu quản trị mới
+# tạo lại /opt/ggo-api/api.env như mục 7 (purge đã xóa), với trần theo mục 5 nếu đã dừng ggo-mail
+GGO_MAIL=1 bash scripts/vps.sh api           # thêm GGO_TRAEFIK=1 khi chuyển (mục 5)
+bash scripts/vps.sh backup
+ADMIN_PASSWORD=$(ssh <vps> 'cat /opt/ggo-api/secrets/admin-password') U=http://127.0.0.1:3041 node scripts/trial-check.mjs
+```
+
+**Chưa thử:** cả chuỗi B chưa chạy; từng lệnh đã chạy riêng trong các lần dựng bản thử, riêng `purge` và việc tạo lại `api.env` sau đó chưa chạy thật. `trial-check` tạo thêm một đơn thử, nên chạy nó xong thì DB lại không sạch; chỉ chạy khi chấp nhận một đơn đó.
