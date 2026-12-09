@@ -46,4 +46,10 @@ async function crowdCustomers(conn) {
   return { ids, pick };
 }
 
-module.exports = { seedPool, poolIds, crowdCustomers, POOL_SIZE, LOCKED_PASSWORD, EMAIL_LIKE };
+const RESTRICTED_FROM = 30; // vị trí trong danh sách khách nền (chơi vừa phải)
+const RESTRICTED_COUNT = 10;
+const RESTRICTED_VIOLATIONS = 2; // đủ ngưỡng hạn chế của luật uy tín (2 lần trong 60 ngày)
+/** Khách nền hay bùng: khởi tạo production cho họ đúng ngưỡng hạn chế; đơn của họ luôn cần chủ sân đồng ý. */
+const restrictedIds = (ids) => ids.slice(RESTRICTED_FROM, RESTRICTED_FROM + RESTRICTED_COUNT);
+
+module.exports = { restrictedIds, RESTRICTED_VIOLATIONS, seedPool, poolIds, crowdCustomers, POOL_SIZE, LOCKED_PASSWORD, EMAIL_LIKE };

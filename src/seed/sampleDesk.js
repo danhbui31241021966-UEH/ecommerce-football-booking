@@ -8,7 +8,7 @@ const { vnToMs, msToVn, addDays } = require('../lib/time');
 const { loadVenues } = require('../services/venueStore');
 const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { bookingCode } = require('../services/bookingCore');
-const { crowdCustomers } = require('./pool');
+const { crowdCustomers, restrictedIds } = require('./pool');
 const { readMock } = require('./core');
 const { defaultVenueIds } = require('./bookings');
 const { setStatus } = require('../services/bookingState');
@@ -56,12 +56,15 @@ async function resolveAged(tx, venue, customers) {
 async function topUpPending(tx, { ownerOk = () => true } = {}) {
   const nowMs = clock.nowMs();
   const today = clock.today();
-  const customers = (await crowdCustomers(tx)).ids;
+  const allCustomers = (await crowdCustomers(tx)).ids;
   const defaults = await defaultVenueIds(tx);
-  const venues = (await loadVenues({ activeOnly: false, conn: tx })).filter((v) => defaults.has(v.id) && v.isActive && v.requiresApproval && ownerOk(v.ownerId));
+  const venues = (await loadVenues({ activeOnly: false, conn: tx })).filter((v) => defaults.has(v.id) && v.isActive && ownerOk(v.ownerId));
   let added = 0;
   for (const venue of venues) {
-    await resolveAged(tx, venue, customers);
+    // Sân bắt buộc duyệt: mọi khách nền. Sân không bắt buộc duyệt: chỉ khách đã bị hạn chế vì bùng sân (luật thường: lịch của họ phải chờ chủ sân đồng ý).
+    const pool = venue.requiresApproval ? allCustomers : restrictedIds(allCustomers);
+    if (!pool.length) continue;
+    await resolveAged(tx, venue, pool);
     const live = Number((await tx.one(
       "SELECT COUNT(*) AS n FROM bookings WHERE venue_id = ? AND status = 'pending' AND expires_at > ?", [venue.id, msToVn(nowMs + MIN_LEFT_MIN * 60000)],
     )).n);
@@ -84,7 +87,7 @@ async function topUpPending(tx, { ownerOk = () => true } = {}) {
     for (const o of options.slice(0, need)) {
       const startAt = `${o.date} ${o.start}:00`;
       const price = basePriceOf(venue, o.court, o.start);
-      const userId = customers[hash32(`deskwho|${hourKey}|${venue.id}|${o.court.id}|${startAt}`) % customers.length];
+      const userId = pool[hash32(`deskwho|${hourKey}|${venue.id}|${o.court.id}|${startAt}`) % pool.length];
       const createdAt = msToVn(nowMs - (1 + (hash32(`deskage|${startAt}|${o.court.id}`) % 8)) * 60000);
       await tx.query('SAVEPOINT sample_desk');
       try {

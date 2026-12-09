@@ -12,7 +12,7 @@ const { loadVenues } = require('../services/venueStore');
 const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { refundTier } = require('../services/bookingOps');
 const { readMock } = require('./core');
-const { crowdCustomers } = require('./pool');
+const { crowdCustomers, restrictedIds, RESTRICTED_VIOLATIONS } = require('./pool');
 const { defaultVenueIds } = require('./bookings');
 
 const HISTORY_DAYS = 21;
@@ -41,6 +41,7 @@ async function seedHistory(tx, _job = null, { days = HISTORY_DAYS } = {}) {
   const venues = await loadVenues({ activeOnly: false, conn: tx });
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
   const defaults = await defaultVenueIds(tx); // sân mặc định của chủ sân mẫu cũng có lịch sử
+  const restricted = new Set(restrictedIds(who.ids)); // vài khách nền hay bùng: bị hạn chế theo luật thường, đơn của họ ở sân không bắt buộc duyệt vẫn chờ chủ sân đồng ý
   const violations = new Map();
   const taken = new Set();
   const rows = [];
@@ -77,7 +78,7 @@ async function seedHistory(tx, _job = null, { days = HISTORY_DAYS } = {}) {
           let outcome = 'completed';
           if (roll < 0.03) outcome = 'cancel_unpaid';
           else if (roll < 0.06) outcome = startMs - vnToMs(createdAt) >= 46 * 3600000 ? 'cancel_paid' : 'cancel_unpaid';
-          else if (roll < 0.075) outcome = (violations.get(userId) || 0) < MAX_VIOLATIONS_PER_CROWD ? 'no_show' : 'completed';
+          else if (roll < 0.075 || (restricted.has(userId) && roll < 0.4)) outcome = (violations.get(userId) || 0) < (restricted.has(userId) ? RESTRICTED_VIOLATIONS : MAX_VIOLATIONS_PER_CROWD) ? 'no_show' : 'completed';
           else if (roll < 0.09) outcome = 'expired';
           if (outcome === 'no_show') violations.set(userId, (violations.get(userId) || 0) + 1);
           rows.push({ venue, court, userId, startAt, endAt: slotEndAt(venue, date, start), price, createdAt, outcome, key });

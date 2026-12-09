@@ -19,6 +19,10 @@ const advance = async (hours) => {
 const pastWaiting = async () => Number((await db.one(
   "SELECT COUNT(*) AS n FROM bookings WHERE end_at <= ? AND ((status = 'confirmed' AND payment_status = 'unpaid') OR status = 'pending')", [h.clock.now()],
 )).n);
+const liveDesk = async (now) => {
+  const per = await Promise.all([1, 2].map(async (v) => Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = ? AND status = 'pending' AND expires_at > ?", [v, now])).n)));
+  return Math.min(...per);
+};
 const unreadOf = async (id) => Number((await db.one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0', [id])).n);
 
 test.after(async () => {
@@ -69,12 +73,16 @@ for (const clockTime of ['02:30:00', '15:30:00']) {
     assert.ok(per[per.length - 1] <= 60, `khách đá nhiều nhất: ${per[per.length - 1]}`);
     assert.ok(per[Math.floor(per.length / 2)] <= 20, `trung vị: ${per[Math.floor(per.length / 2)]}`);
 
+    // Có khách nền hay bùng bị hạn chế theo luật thường (đơn của họ ở sân không bắt buộc duyệt vẫn chờ chủ sân).
+    const restricted = (await db.query("SELECT user_id FROM bookings WHERE status IN ('no_show', 'cancelled') AND (status = 'no_show' OR late_cancel = 1) AND user_id > 18 GROUP BY user_id HAVING COUNT(*) >= 2")).length;
+    assert.ok(restricted >= 4, `khách nền bị hạn chế: ${restricted}`);
+
     // Chuông: mỗi tài khoản mẫu chỉ chưa đọc vài thông báo mới nhất.
     for (const id of SAMPLE_USERS) assert.ok((await unreadOf(id)) <= SAMPLE_UNREAD_KEEP, `chưa đọc của tài khoản ${id}: ${await unreadOf(id)}`);
 
     // Màn Hôm nay của chủ sân demo thứ hai (sân mặc định id 2): có đơn chờ đồng ý còn hạn và đơn đá hôm nay.
     const today = h.clock.today();
-    const live = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND status = 'pending' AND expires_at > ?", [now])).n);
+    const live = await liveDesk(now); // đơn chờ đồng ý còn hạn ở sân mặc định của chusan1 (sân 1) và chusan2 (sân 2): lấy số nhỏ hơn
     const playing = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND DATE(start_at) = ? AND status IN ('confirmed', 'completed')", [today])).n);
     assert.ok(live >= 2 && playing >= 3, `chờ đồng ý ${live}, đá hôm nay ${playing}`);
   });
@@ -92,7 +100,7 @@ for (const clockTime of ['02:30:00', '15:30:00']) {
       assert.equal(await pastWaiting(), 0, `lúc ${h.clock.now()}`);
       const now = h.clock.now();
       const today = h.clock.today();
-      const live = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND status = 'pending' AND expires_at > ?", [now])).n);
+      const live = await liveDesk(now);
       const playing = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND DATE(start_at) = ? AND status IN ('confirmed', 'completed')", [today])).n);
       assert.ok(live >= 2 && playing >= 3, `${now}: chờ đồng ý ${live}, đá hôm nay ${playing}`);
       for (const id of SAMPLE_USERS) { unread[id] = Math.max(unread[id] || 0, await unreadOf(id)); }
@@ -107,27 +115,26 @@ for (const clockTime of ['02:30:00', '15:30:00']) {
   });
 }
 
-test('lượt làm mới không đánh dấu đã đọc thông báo sinh từ đơn của người thật; thông báo mẫu cũ vượt số giữ lại thì đã đọc', async () => {
+test('chuông: mỗi lượt làm mới đưa tài khoản mẫu công khai về tối đa 5 chưa đọc (kể cả thông báo mới); thông báo của người dùng tự đăng ký không bao giờ bị đụng', async () => {
   h.clock.setOffsetMinutes(0);
   h.setNow(`${h.clock.today()} 03:00:00`);
   await resetDemo({ lived: true });
   const real = await h.makeUser({ role: 'customer', email: `that${Math.random().toString(36).slice(2, 7)}@test.local` });
-  const court = await db.one('SELECT id FROM courts WHERE venue_id = 2 ORDER BY id LIMIT 1');
-  const start = `${addDays(h.clock.today(), 2)} 05:00:00`; // ô không có lịch mẫu nào
-  const end = `${addDays(h.clock.today(), 2)} 06:00:00`;
-  const ins = await db.query(
-    `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, price, base_price, rules_snapshot, policy_snapshot, created_at, updated_at)
-     VALUES ('SN99999', ?, 2, ?, ?, ?, 'pending', 'web', 300000, 300000, '', '', ?, ?)`, [real.id, court.id, start, end, h.clock.now(), h.clock.now()],
-  );
+  const mk = (userId, message, at) => db.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, NULL, ?, '/notifications.html', 0, ?)", [userId, message, at]);
   const old = msToVn(vnToMs(h.clock.now()) - 20 * 3600000);
   for (let i = 0; i < 8; i += 1) {
-    await db.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (3, ?, ?, '/owner-bookings.html', 0, ?)", [ins.insertId, `Khách thật đặt sân lần ${i}`, old]);
+    await mk(real.id, `của người thật ${i}`, h.clock.now()); // người thật: 8 chưa đọc mới tinh
+    await mk(3, `gửi chusan2 ${i}`, h.clock.now()); // tài khoản mẫu công khai: 8 chưa đọc mới tinh
+    await mk(4, `gửi khach1 ${i}`, old);
   }
-  await db.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (3, NULL, 'thông báo mẫu cũ', '/notifications.html', 0, ?)", [msToVn(vnToMs(old) - 20 * 3600000)]);
+  assert.ok((await unreadOf(3)) > SAMPLE_UNREAD_KEEP);
   await advance(1);
-  const kept = Number((await db.one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = 3 AND booking_id = ? AND is_read = 0", [ins.insertId])).n);
-  assert.equal(kept, 8, 'thông báo từ đơn của người thật vẫn chưa đọc');
-  assert.equal(Number((await db.one("SELECT is_read AS r FROM notifications WHERE message = 'thông báo mẫu cũ'")).r), 1);
+  await refreshSamples(); // bộ quét sinh thông báo sau lượt làm mới; lượt kế (một giờ sau) đưa về mức giữ lại
+  for (const id of [2, 3, 4, 5, 6]) assert.ok((await unreadOf(id)) <= SAMPLE_UNREAD_KEEP, `chưa đọc của tài khoản mẫu ${id}: ${await unreadOf(id)}`);
+  assert.equal(await unreadOf(real.id), 8, 'thông báo của người dùng thật vẫn chưa đọc');
+  // Giữ đúng 5 cái mới nhất.
+  const keptMsgs = (await db.query("SELECT message FROM notifications WHERE user_id = 3 AND is_read = 0 AND message LIKE 'gửi chusan2%'")).length;
+  assert.ok(keptMsgs <= SAMPLE_UNREAD_KEEP);
 });
 
 test('uy tín: tài khoản demo dùng chung không bao giờ bị hạn chế, người dùng thường vẫn chịu luật 2 lượt vi phạm', async () => {

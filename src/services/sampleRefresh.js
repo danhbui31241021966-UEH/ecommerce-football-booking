@@ -12,6 +12,8 @@ const { RULES } = require('../rules');
 const { setStatus } = require('./bookingState');
 const { addHistory } = require('./notify');
 const { readMock } = require('../seed/core');
+/** Tài khoản mẫu mà người ngoài đăng nhập được (mọi mẫu trừ quản trị; nhóm khách nền không đăng nhập được thì không ai thấy chuông của chúng). */
+const publicSampleIds = (ids) => { const admins = new Set(readMock('users').users.filter((u) => u.role === 'admin').map((u) => u.id)); return new Set([...ids].filter((id) => !admins.has(id))); };
 const { sampleUsers } = require('./sampleAccounts');
 const { keepDemoCustomerBooking } = require('../seed/demoCustomer');
 const { seedBookings } = require('../seed/bookings');
@@ -119,7 +121,7 @@ async function refreshSamples({ dryRun = false } = {}) {
     ['kèo', async (tx, ids, job) => { summary.matches += (await seedMatches(tx, job)).matches; }],
     ['nhu cầu', async (tx, ids, job) => { summary.requests += (await seedRequests(tx, job)).requests; }],
     ['pass', async (tx, ids, job) => { summary.transfers += (await seedTransfers(tx, job)).transfers; }],
-    ['thông báo cũ', async (tx, ids) => { summary.settledNotices += await settleStale(tx, ids, clock.now()); }],
+    ['thông báo cũ', async (tx, ids) => { summary.settledNotices += await settleStale(tx, publicSampleIds(ids)); }],
   ];
   const run = async (tx, part) => {
     const ids = await sampleUsers(tx);
