@@ -1,0 +1,93 @@
+{
+ "created": [
+  {
+   "id": 1136,
+   "who": "khach3"
+  },
+  {
+   "id": 1138,
+   "who": "khach2"
+  },
+  {
+   "id": 1140,
+   "who": "khach2"
+  },
+  {
+   "id": 1142,
+   "who": "khach2"
+  },
+  {
+   "id": 1144,
+   "who": "khach3"
+  },
+  {
+   "id": 1146,
+   "who": "khach2"
+  },
+  {
+   "id": 1148,
+   "who": "khach2"
+  },
+  {
+   "id": 1150,
+   "who": "khach2"
+  }
+ ],
+ "results": [
+  {
+   "nhóm": "xác nhận ngay (v1/c1)",
+   "giờ": "2026-12-11 08:00",
+   "mã": "409+201",
+   "người_thắng": "khach3",
+   "trạng_thái_đơn": "pending",
+   "ô_lịch": "held",
+   "số_đơn_giữ_giờ_ở_owner": 1,
+   "ms": 610,
+   "ok": true
+  },
+  {
+   "nhóm": "xác nhận ngay (v1/c1)",
+   "giờ": "2026-12-11 09:00",
+   "mã": "409+201",
+   "người_thắng": "khach2",
+   "trạng_thái_đơn": "confirmed",
+   "ô_lịch": "booked",
+   "số_đơn_giữ_giờ_ở_owner": 1,
+   "ms": 521,
+   "ok": true
+  },
+  {
+   "nhóm": "xác nhận ngay (v1/c1)",
+   "giờ": "2026-12-11 10:00",
+   "mã": "201+409",
+   "người_thắng": "khach2",
+   "trạng_thái_đơn": "confirmed",
+   "ô_lịch": "booked",
+   "số_đơn_giữ_giờ_ở_owner": 1,
+   "ms": 454,
+   "ok": true
+  },
+  {
+   "nhóm": "chờ duyệt (v2/c4)",
+   "giờ": "2026-12-11 07:00",
+   "mã": "409+201",
+   "người_thắng": "khach2",
+   "trạng_thái_đơn": "pending",
+   "ô_lịch": "held",
+   "số_đơn_giữ_giờ_ở_owner": 1,
+   "ms": 441,
+   "ok": true
+  },
+  {
+   "nhóm": "chờ duyệt (v2/c4)",
+   "giờ": "2026-12-11 08:00",
+   "mã": "409+201",
+   "người_thắng": "khach3",
+   "trạng_thái_đơn": "pending",
+   "ô_lịch": "held",
+   "số_đơn_giữ_giờ_ở_owner": 1,
+   "ms": 514,
+   "ok": true
+  }
+ ]
+}
