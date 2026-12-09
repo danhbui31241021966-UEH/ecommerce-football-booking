@@ -88,7 +88,13 @@ await step(p, 'cut200', '02-admin-sentence-and-search', async () => {
   must(old, 'không có đơn nào ngoài 200 đầu ở các trạng thái thử');
   await p.fill('#booking-search', old.code); await p.click('#booking-filter');
   await p.waitForFunction((c) => document.querySelector('#booking-list')?.innerText.includes(c), old.code, { timeout: 15000 });
-  return `tổng ${r.page.total}; tìm mã ${old.code} (ngoài 200 đầu) ra đơn`;
+  // Lọc theo ngày đá (ô "Ngày đá"): tới được đơn nằm ngoài 200 đầu mà không cần biết mã.
+  const day = (await p.evaluate(`(async()=>{const {api}=await import('/js/api.js');const l=await api.admin.bookings({q:'${old.code}'});return l.find(x=>x.code==='${old.code}')?.startAt})()`)).slice(0, 10);
+  await p.fill('#booking-search', ''); await p.fill('#booking-date', day); await p.dispatchEvent('#booking-date', 'change');
+  await p.waitForFunction((c) => document.querySelector('#booking-list')?.innerText.includes(c), old.code, { timeout: 15000 });
+  const onDay = await p.evaluate(`(async()=>{const {api}=await import('/js/api.js');const l=await api.admin.bookings({date:'${day}'});return {n:l.length,all:l.every(x=>x.startAt.startsWith('${day}'))}})()`);
+  must(onDay.all, 'lọc ngày trả đơn ngày khác');
+  return `tổng ${r.page.total}; tìm mã ${old.code} (ngoài 200 đầu) ra đơn; lọc ngày ${day} (${onDay.n} đơn) cũng tới được`;
 }, { shot: false });
 
 await step(p, 'cut200', '03-customer-sentence', async () => {

@@ -223,7 +223,10 @@ content.addEventListener('submit', (e) => {
       await api.owner.updateVenue(venueId, venueBody(f));
       const title = f.closest('.set-group').querySelector('h2').textContent; // chỉ hạ chữ đầu: tên nhóm có từ viết hoa như "QR"
       toast(`Đã lưu: ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
+      const gkey = f.dataset.group;
       await reload();
+      const st = content.querySelector(`form[data-group="${gkey}"] .state`); // form vẽ lại sau khi lưu: nói rõ "Đã lưu" thay vì "Chưa có thay đổi" làm người dùng tưởng chưa lưu
+      if (st && !st.id) st.textContent = 'Đã lưu';
     });
   } else if (f.id === 'new-court') {
     if (!validateCourt(f)) return;

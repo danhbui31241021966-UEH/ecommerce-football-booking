@@ -1,11 +1,11 @@
-// Màn 6: lịch đặt của tôi (Sắp tới / Đã qua / Đang chờ giờ), lượt giữ chỗ từ danh sách chờ.
+// Màn 6: lịch đặt của tôi (Sắp tới / Đã kết thúc / Đang chờ giờ), lượt giữ chỗ từ danh sách chờ.
 import { api } from '/js/api.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
 import { $, countdown, decorate, esc, paymentBadge, redirectToLogin, statusBadge, truncatedText } from '/js/ui/page.js';
 import { matchLabel, refundText, stakeText } from '/js/ui/match.js';
 import { dayLabel, mmss, money, secondsLeft, timeOf, vnToMs } from '/js/ui/format.js';
 
-const TABS = [['upcoming', 'Sắp tới'], ['past', 'Đã qua'], ['waiting', 'Đang chờ giờ'], ['transfers', 'Pass sân'], ['matches', 'Ghép kèo']];
+const TABS = [['upcoming', 'Sắp tới'], ['past', 'Đã kết thúc'], ['waiting', 'Đang chờ giờ'], ['transfers', 'Pass sân'], ['matches', 'Ghép kèo']];
 let meta;
 let bookings = [];
 let waits = [];
@@ -80,7 +80,7 @@ function render() {
   const lists = { upcoming, past, waiting, transfers, matches };
   const empty = {
     upcoming: ['Chưa có lịch đặt sắp tới', 'Tìm một sân trống và đặt thử nhé.', '/products.html', 'Tìm sân'],
-    past: ['Chưa có lịch đặt đã qua', 'Các lịch đặt đã đá, đã hủy hoặc hết hạn sẽ nằm ở đây.', '/products.html', 'Tìm sân'],
+    past: ['Chưa có lịch đặt đã kết thúc', 'Các lịch đặt đã đá, đã hủy hoặc hết hạn sẽ nằm ở đây.', '/products.html', 'Tìm sân'],
     transfers: ['Bạn chưa pass sân nào', 'Có sân rồi mà không đá được? Pass lại cho đội khác thay vì hủy. Mở lịch đặt đó rồi bấm “Đăng pass”.', '/transfers.html', 'Xem sân đang pass'],
     matches: ['Bạn chưa có kèo nào', 'Bạn có thể mở kèo mới hoặc vào một kèo đang cần thêm đội.', '/matches.html', 'Xem các kèo đang mở'],
     waiting: ['Bạn không chờ giờ nào', 'Ở giờ đang có người đặt, bấm “Báo tôi khi trống” để được báo khi giờ đó trống.', '/products.html', 'Tìm sân'],

@@ -3447,7 +3447,7 @@ route('POST', '/api/admin/users/:id/active', (c) => {
 });
 route('GET', '/api/admin/bookings', (c) => {
   need(c, 'admin');
-  return listBookings(c.user, { status: c.query.status, q: c.query.q, withTotal: c.query.withTotal });
+  return listBookings(c.user, { status: c.query.status, q: c.query.q, date: c.query.date, venueId: c.query.venueId, withTotal: c.query.withTotal });
 });
 route('POST', '/api/admin/bookings/:id/cancel', adminAction((b, u, p) => doCancel(b, u, p.reason, 'admin')));
 route('POST', '/api/admin/bookings/:id/paid', adminAction((b, u, p) => doPaid(b, u, p.note)));
