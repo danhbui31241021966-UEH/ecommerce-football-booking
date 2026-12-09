@@ -7,7 +7,7 @@ const v = require('../utils/validate');
 const { HttpError, conflict } = require('../utils/errors');
 const mail = require('../mail/embedded');
 const { MailError } = require('../mail/service');
-const { assertNotShared } = require('../services/sharedAccounts');
+const { assertNotShared, isShared } = require('../services/sharedAccounts');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -37,7 +37,8 @@ const fresh = (id) => db.one('SELECT id, full_name, email, email_verified_at FRO
 
 router.get('/', async (req, res) => {
   if (!req.user) return res.json({ email: null, fullName: '', verified: false, requestId: null });
-  res.json(stateOf(await fresh(req.user.id)));
+  // `shared`: tài khoản demo dùng chung, để trang Tài khoản không mời đổi email / gửi mail xác nhận (server từ chối các thao tác đó).
+  res.json({ ...stateOf(await fresh(req.user.id)), shared: await isShared(req.user) });
 });
 
 router.put('/', requireRole(), async (req, res) => {

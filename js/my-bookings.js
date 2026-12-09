@@ -121,7 +121,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab]');
   if (t) {
     tab = t.dataset.tab;
-    history.replaceState(null, '', `/my-bookings.html?tab=${tab}`);
+    history.replaceState(null, '', `${location.pathname}?tab=${tab}`);
     render();
     return;
   }

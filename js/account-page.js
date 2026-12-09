@@ -10,7 +10,13 @@ let mailOn = false; // server/mock có xác nhận email
 
 const ROLE = { customer: 'Khách hàng', owner: 'Chủ sân', admin: 'Quản trị viên' };
 
+const SHARED_NOTE = 'Đây là tài khoản demo dùng chung (mật khẩu ai cũng biết) nên không đổi được email hay gửi mail xác nhận.';
+
 function emailCard(user) {
+  if (st?.shared) {
+    return `<section class="card card-pad" id="email-card"><h2 class="h3">Email</h2><p>${user.email ? esc(user.email) : '<span class="muted">Chưa có email</span>'}</p>
+      <p class="note" id="shared-note">${SHARED_NOTE} <a href="/register.html" id="shared-register">Đăng ký tài khoản riêng của bạn</a> để nhận mail và dùng đủ tính năng.</p></section>`;
+  }
   if (!mailOn || user.role !== 'customer') {
     return `<section class="card card-pad" id="email-card"><h2 class="h3">Email</h2><p>${user.email ? esc(user.email) : '<span class="muted">Chưa có email</span>'}</p></section>`;
   }
@@ -40,7 +46,10 @@ function render() {
 }
 
 async function refresh({ quiet = false } = {}) {
-  if (!mailOn || getUser().role !== 'customer') return render();
+  if (!mailOn || getUser().role !== 'customer') {
+    st = await api.email.state().catch(() => null); // chỉ để biết có phải tài khoản demo dùng chung không
+    return render();
+  }
   try { st = await api.email.check(); } catch { st ??= await api.email.state(); } // service mail lỗi: vẫn hiện trạng thái đã lưu
   if (!quiet) notice = '';
   render();

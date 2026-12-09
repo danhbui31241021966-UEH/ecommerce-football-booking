@@ -29,7 +29,7 @@ function readUrl() {
 function writeUrl() {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(state)) if (v) p.set(k, v);
-  history.replaceState(null, '', `/products.html?${p}`);
+  history.replaceState(null, '', `${location.pathname}?${p}`);
 }
 
 function paintFilters(districts) {
