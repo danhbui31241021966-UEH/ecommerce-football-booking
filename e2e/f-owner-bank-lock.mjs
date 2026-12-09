@@ -39,6 +39,7 @@ await step(p, 'bank-lock', '02-demo-owner-other-groups-still-save', async () => 
   const text = `Nội quy thử ${W}`;
   await p.fill('#rules', text); await p.click('form[data-group=rules] button[type=submit]');
   await p.waitForFunction((t) => document.querySelector('#rules')?.value === t && /Đã lưu/.test(document.body.innerText), text, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector('form[data-group=rules] .state')?.textContent.trim() === 'Đã lưu', null, { timeout: 15000 }).catch(() => {});
   must((await p.locator('form[data-group=rules] .state').innerText()).trim() === 'Đã lưu', 'sau khi lưu ô trạng thái phải nói Đã lưu: ' + await p.locator('form[data-group=rules] .state').innerText());
   const after = (await call('a=>a.owner.venues()')).r[0];
   must(after.rules === text, 'nội quy không lưu: ' + after.rules);
