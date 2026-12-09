@@ -140,7 +140,13 @@ test('người thật giành ô giữa lúc job đang dựng: job không hỏng 
       await conn.query("INSERT INTO slot_claims (court_id, start_at, kind, booking_id) VALUES (?, ?, 'booking', ?)", [row.courtId, at, r.insertId]);
     }
     const job = refreshSamples();
-    await new Promise((resolve) => setTimeout(resolve, 800)); // job đã đọc ảnh chụp ô và đang chờ khóa ô của giao dịch chưa commit
+    // Commit chỉ khi job đã đọc ảnh chụp ô và đang chờ khóa ô của giao dịch chưa commit (theo hàng đợi khóa của MySQL, không theo thời gian chờ cố định).
+    let waiting = 0;
+    for (let i = 0; i < 400 && !waiting; i += 1) {
+      waiting = Number((await db.one("SELECT COUNT(*) AS n FROM performance_schema.data_lock_waits")).n);
+      if (!waiting) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(waiting > 0, 'job chưa chạm tới ô đang bị giữ');
     await conn.commit();
     const s = await job;
     assert.deepEqual(s.errors, [], JSON.stringify(s));
