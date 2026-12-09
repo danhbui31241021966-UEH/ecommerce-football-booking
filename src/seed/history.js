@@ -12,11 +12,13 @@ const { loadVenues } = require('../services/venueStore');
 const { slotGrid, slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { refundTier } = require('../services/bookingOps');
 const { readMock } = require('./core');
+const { defaultVenueIds } = require('./bookings');
 
 const HISTORY_DAYS = 21;
 const DEMO_CUSTOMERS = [4, 5, 6]; // khách mẫu có tên: mỗi người có vài đơn đã đá, không có lượt vi phạm nào
 const MAX_VIOLATIONS_PER_CROWD = 1; // luật R10: tới reliabilityMaxViolations (2) lượt trong 60 ngày là bị chặn; khách nền chỉ được tối đa 1
 const CHUNK = 400;
+const DENSITY = 0.6; // lịch sử thưa hơn ngày sắp tới một chút; mỗi khách nền vẫn có hàng trăm đơn vì chỉ có 12 khách nền
 
 const hash32 = (s) => {
   let h = 2166136261;
@@ -30,31 +32,33 @@ async function insertChunks(tx, sql, rows) {
   for (let i = 0; i < rows.length; i += CHUNK) await tx.query(sql, [rows.slice(i, i + CHUNK)]);
 }
 
-async function seedHistory(tx, { days = HISTORY_DAYS } = {}) {
+async function seedHistory(tx, _job = null, { days = HISTORY_DAYS } = {}) {
   const cfg = readMock('bookings').crowd;
   const nowMs = clock.nowMs();
   const today = clock.today();
   const venues = await loadVenues({ activeOnly: false, conn: tx });
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
+  const defaults = await defaultVenueIds(tx); // sân mặc định của chủ sân mẫu cũng có lịch sử
   const violations = new Map();
   const taken = new Set();
   const rows = [];
 
   for (const venue of venues) {
-    if (venue.id < cfg.firstVenueId || !venue.isActive) continue;
+    if ((venue.id < cfg.firstVenueId && !defaults.has(venue.id)) || !venue.isActive) continue;
     const grid = slotGrid(venue);
     const pop = cfg.popularity[0] + rand01(`hpop|${venue.id}`) * (cfg.popularity[1] - cfg.popularity[0]);
     for (const court of venue.courts) {
       if (!court.isActive) continue;
-      for (let d = days; d >= 1; d -= 1) {
+      for (let d = days; d >= 0; d -= 1) {
         const date = addDays(today, -d);
         const table = [0, 6].includes(weekdayOf(date)) ? cfg.hourWeights.weekend : cfg.hourWeights.weekday;
         let filled = 0;
         for (const start of grid) {
           if (filled >= Math.floor(grid.length * cfg.maxFill)) break;
           const key = `${court.id}|${date}|${start}`;
-          if (rand01(`hfill|${key}`) >= Math.min(weight(table, hmToMin(start) / 60) * pop, 0.92)) continue;
+          if (rand01(`hfill|${key}`) >= Math.min(weight(table, hmToMin(start) / 60) * pop * DENSITY, 0.92)) continue;
           const startAt = `${date} ${start}:00`;
+          if (vnToMs(slotEndAt(venue, date, start)) > nowMs) continue; // hôm nay chỉ các ô đã đá xong; ô sắp tới do đám đông nền
           const demo = rand01(`hwho|${key}`) < 0.006;
           let userId;
           if (demo) userId = DEMO_CUSTOMERS[hash32(`hdemo|${key}`) % DEMO_CUSTOMERS.length];

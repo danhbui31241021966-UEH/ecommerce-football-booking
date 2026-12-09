@@ -22,4 +22,10 @@ async function isPublicSampleAccount(conn, identifier) {
   return (await sampleUsers(conn)).has(s.id);
 }
 
-module.exports = { sampleUsers, isPublicSampleAccount };
+/** Như isPublicSampleAccount nhưng theo id người dùng (uy tín tính theo id). */
+async function isPublicSampleId(conn, userId) {
+  const s = spec().find((u) => u.id === userId && u.role !== 'admin');
+  return !!s && (await sampleUsers(conn)).has(userId);
+}
+
+module.exports = { sampleUsers, isPublicSampleAccount, isPublicSampleId };

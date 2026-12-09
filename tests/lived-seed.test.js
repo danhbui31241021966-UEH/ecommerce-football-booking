@@ -1,0 +1,152 @@
+// Dữ liệu mẫu của khởi tạo production ("web đã chạy vài tuần") và của tác vụ làm mới theo thời gian: những bất biến mà người xem demo nhìn thấy.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+const { addDays, vnToMs, msToVn } = require('../src/lib/time');
+const { resetDemo } = require('../src/seed');
+const { refreshSamples } = require('../src/services/sampleRefresh');
+const { sweep } = require('../src/services/bookingOps');
+const { reliabilityOf } = require('../src/services/reliability');
+const { SAMPLE_UNREAD_KEEP } = require('../src/seed/unread');
+const { db } = h;
+
+const SAMPLE_USERS = [2, 3, 4, 5, 6];
+const advance = async (hours) => {
+  h.setNow(msToVn(vnToMs(h.clock.now()) + hours * 3600000));
+  await refreshSamples();
+  for (let i = 0; i < 3; i += 1) await sweep();
+};
+const pastWaiting = async () => Number((await db.one(
+  "SELECT COUNT(*) AS n FROM bookings WHERE end_at <= ? AND ((status = 'confirmed' AND payment_status = 'unpaid') OR status = 'pending')", [h.clock.now()],
+)).n);
+const unreadOf = async (id) => Number((await db.one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0', [id])).n);
+
+test.after(async () => {
+  h.clock.setOffsetMinutes(0);
+  await h.closeAll();
+});
+
+for (const clockTime of ['02:30:00', '15:30:00']) {
+  test(`khởi tạo production lúc ${clockTime}: lịch sử vài tuần nhất quán, ít đơn giữ chỗ, chuông gọn, màn Hôm nay có việc`, { timeout: 120000 }, async () => {
+    h.clock.setOffsetMinutes(0);
+    h.setNow(`${h.clock.today()} ${clockTime}`);
+    await resetDemo({ lived: true });
+    const now = h.clock.now();
+
+    // Không đơn nào đã qua giờ mà còn chờ (chưa trả tiền / chờ duyệt).
+    assert.equal(await pastWaiting(), 0);
+    // Đơn đang giữ chỗ chỉ vài đơn (có hạn), không phải cả loạt đơn nền sẽ hết hạn sau 15 phút.
+    const holds = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE expires_at > ? AND status IN ('pending', 'confirmed')", [now])).n);
+    assert.ok(holds >= 4 && holds <= 14, `đơn đang giữ chỗ: ${holds}`);
+    const future = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE start_at > ? AND status = 'confirmed' AND payment_status = 'paid'", [now])).n);
+    assert.ok(future > 500, `đơn tương lai đã có sân và đã trả: ${future}`);
+
+    // Lịch sử vài tuần: đã đá chiếm đa số, có hủy, hết hạn và vài lượt bùng; mọi đơn đã đá đều đã trả và có dấu thời gian trả tiền.
+    const by = Object.fromEntries((await db.query('SELECT status, COUNT(*) AS n FROM bookings GROUP BY status')).map((r) => [r.status, Number(r.n)]));
+    assert.ok(by.completed > 1000 && by.cancelled > 20 && by.expired > 5 && by.no_show > 2, JSON.stringify(by));
+    assert.equal(Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'completed' AND (payment_status <> 'paid' OR paid_at IS NULL OR paid_at > end_at)")).n), 0);
+    // Đơn hủy có tiền hoàn đúng bậc chính sách; đơn hủy chưa trả thì không có tiền hoàn.
+    const refunds = await db.query("SELECT price, refund_percent, refund_amount, refund_status FROM bookings WHERE status = 'cancelled' AND payment_status = 'paid' AND refund_status <> 'none' AND source = 'web' LIMIT 200");
+    assert.ok(refunds.length > 5);
+    for (const r of refunds) assert.equal(r.refundAmount, Math.round((r.price * r.refundPercent) / 100));
+    assert.equal(Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'cancelled' AND payment_status = 'unpaid' AND refund_amount > 0")).n), 0);
+    // Đơn đã qua giờ đều có nhật ký trạng thái như đơn thật.
+    assert.equal(Number((await db.one("SELECT COUNT(*) AS n FROM bookings b WHERE b.start_at < ? AND b.source = 'web' AND NOT EXISTS (SELECT 1 FROM booking_history x WHERE x.booking_id = b.id)", [now])).n), 0);
+    // Mã đơn đọc được theo id, không còn mã tạm của lúc dựng.
+    assert.equal(Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE code LIKE 'H%' OR code NOT REGEXP '^(SN[0-9]{5}|T[0-9a-f]{16})$'")).n), 0);
+
+    // Uy tín: khách nền tối đa 1 vi phạm trong cửa sổ 60 ngày, khách mẫu có tên có vài đơn đã đá và không bao giờ bị hạn chế.
+    for (let id = 7; id <= 18; id += 1) assert.ok((await reliabilityOf(db, id)).violations <= 1, `khách nền ${id}`);
+    for (const id of [4, 5, 6]) {
+      const r = await reliabilityOf(db, id);
+      assert.ok(r.completed >= 5, `khách ${id} đã đá ${r.completed}`);
+      assert.equal(r.restricted, false);
+    }
+
+    // Chuông: mỗi tài khoản mẫu chỉ chưa đọc vài thông báo mới nhất.
+    for (const id of SAMPLE_USERS) assert.ok((await unreadOf(id)) <= SAMPLE_UNREAD_KEEP, `chưa đọc của tài khoản ${id}: ${await unreadOf(id)}`);
+
+    // Màn Hôm nay của chủ sân demo thứ hai (sân mặc định id 2): có đơn chờ đồng ý còn hạn và đơn đá hôm nay.
+    const today = h.clock.today();
+    const live = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND status = 'pending' AND expires_at > ?", [now])).n);
+    const playing = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND DATE(start_at) = ? AND status IN ('confirmed', 'completed')", [today])).n);
+    assert.ok(live >= 2 && playing >= 3, `chờ đồng ý ${live}, đá hôm nay ${playing}`);
+  });
+
+  test(`sau 1 và 3 ngày chạy job như thật (từ ${clockTime}): không dồn thông báo, không hết hạn hàng loạt, không đơn quá giờ còn chờ, màn Hôm nay vẫn có việc`, { timeout: 180000 }, async () => {
+    h.clock.setOffsetMinutes(0);
+    h.setNow(`${h.clock.today()} ${clockTime}`);
+    await resetDemo({ lived: true });
+    const unread = {};
+    const expiredBefore = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'expired'")).n);
+    await sweep();
+    const swept = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'expired'")).n);
+    for (const hours of [24, 24, 24]) {
+      await advance(hours);
+      assert.equal(await pastWaiting(), 0, `lúc ${h.clock.now()}`);
+      const now = h.clock.now();
+      const today = h.clock.today();
+      const live = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND status = 'pending' AND expires_at > ?", [now])).n);
+      const playing = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE venue_id = 2 AND DATE(start_at) = ? AND status IN ('confirmed', 'completed')", [today])).n);
+      assert.ok(live >= 2 && playing >= 3, `${now}: chờ đồng ý ${live}, đá hôm nay ${playing}`);
+      for (const id of SAMPLE_USERS) { unread[id] = Math.max(unread[id] || 0, await unreadOf(id)); }
+      // Mỗi ngày chỉ vài đơn hết hạn (đơn chờ duyệt bổ sung theo giờ), không hàng trăm.
+      const expired = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'expired'")).n);
+      assert.ok(expired - swept < 40 * 3 && expired >= expiredBefore, `đã hết hạn ${expired - swept} sau các lượt làm mới`);
+    }
+    for (const id of SAMPLE_USERS) assert.ok(unread[id] <= SAMPLE_UNREAD_KEEP + 8, `chuông ${id} dồn tới ${unread[id]}`);
+    // Doanh thu của chủ sân có số và tăng theo ngày (ngày đã qua thành lịch sử).
+    const rev = Number((await db.one("SELECT COALESCE(SUM(b.price), 0) AS s FROM bookings b JOIN venues v ON v.id = b.venue_id WHERE v.owner_id = 3 AND b.status = 'completed' AND b.payment_status = 'paid'")).s);
+    assert.ok(rev > 0);
+  });
+}
+
+test('lượt làm mới không đánh dấu đã đọc thông báo sinh từ đơn của người thật; thông báo mẫu cũ vượt số giữ lại thì đã đọc', async () => {
+  h.clock.setOffsetMinutes(0);
+  h.setNow(`${h.clock.today()} 03:00:00`);
+  await resetDemo({ lived: true });
+  const real = await h.makeUser({ role: 'customer', email: `that${Math.random().toString(36).slice(2, 7)}@test.local` });
+  const court = await db.one('SELECT id FROM courts WHERE venue_id = 2 ORDER BY id LIMIT 1');
+  const start = `${addDays(h.clock.today(), 2)} 05:00:00`; // ô không có lịch mẫu nào
+  const end = `${addDays(h.clock.today(), 2)} 06:00:00`;
+  const ins = await db.query(
+    `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, price, base_price, rules_snapshot, policy_snapshot, created_at, updated_at)
+     VALUES ('SN99999', ?, 2, ?, ?, ?, 'pending', 'web', 300000, 300000, '', '', ?, ?)`, [real.id, court.id, start, end, h.clock.now(), h.clock.now()],
+  );
+  const old = msToVn(vnToMs(h.clock.now()) - 20 * 3600000);
+  for (let i = 0; i < 8; i += 1) {
+    await db.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (3, ?, ?, '/owner-bookings.html', 0, ?)", [ins.insertId, `Khách thật đặt sân lần ${i}`, old]);
+  }
+  await db.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (3, NULL, 'thông báo mẫu cũ', '/notifications.html', 0, ?)", [msToVn(vnToMs(old) - 20 * 3600000)]);
+  await advance(1);
+  const kept = Number((await db.one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = 3 AND booking_id = ? AND is_read = 0", [ins.insertId])).n);
+  assert.equal(kept, 8, 'thông báo từ đơn của người thật vẫn chưa đọc');
+  assert.equal(Number((await db.one("SELECT is_read AS r FROM notifications WHERE message = 'thông báo mẫu cũ'")).r), 1);
+});
+
+test('uy tín: tài khoản demo dùng chung không bao giờ bị hạn chế, người dùng thường vẫn chịu luật 2 lượt vi phạm', async () => {
+  h.clock.setOffsetMinutes(0);
+  await h.loadDemo();
+  const demo = await reliabilityOf(db, 6); // khách mẫu có 2 lượt bùng trong dữ liệu mẫu
+  assert.equal(demo.violations, 2);
+  assert.equal(demo.restricted, false);
+  const u = await h.makeUser({ role: 'customer', email: `uytin${Math.random().toString(36).slice(2, 7)}@test.local` });
+  const court = await db.one('SELECT id FROM courts WHERE venue_id = 2 ORDER BY id LIMIT 1');
+  for (const d of [-3, -4]) {
+    const day = addDays(h.clock.today(), d);
+    await db.query(
+      `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, price, base_price, rules_snapshot, policy_snapshot, created_at, updated_at)
+       VALUES (?, ?, 2, ?, ?, ?, 'no_show', 'web', 300000, 300000, '', '', ?, ?)`, [`SN9${Math.abs(d)}${u.id}`.slice(0, 20), u.id, court.id, `${day} 20:00:00`, `${day} 21:00:00`, `${day} 10:00:00`, `${day} 10:00:00`],
+    );
+  }
+  const r = await reliabilityOf(db, u.id);
+  assert.equal(r.violations, 2);
+  assert.equal(r.restricted, true);
+});
+
+test('khởi tạo mặc định (test, dev, e2e) không dựng lịch sử vài tuần: hình dạng seed cũ giữ nguyên', async () => {
+  h.clock.setOffsetMinutes(0);
+  await h.loadDemo();
+  const done = Number((await db.one("SELECT COUNT(*) AS n FROM bookings WHERE status = 'completed'")).n);
+  assert.ok(done < 20, `đã đá: ${done}`);
+});

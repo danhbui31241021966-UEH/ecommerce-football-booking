@@ -5,6 +5,7 @@ const h = require('./helpers');
 const { addDays } = require('../src/lib/time');
 const { reliabilityOf } = require('../src/services/reliability');
 const { refreshSamples } = require('../src/services/sampleRefresh');
+const { resetDemo } = require('../src/seed');
 const { db } = h;
 
 const TABLES = ['bookings', 'matches', 'requests', 'offers', 'transfers', 'notifications', 'league_events', 'sample_runs', 'booking_history', 'slot_claims'];
@@ -20,13 +21,23 @@ test.after(async () => {
 });
 
 test('ngay sau khi nạp mẫu, lượt làm mới đầu tiên không dựng trùng gì (trừ dấu đã làm), chạy lại vẫn vậy', async () => {
+  // Đơn mẫu hôm qua đã qua ân hạn điểm danh 12 giờ vào lúc 08:00 sáng: nạp mẫu sau mốc đó thì lượt làm mới đầu tiên ghi "đã đá" cho nó (đúng hành vi của job).
+  // Bài này kiểm tính idempotent, nên đặt giờ trước mốc đó để kết quả không phụ thuộc giờ chạy bài.
+  h.setNow(`${h.clock.today()} 03:00:00`);
+  await resetDemo();
   const before = await counts();
   const first = await refreshSamples();
   assert.equal(first.crowd + first.templates + first.matches + first.requests + first.transfers + first.leagueScores, 0, JSON.stringify(first));
-  assert.deepEqual(await counts(), before);
+  // Chỉ có hai việc mới của tác vụ: giữ vài đơn chờ duyệt ở sân mặc định của chủ sân mẫu, và ghi đã trả cho đơn mẫu đã qua giờ mà chưa trả (thu tại sân).
+  const after = await counts();
+  assert.equal(after.bookings - before.bookings, first.desk);
+  assert.equal(after.slot_claims - before.slot_claims, first.desk);
+  assert.equal(after.booking_history - before.booking_history, first.desk + first.paidAtVenue);
+  assert.ok(first.desk <= 4 && first.paidAtVenue <= 2, JSON.stringify(first));
+  for (const t of Object.keys(before)) if (!['bookings', 'slot_claims', 'booking_history'].includes(t)) assert.equal(after[t], before[t], t);
   const second = await refreshSamples();
-  assert.deepEqual(await counts(), before);
-  assert.equal(second.crowd + second.matches + second.requests, 0);
+  assert.deepEqual(await counts(), after);
+  assert.equal(second.crowd + second.matches + second.requests + second.desk + second.paidAtVenue, 0);
 });
 
 test('chạy thử (dry-run) cho số liệu nhưng không ghi gì, kể cả bảng dấu đã làm', async () => {

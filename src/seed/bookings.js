@@ -131,6 +131,8 @@ async function seedBookings(tx, job = null, opts = {}) {
       b.cancelledAt = ago(tpl.cancelledMinAgo ?? Math.max(1, tpl.createdMinAgo - 60));
       b.refundAmount = b.paid ? Math.round((price * b.refundPercent) / 100) : 0;
     }
+    // Khởi tạo production: đơn mẫu đã qua giờ đá mà còn "chờ" thì đã đá xong và chủ sân đã nhận tiền (không để đơn chưa trả trôi qua giờ đá).
+    if (opts.lived && !job && ['confirmed', 'pending'].includes(b.status) && vnToMs(b.endAt) <= t) { b.status = 'completed'; b.paid = true; b.expiresAt = null; }
     const id = await insert(b, venue, historyOf(b, venue));
     if (id == null) continue;
     byKey[tpl.key] = { id, booking: b, venue };
@@ -141,14 +143,16 @@ async function seedBookings(tx, job = null, opts = {}) {
   const cfg = seeds.crowd;
   const weight = (table, h) => table.reduce((w, [from, v]) => (h >= from ? v : w), 0);
   const taken = new Set();
-  let holdBudget = 4;
+  let holdBudget = 2;
   const crowdDates = new Set();
   if (job) {
     for (let d = 0; d <= RULES.bookingWindowDays; d++) if (await job.gate('crowd', 'all', addDays(today, d))) crowdDates.add(addDays(today, d));
     for (const c of await tx.query('SELECT court_id, start_at FROM slot_claims WHERE start_at >= ?', [`${today} 00:00:00`])) claimed.add(`${c.courtId} ${c.startAt}`);
   }
+  // Sân mặc định của từng chủ sân mẫu (màn "Hôm nay" mở vào sân này) cũng có khách nền ở chế độ khởi tạo production và làm mới, để luôn có đơn trong ngày.
+  const defaultVenues = job || opts.lived ? await defaultVenueIds(tx) : new Set();
   for (const venue of venues) {
-    if (venue.id < cfg.firstVenueId || !venue.isActive) continue;
+    if ((venue.id < cfg.firstVenueId && !defaultVenues.has(venue.id)) || !venue.isActive) continue;
     if (job && !job.ownerOk(venue.ownerId)) continue;
     const grid = slotGrid(venue);
     const pop = cfg.popularity[0] + rand01(`pop|${today}|${venue.id}`) * (cfg.popularity[1] - cfg.popularity[0]);
@@ -176,9 +180,11 @@ async function seedBookings(tx, job = null, opts = {}) {
           let paid = !pending && rand01(`pay|${key}`) < cfg.paidShare;
           // R3: đơn đã có sân mà chưa trả tiền (sân có VietQR) chỉ đang giữ ô trong hạn chuyển khoản, không tồn tại lâu.
           let awaitingPay = !pending && !paid && !!(venue.bank?.bin && venue.bank?.account);
-          if ((job || opts.lived) && (pending || awaitingPay)) {
+          if (job || opts.lived) {
             // Đám đông "đã chạy vài tuần": đơn chờ duyệt/chờ chuyển khoản tự hết hạn sau vài phút nên không để cả loạt; chỉ vài đơn đang giữ chỗ lúc khởi tạo.
-            const keepHolding = !job && holdBudget > 0 && rand01(`keephold|${key}`) < 0.01;
+            // Mọi đơn còn lại đã có sân và đã ghi nhận tiền (không có đơn "chưa trả, không hạn" nào để trôi qua giờ đá). Sân mặc định của chủ sân mẫu
+            // giữ đơn chờ duyệt bằng sampleDesk (có hạn dài hơn và bổ sung theo giờ), không bằng đám đông.
+            const keepHolding = !job && (pending || awaitingPay) && !defaultVenues.has(venue.id) && holdBudget > 0 && rand01(`keephold|${key}`) < 0.01;
             if (keepHolding) holdBudget -= 1;
             else { pending = false; awaitingPay = false; paid = true; }
           }
@@ -232,4 +238,9 @@ async function seedBookings(tx, job = null, opts = {}) {
   return count;
 }
 
-module.exports = { seedBookings };
+/** Sân có id nhỏ nhất của từng chủ sân: sân màn "Hôm nay" mở vào. */
+async function defaultVenueIds(tx) {
+  return new Set((await tx.query("SELECT MIN(v.id) AS id FROM venues v JOIN users u ON u.id = v.owner_id WHERE u.role = 'owner' GROUP BY v.owner_id")).map((r) => r.id));
+}
+
+module.exports = { seedBookings, defaultVenueIds };
