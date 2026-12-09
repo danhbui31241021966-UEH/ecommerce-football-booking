@@ -52,7 +52,7 @@ async function markPlayed(tx, ids, summary) {
   const cutoff = msToVn(clock.nowMs() - ATTENDANCE_GRACE_HOURS * 3600000);
   const rows = await tx.query(
     `SELECT b.id, v.owner_id FROM bookings b JOIN venues v ON v.id = b.venue_id
-      WHERE b.status = 'confirmed' AND b.match_id IS NULL AND (b.source = 'phone' OR b.user_id IN (?)) AND v.owner_id IN (?) AND b.end_at <= ?
+      WHERE b.status = 'confirmed' AND (b.match_id IS NULL OR EXISTS (SELECT 1 FROM matches m WHERE m.id = b.match_id AND m.result_status = 'settled')) AND (b.source = 'phone' OR b.user_id IN (?)) AND v.owner_id IN (?) AND b.end_at <= ?
       ORDER BY b.id`,
     [[...ids], [...ids], cutoff],
   );

@@ -197,3 +197,40 @@ test('khách demo trên trang đăng nhập luôn có đơn sắp tới đã có
   await refreshSamples();
   assert.equal(Number((await db.one('SELECT COUNT(*) AS n FROM bookings WHERE user_id = 4')).n), n);
 });
+
+// Thông báo gắn đơn phải tới đúng người liên quan (khách của đơn, chủ sân có đơn, hai đội của kèo gắn với đơn); không nhắc việc cho đơn đã xong.
+const misaddressed = () => db.query(
+  `SELECT n.id, n.user_id, n.booking_id FROM notifications n JOIN bookings b ON b.id = n.booking_id JOIN venues v ON v.id = b.venue_id
+    LEFT JOIN matches m ON m.booking_id = b.id
+    WHERE n.user_id <> b.user_id AND n.user_id <> v.owner_id AND (m.id IS NULL OR (n.user_id <> m.host_id AND (m.guest_id IS NULL OR n.user_id <> m.guest_id)))
+      AND NOT EXISTS (SELECT 1 FROM transfers t WHERE (t.booking_id = b.id OR t.new_booking_id = b.id) AND (t.from_user_id = n.user_id OR t.to_user_id = n.user_id))`,
+);
+const staleReminders = () => db.query(
+  "SELECT n.id, n.booking_id FROM notifications n JOIN bookings b ON b.id = n.booking_id WHERE n.message LIKE '%hãy đánh dấu%' AND b.status IN ('completed', 'no_show', 'cancelled', 'expired')",
+);
+const pastConfirmed = () => db.query(
+  `SELECT b.id FROM bookings b JOIN venues v ON v.id = b.venue_id LEFT JOIN matches m ON m.id = b.match_id
+    WHERE b.status = 'confirmed' AND b.end_at <= ? AND v.owner_id IN (2, 3) AND (b.match_id IS NULL OR m.result_status = 'settled')`,
+  [msToVn(vnToMs(h.clock.now()) - 12 * 3600000)],
+);
+
+test('thông báo gắn đơn tới đúng người, không nhắc việc cho đơn đã xong, không đơn mẫu confirmed nào quá ân hạn: ngay sau khởi tạo production và sau các lượt làm mới', { timeout: 180000 }, async () => {
+  h.clock.setOffsetMinutes(0);
+  h.setNow(`${h.clock.today()} 13:00:00`);
+  await resetDemo({ lived: true });
+  const check = async (label) => {
+    assert.deepEqual(await misaddressed(), [], `${label}: thông báo sai người nhận`);
+    assert.deepEqual(await staleReminders(), [], `${label}: nhắc việc cho đơn đã xong`);
+  };
+  await check('ngay sau init');
+  await refreshSamples(); // lượt đầu ngay sau khi api lên: đơn mẫu đã qua ân hạn được ghi đã đá
+  await check('sau lượt đầu');
+  assert.deepEqual(await pastConfirmed(), [], 'sau lượt đầu: đơn confirmed quá ân hạn');
+  for (const day of [1, 2, 3]) {
+    await advance(24);
+    await refreshSamples(); // kèo được bộ quét chốt sau lượt làm mới thì đơn của nó được ghi đã đá ở lượt kế
+    await check(`+${day} ngày`);
+    const left = await pastConfirmed();
+    assert.deepEqual(left, [], `+${day} ngày: đơn confirmed quá ân hạn`);
+  }
+});

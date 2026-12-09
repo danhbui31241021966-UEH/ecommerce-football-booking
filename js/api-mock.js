@@ -8,7 +8,7 @@ import {
 } from './ui/format.js';
 
 // Đổi phiên bản khi dữ liệu mẫu đổi theo cách người đang dùng phải nhận ngay (vd tài khoản nhận tiền của sân, link liên hệ của giải): trình duyệt dựng lại demo.
-const STORE_KEY = 'sannhanh.mock.v18';
+const STORE_KEY = 'sannhanh.mock.v19';
 const STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'expired', 'completed', 'no_show', 'transferred', 'matching'];
 
 let S = null; // trạng thái hiện tại (đồng bộ với localStorage)
@@ -2721,7 +2721,7 @@ route('DELETE', '/api/waitlist/:id', (c) => {
 });
 route('GET', '/api/notifications', (c) => {
   const u = need(c);
-  const items = S.notifications.filter((n) => n.userId === u.id).sort((a, b) => b.id - a.id).map(({ userId, ...n }) => n);
+  const items = S.notifications.filter((n) => n.userId === u.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id)).map(({ userId, ...n }) => n);
   return { unread: items.filter((n) => !n.isRead).length, items };
 });
 route('POST', '/api/notifications/:id/read', (c) => {

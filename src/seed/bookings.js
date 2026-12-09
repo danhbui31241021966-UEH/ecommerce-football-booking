@@ -226,6 +226,7 @@ async function seedBookings(tx, job = null, opts = {}) {
     let link = '/notifications.html';
     if (n.bookingKey) {
       const k = byKey[n.bookingKey];
+      if (opts.lived && k?.booking.status === 'completed' && users[n.userId]?.role === 'owner') continue; // nhắc điểm danh cho đơn đã xong thì không còn việc
       bookingId = k?.id ?? null;
       if (k) link = users[n.userId]?.role === 'customer' ? `/booking.html?id=${k.id}` : `/owner-bookings.html?id=${k.id}`;
     } else if (n.slot) {

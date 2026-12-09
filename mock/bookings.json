@@ -56,7 +56,7 @@
     { "userId": 2, "bookingKey": "k9", "message": "Có lịch đặt mới chờ bạn đồng ý. Khách này từng bùng sân nên cần bạn đồng ý trước.", "minAgo": 3, "isRead": false },
     { "userId": 2, "bookingKey": "k5", "message": "Lịch đặt của Lê Minh Khách đã qua giờ đá, hãy đánh dấu có mặt hoặc bùng sân.", "minAgo": 60, "isRead": false },
     { "userId": 3, "bookingKey": "k8", "message": "Có lịch đặt mới chờ bạn đồng ý.", "minAgo": 4, "isRead": false },
-    { "userId": 3, "bookingKey": "k10", "message": "Khách hủy lịch đặt đã chuyển khoản, cần hoàn 100% tiền.", "minAgo": 120, "isRead": false }
+    { "userId": 2, "bookingKey": "k10", "message": "Khách hủy lịch đặt đã chuyển khoản, cần hoàn 100% tiền.", "minAgo": 120, "isRead": false }
   ],
   "phoneBookings": [
     { "courtId": 1, "day": 0, "start": "17:00", "name": "Anh Tùng", "phone": "0903 111 222", "paid": true, "note": "Gọi điện đặt, đá hằng tuần" },

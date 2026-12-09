@@ -80,3 +80,12 @@ test('kèo: người ngoài cuộc bấm "đã nhận khoản trả thêm" nhậ
   const r = await call('POST', `/api/matches/${m.id}/topup-received`);
   assert.ok([403, 404].includes(r.status), `${r.status} ${r.message}`);
 });
+
+test('chuông: thông báo mới nhất trước theo giờ tạo, của mọi tài khoản mẫu', async () => {
+  for (const email of ['chusan1@datsan.local', 'chusan2@datsan.local', 'khach1@datsan.local']) {
+    await login(email);
+    const n = (await call('GET', '/api/notifications')).v;
+    const list = n.items || n.notifications || n;
+    for (let i = 1; i < list.length; i += 1) assert.ok(list[i - 1].createdAt >= list[i].createdAt, `${email}: dòng ${i} không giảm dần`);
+  }
+});

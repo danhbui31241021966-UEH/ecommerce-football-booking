@@ -7,12 +7,13 @@ const { loadVenue } = require('../services/venueStore');
 const { slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { bookingCode } = require('../services/bookingCore');
 const { money, shortTs } = require('../services/notify');
+const { setStatus } = require('../services/bookingState');
 const { halfOf, loserShareOf, stakeText, payContent, REPORT_HOURS, TOPUP_HOURS } = require('../services/matchOps');
 const { readMock } = require('./core');
 
 const winnerText = (w) => (w === 'draw' ? 'hòa' : `${w === 'host' ? 'đội mở kèo' : 'đội vào kèo'} thắng`);
 
-async function seedMatches(tx, job = null) {
+async function seedMatches(tx, job = null, opts = {}) {
   const spec = readMock('matches');
   const nowMs = clock.nowMs();
   const today = clock.today();
@@ -96,6 +97,15 @@ async function seedMatches(tx, job = null) {
             ...(s.winner !== 'draw' && bank ? [bank.bin, bank.account, bank.accountName] : s.winner === 'draw' ? [] : [null, null, null]), matchId],
         );
         await hist(bookingId, 'match_result', null, null, null, 'system', `Kết quả ${stakeText(s.loserPercent)}: ${winnerText(s.winner)}, hai đội khớp nhau`, ago(60));
+        // Dữ liệu mẫu sống (khởi tạo production, tác vụ làm mới): kèo đã chốt kết quả thì trận đã đá xong, đơn của nó đã ghi đã đá (seed mặc định giữ nguyên).
+        if (job || opts.lived) {
+          // Hai phần tiền đã nộp trước giờ đá (mẫu ghi "vừa nộp" vì kèo từng chưa đá): kéo về trước giờ đá để đơn đã đá không có giờ trả tiền sau khi trận kết thúc.
+          const paidBy = msToVn(vnToMs(startAt) - 2 * 3600000);
+          await tx.query('UPDATE bookings SET paid_at = ? WHERE id = ?', [paidBy, bookingId]);
+          await tx.query('UPDATE matches SET guest_paid_at = ?, joined_at = ? WHERE id = ?', [paidBy, paidBy, matchId]);
+          await setStatus(tx, bookingId, 'completed');
+          await hist(bookingId, 'attendance', 'confirmed', 'completed', venue.ownerId, 'owner', '', ago(30));
+        }
       }
     }
     if (s.state === 'open') await note(venue.ownerId, bookingId, `Kèo ${court.name} ${label} đang tìm đội đá cùng.`, hostPaidAt || created, 1);

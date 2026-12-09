@@ -384,8 +384,9 @@ test('thông báo: chủ sân nhận khi có lịch chờ duyệt; đánh dấu 
   const r = await book(a, manual.courtIds[1], day1, '13:00');
   const n = (await ow.get('/api/notifications')).body;
   assert.equal(n.unread, before + 1);
-  assert.equal(n.items[0].bookingId, r.body.id);
-  assert.equal(n.items[0].link, `/owner-bookings.html?id=${r.body.id}`);
+  const mine = n.items.find((x) => x.bookingId === r.body.id); // thứ tự theo giờ tạo có test riêng (notification-order); đồng hồ bài này bị tua nên không dựa vào vị trí
+  assert.ok(mine);
+  assert.equal(mine.link, `/owner-bookings.html?id=${r.body.id}`);
   assert.equal((await ow.post('/api/notifications/read-all')).status, 200);
   const after = (await ow.get('/api/notifications')).body;
   assert.equal(after.unread, 0);
