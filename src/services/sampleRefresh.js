@@ -13,6 +13,7 @@ const { setStatus } = require('./bookingState');
 const { addHistory } = require('./notify');
 const { readMock } = require('../seed/core');
 const { sampleUsers } = require('./sampleAccounts');
+const { keepDemoCustomerBooking } = require('../seed/demoCustomer');
 const { seedBookings } = require('../seed/bookings');
 const { seedMatches } = require('../seed/matches');
 const { seedTransfers } = require('../seed/transfers');
@@ -108,12 +109,13 @@ class DryRun extends Error {}
  */
 async function refreshSamples({ dryRun = false } = {}) {
   await db.query(ENSURE_TABLE);
-  const summary = { settledNotices: 0, desk: 0, paidAtVenue: 0, played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
+  const summary = { settledNotices: 0, desk: 0, demoBooking: 0, paidAtVenue: 0, played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
   const parts = [
     ['điểm danh', (tx, ids) => markPlayed(tx, ids, summary)],
     ['tỉ số giải', (tx, ids) => scoreLeagues(tx, ids, summary)],
     ['đám đông và đơn mẫu', async (tx, ids, job) => { const b = await seedBookings(tx, job); summary.crowd += b.crowd; summary.templates += b.templates; summary.collisions += b.collisions; }],
     ['đơn chờ duyệt ở sân mặc định', async (tx, ids, job) => { summary.desk += (await topUpPending(tx, job)).desk; }],
+    ['đơn sắp tới của khách demo', async (tx, ids, job) => { summary.demoBooking += (await keepDemoCustomerBooking(tx, { ownerOk: job.ownerOk, isSample: (id) => ids.has(id) })).demoBooking; }],
     ['kèo', async (tx, ids, job) => { summary.matches += (await seedMatches(tx, job)).matches; }],
     ['nhu cầu', async (tx, ids, job) => { summary.requests += (await seedRequests(tx, job)).requests; }],
     ['pass', async (tx, ids, job) => { summary.transfers += (await seedTransfers(tx, job)).transfers; }],

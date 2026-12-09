@@ -176,3 +176,24 @@ test('khách nền thêm lúc khởi tạo: không đăng nhập được, là d
   const real = await h.makeUser({ email: 'nen999@datsan.local' });
   assert.ok(!(await sampleUsers(db)).has(real.id));
 });
+
+test('khách demo trên trang đăng nhập luôn có đơn sắp tới đã có sân và đã trả: lúc khởi tạo và sau từng giờ làm mới; không thêm khi người thử đã tự đặt một đơn như vậy', { timeout: 180000 }, async () => {
+  h.clock.setOffsetMinutes(0);
+  h.setNow(`${h.clock.today()} 10:00:00`);
+  await resetDemo({ lived: true });
+  const upcoming = async () => Number((await db.one(
+    "SELECT COUNT(*) AS n FROM bookings WHERE user_id = 4 AND status = 'confirmed' AND payment_status = 'paid' AND match_id IS NULL AND start_at > ? AND start_at <= ?",
+    [msToVn(vnToMs(h.clock.now()) + 3 * 3600000), `${addDays(h.clock.today(), 2)} 23:59:59`],
+  )).n);
+  assert.ok((await upcoming()) >= 1, 'ngay sau khởi tạo');
+  for (let i = 0; i < 30; i += 1) {
+    await advance(1);
+    assert.ok((await upcoming()) >= 1, `lúc ${h.clock.now()}`);
+  }
+  // Không giành ô: mọi ô đang giữ vẫn đúng một đơn.
+  assert.deepEqual(await h.findClaimDrift(db), { missing: [], stale: [] });
+  // Idempotent: chạy lại ngay không thêm đơn nào cho khách demo.
+  const n = Number((await db.one('SELECT COUNT(*) AS n FROM bookings WHERE user_id = 4')).n);
+  await refreshSamples();
+  assert.equal(Number((await db.one('SELECT COUNT(*) AS n FROM bookings WHERE user_id = 4')).n), n);
+});

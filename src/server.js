@@ -63,7 +63,7 @@ if (config.isProduction && process.env.SAMPLE_REFRESH === 'true') {
     try {
       const s = await refreshSamples();
       // Lượt không ghi gì không cần dòng log mỗi giờ; có ghi hoặc có lỗi thì ghi đúng một dòng.
-      if (s.errors.length || s.played + s.desk + s.paidAtVenue + s.settledNotices + s.leagueScores + s.crowd + s.templates + s.matches + s.requests + s.transfers + s.collisions > 0 || !sampleTimer.first) console.log(describe(s));
+      if (s.errors.length || s.played + s.desk + s.demoBooking + s.paidAtVenue + s.settledNotices + s.leagueScores + s.crowd + s.templates + s.matches + s.requests + s.transfers + s.collisions > 0 || !sampleTimer.first) console.log(describe(s));
       sampleTimer.first = true;
     } catch (e) {
       console.error('Làm mới dữ liệu mẫu lỗi:', e.message);

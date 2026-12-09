@@ -11,6 +11,7 @@ const { seedRequests } = require('./requests');
 const { seedLeagues } = require('./leagues');
 const { seedHistory } = require('./history');
 const { seedPool } = require('./pool');
+const { keepDemoCustomerBooking } = require('./demoCustomer');
 const { topUpPending } = require('./sampleDesk');
 const { settleAfterInit, SAMPLE_UNREAD_KEEP } = require('./unread');
 
@@ -25,6 +26,7 @@ const SEEDERS = [
   { name: 'leagues', run: seedLeagues }, // giải mẫu của R18: giữ giờ bằng chặn giờ nên chạy sau mọi seeder lịch
   { name: 'requests', run: seedRequests }, // nhu cầu/chào giá mẫu của R14, chọn ô trống thật lúc dựng
   { name: 'desk', run: (tx) => topUpPending(tx), livedOnly: true }, // đơn chờ duyệt ở sân mặc định của chủ sân mẫu
+  { name: 'demoCustomer', run: (tx) => keepDemoCustomerBooking(tx), livedOnly: true }, // khach1 có đơn sắp tới đã trả
   { name: 'history', run: seedHistory, livedOnly: true }, // vài tuần lịch sử, chỉ khi khởi tạo production (resetDemo({ lived: true }))
 ];
 

@@ -30,14 +30,14 @@ test('ngay sau khi nạp mẫu, lượt làm mới đầu tiên không dựng tr
   assert.equal(first.crowd + first.templates + first.matches + first.requests + first.transfers + first.leagueScores, 0, JSON.stringify(first));
   // Chỉ có hai việc mới của tác vụ: giữ vài đơn chờ duyệt ở sân mặc định của chủ sân mẫu, và ghi đã trả cho đơn mẫu đã qua giờ mà chưa trả (thu tại sân).
   const after = await counts();
-  assert.equal(after.bookings - before.bookings, first.desk);
-  assert.equal(after.slot_claims - before.slot_claims, first.desk);
-  assert.equal(after.booking_history - before.booking_history, first.desk + first.paidAtVenue);
-  assert.ok(first.desk <= 4 && first.paidAtVenue <= 2, JSON.stringify(first));
+  assert.equal(after.bookings - before.bookings, first.desk + first.demoBooking);
+  assert.equal(after.slot_claims - before.slot_claims, first.desk + first.demoBooking);
+  assert.equal(after.booking_history - before.booking_history, first.desk + first.paidAtVenue + 3 * first.demoBooking);
+  assert.ok(first.desk <= 4 && first.paidAtVenue <= 2 && first.demoBooking <= 1, JSON.stringify(first));
   for (const t of Object.keys(before)) if (!['bookings', 'slot_claims', 'booking_history'].includes(t)) assert.equal(after[t], before[t], t);
   const second = await refreshSamples();
   assert.deepEqual(await counts(), after);
-  assert.equal(second.crowd + second.matches + second.requests + second.desk + second.paidAtVenue, 0);
+  assert.equal(second.crowd + second.matches + second.requests + second.desk + second.demoBooking + second.paidAtVenue, 0);
 });
 
 test('chạy thử (dry-run) cho số liệu nhưng không ghi gì, kể cả bảng dấu đã làm', async () => {
