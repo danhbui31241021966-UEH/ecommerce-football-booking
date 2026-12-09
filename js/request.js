@@ -57,7 +57,7 @@ function render() {
     ${open ? cancelHtml() : ''}`;
   document.title = `Nhờ báo giá ${r.district} – GGO`;
   decorate();
-  if ($('cd')) countdown($('cd'), secondsLeft(r.closesAt, meta.now), (n) => (n > 0 ? (n >= 3600 ? `${Math.floor(n / 3600)} giờ ${Math.floor((n % 3600) / 60)} phút` : mmss(n)) : 'đã hết hạn'), load);
+  if ($('cd')) countdown($('cd'), secondsLeft(r.closesAt, meta.now), (n) => (n > 0 ? mmss(n) : 'đã hết hạn'), load);
 }
 
 function cancelHtml() {
