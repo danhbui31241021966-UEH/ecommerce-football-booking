@@ -14,6 +14,7 @@ async function applySchema(conn) {
   for (const t of tables) await conn.query(`DROP TABLE \`${t.name}\``);
   await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   await conn.query(fs.readFileSync(SCHEMA, 'utf8'));
+  await require('../src/migrations').recordAll(conn); // schema.sql đã chứa mọi bước nâng cấp
 }
 
 async function main() {

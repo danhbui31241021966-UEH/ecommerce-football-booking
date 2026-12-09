@@ -63,7 +63,8 @@ function nginxHeaders() {
   return `${Object.entries(SECURITY_HEADERS).map(([name, value]) => `add_header ${name} "${value}" always;`).join('\n')}\n`;
 }
 
-function mountStatic(app, root = ROOT) {
+/** serveMock: chỉ máy chủ của bản mock (scripts/prototype-server.js) bật; Express backend để false. hidePages: tên trang (không .html) không phục vụ, kể cả dạng .html. */
+function mountStatic(app, root = ROOT, { serveMock = false, hidePages = [] } = {}) {
   const express = require('express');
   for (const r of REDIRECTS) {
     if (r.from.endsWith('/*')) {
@@ -83,6 +84,7 @@ function mountStatic(app, root = ROOT) {
   const toClean = (target) => (req, res) => res.redirect(308, target + query(req));
   for (const f of pagesOf(root)) {
     const name = f.slice(0, -5);
+    if (hidePages.includes(name)) continue;
     if (name === 'index') {
       app.get('/', send(f));
       app.get(['/index', '/index.html'], toClean('/'));
@@ -92,7 +94,9 @@ function mountStatic(app, root = ROOT) {
     }
   }
   for (const f of STATIC_FILES) if (fs.existsSync(path.join(root, f))) app.get(`/${f}`, send(f));
-  for (const d of STATIC_DIRS) if (fs.existsSync(path.join(root, d))) app.use(`/${d}`, express.static(path.join(root, d)));
+  // Express chạy bản backend thật: giao diện không tải /mock/ (chỉ bản mock và bản tĩnh cần), mà thư mục đó liệt kê cả tài khoản mẫu và email quản trị.
+  // Seed đọc thẳng từ đĩa, không qua web. Bản tĩnh (writeDist, nginx) vẫn có /mock/ vì chế độ mock cần.
+  for (const d of STATIC_DIRS.filter((x) => serveMock || x !== 'mock')) if (fs.existsSync(path.join(root, d))) app.use(`/${d}`, express.static(path.join(root, d)));
 }
 
 // Bản Pages chỉ còn chuyển hướng: mỗi đường dẫn (kể cả "/") sang cùng đường dẫn trên VPS, 301, Pages giữ nguyên query.

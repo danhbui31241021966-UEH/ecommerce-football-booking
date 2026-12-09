@@ -20,7 +20,7 @@ try {
     const s = await p.evaluate(async (d) => { const { api } = await import('/js/api.js'); const sc = await api.schedule(2, d); for (const c of sc.courts) for (const x of c.slots) if (x.status === 'available' && x.start >= '08:00') return { court: c.id, start: x.start }; return null; }, date);
     must(s, 'sân 2 không còn ô trống');
     await p.goto(`${U}/product-detail.html?id=2&date=${date}&slot=${s.start}&court=${s.court}&book=1`); await p.waitForSelector('#confirm-dialog[open]');
-    await Promise.all([p.waitForURL(/booking\.html\?id=\d+/), p.click('#do-book')]);
+    await Promise.all([p.waitForURL(/booking(\.html)?\?id=\d+/), p.click('#do-book')]);
     id = new URL(p.url()).searchParams.get('id');
     await p.waitForLoadState('networkidle');
     const t = await p.locator('main').innerText(); code = (t.match(/SN\d{5}/) || [])[0];

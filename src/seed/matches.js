@@ -21,7 +21,7 @@ async function seedMatches(tx, job = null) {
   const hist = (bookingId, action, from, to, actorId, role, note, at) =>
     tx.query('INSERT INTO booking_history (booking_id, action, from_status, to_status, actor_id, actor_role, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [bookingId, action, from, to, actorId, role, note, at]);
   const note = (userId, bookingId, message, createdAt, isRead = 0) =>
-    tx.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, '/owner-bookings.html#matches', ?, ?)", [userId, bookingId, message, isRead, createdAt]);
+    tx.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, '/owner-bookings.html#matches', ?, ?)", [userId, bookingId, message, job ? 1 : isRead, createdAt]);
 
   for (const [index, s] of spec.matches.entries()) {
     const row = await tx.one('SELECT venue_id FROM courts WHERE id = ?', [s.courtId]);

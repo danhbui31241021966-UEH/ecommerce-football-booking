@@ -12,13 +12,13 @@ const { resetDemo } = require('../../src/seed');
 const { addDays, vnToMs } = require('../../src/lib/time');
 const { findClaimDrift } = require('../../src/services/bookingState');
 
-/** Xóa sạch dữ liệu mọi bảng (trừ sessions) và đưa đồng hồ về giờ thật. */
+/** Xóa sạch dữ liệu mọi bảng (trừ dấu nâng cấp schema) và đưa đồng hồ về giờ thật. */
 async function emptyData() {
   clock.setOffsetMinutes(0);
   const conn = await pool.getConnection();
   try {
     const [tables] = await conn.query(
-      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const t of tables) await conn.query(`TRUNCATE TABLE \`${t.name}\``);

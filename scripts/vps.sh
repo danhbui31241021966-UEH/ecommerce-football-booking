@@ -7,21 +7,35 @@
 #   bash scripts/vps.sh build          git archive HEAD (cây phải sạch) → /opt/ggo-api/src-<commit> → docker build ggo-api:<commit>
 #   bash scripts/vps.sh db             mạng + ggo-db (volume ggo-db-data, không publish cổng)
 #   bash scripts/vps.sh init           khởi tạo LẦN ĐẦU (schema + dữ liệu mẫu + mật khẩu quản trị); từ chối nếu DB đã có bảng
-#   bash scripts/vps.sh api            (thay) ggo-api bằng image của commit hiện tại, publish 127.0.0.1:$GGO_API_PORT; dữ liệu không đổi
+#   [GGO_MAIL=1] bash scripts/vps.sh api   GGO_MAIL=1 mount chỉ đọc /opt/ggo-mail (cùng bí mật SMTP/token với ggo-mail); biến MAIL_* khác đặt trong /opt/ggo-api/api.env
+#   bash scripts/vps.sh migrate        nâng schema DB đang có dữ liệu tới bản mã cần (GGO_MIGRATE_ARGS=--status chỉ liệt kê)
+#   bash scripts/vps.sh upgrade        backup-now + migrate + api (cập nhật bản mới lên DB đang chạy)
+#   [GGO_MAIL=1] [GGO_TRAEFIK=1] [GGO_DRY_RUN=1] bash scripts/vps.sh api   (thay) ggo-api bằng image của commit hiện tại, publish 127.0.0.1:$GGO_API_PORT; dữ liệu không đổi
 #   bash scripts/vps.sh backup         ggo-backup (mysqldump mỗi 6 giờ trong container, giữ 14 bản)
 #   bash scripts/vps.sh backup-now     một bản sao lưu ngay
 #   bash scripts/vps.sh restore-test   phục hồi bản mới nhất vào MySQL dùng một lần rồi so số dòng từng bảng với DB đang chạy
 #   bash scripts/vps.sh tunnel         SSH tunnel 127.0.0.1:$GGO_LOCAL_PORT → ggo-api (nền)
 #   bash scripts/vps.sh status | stats | logs
 #   bash scripts/vps.sh down           gỡ container + mạng, GIỮ volume, bí mật, image (đưa lên lại bằng db/api/backup)
+#   GGO_CONFIRM_RESET=yes bash scripts/vps.sh reset-data   sao lưu rồi bỏ DỮ LIỆU và khởi tạo lại; giữ bí mật, api.env, sao lưu, image; ggo-api lên lại với cờ cũ
+#   GGO_CONFIRM_RESTORE=yes [GGO_RESTORE_FILE=ggo-<...>.sql.gz] bash scripts/vps.sh restore   phục hồi ĐÈ từ bản sao lưu (mặc định mới nhất), sao lưu bản hiện tại trước
+#   GGO_NAME=ggo-test-<tên> GGO_API_PORT=<cổng> bash scripts/vps.sh <lệnh>   bản diễn tập song song: mọi tên đổi theo tiền tố, không mail, không Traefik
 #   GGO_CONFIRM_PURGE=yes bash scripts/vps.sh purge   gỡ SẠCH kể cả volume dữ liệu, bí mật, thư mục, image
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS=${GGO_VPS:-root@srv1741374.hstgr.cloud}
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=15 $VPS"
-NET=ggo-net DB=ggo-db API=ggo-api BAK=ggo-backup RT=ggo-restore-test
-VOL_DB=ggo-db-data VOL_BAK=ggo-backups
-BASE=/opt/ggo-api SECRETS=/opt/ggo-api/secrets CONF=/opt/ggo-api/conf
+# GGO_NAME: bản diễn tập song song, mọi tên (container, mạng, volume, image, thư mục) đổi theo tiền tố này để không thể trúng bản thử.
+# Mặc định "ggo" = bản thử (ggo-db, ggo-api, ...). Tiền tố khác phải dạng ggo-test-<tên>, cổng phải đặt riêng (GGO_API_PORT), và lệnh tunnel/preflight/purge chỉ chạm tên mang tiền tố đó.
+P=${GGO_NAME:-ggo}
+[[ "$P" == ggo || "$P" =~ ^ggo-test-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "GGO_NAME phải là ggo hoặc ggo-test-<tên>"; exit 2; }
+if [ "$P" != ggo ] && [ -z "${GGO_API_PORT:-}" ]; then echo "bản diễn tập $P phải đặt GGO_API_PORT riêng (không dùng 3340 của bản thử)"; exit 2; fi
+if [ "$P" != ggo ] && { [ "${GGO_MAIL:-}" = 1 ] || [ "${GGO_TRAEFIK:-}" = 1 ]; }; then echo "bản diễn tập $P không được bật mail thật hay nhãn Traefik"; exit 2; fi
+NET=$P-net DB=$P-db API=$P-api BAK=$P-backup RT=$P-restore-test
+VOL_DB=$P-db-data VOL_BAK=$P-backups
+IMG_REPO=$P-api
+BASE=/opt/$P-api SECRETS=/opt/$P-api/secrets CONF=/opt/$P-api/conf
+[ "$P" = ggo ] || { BASE=/opt/$P SECRETS=/opt/$P/secrets CONF=/opt/$P/conf; }
 PORT=${GGO_API_PORT:-3340} LOCAL=${GGO_LOCAL_PORT:-3040}
 MYSQL_IMAGE=mysql:8.0
 DB_NAME=football_booking DB_USER=ggo
@@ -29,8 +43,45 @@ MEM_DB=512m MEM_API=384m MEM_BAK=96m
 exec </dev/null
 
 commit() { git rev-parse --short=7 HEAD; }
-img() { echo "ggo-api:$(commit)"; }
+img() { echo "$IMG_REPO:$(commit)"; }
 remote() { $SSH bash -s; } # script đọc từ stdin của lệnh gọi
+
+api_script() {
+  local host=${GGO_PUBLIC_HOST:-ggo.srv1741374.hstgr.cloud} MAILARG="" LABELARG="" bt='`'
+  [ "${GGO_MAIL:-}" = 1 ] && MAILARG='ARGS+=(-v /opt/ggo-mail:/run/ggo-mail:ro)'
+  if [ "${GGO_TRAEFIK:-}" = 1 ]; then
+    LABELARG="ARGS+=(--label traefik.enable=true --label 'traefik.http.routers.ggo-api.rule=Host(${bt}${host}${bt})' --label traefik.http.routers.ggo-api.entrypoints=websecure --label traefik.http.routers.ggo-api.tls.certresolver=letsencrypt --label traefik.http.routers.ggo-api.priority=50 --label traefik.http.services.ggo-api.loadbalancer.server.port=3000)"
+  fi
+  cat <<R
+set -e
+docker image inspect $(img) >/dev/null
+ARGS=(-d --name $API --network $NET --restart unless-stopped --memory $MEM_API --pids-limit 200
+  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:$PORT:3000
+  --health-interval 3s --health-timeout 3s --health-retries 3 --health-start-period 2s
+  -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro
+  -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret
+  -e SAMPLE_REFRESH=true)
+[ -f $BASE/api.env ] && ARGS+=(--env-file $BASE/api.env)
+$MAILARG
+$LABELARG
+docker rm -f $API >/dev/null 2>&1 || true
+T0=\$(date +%s.%N)
+docker run "\${ARGS[@]}" $(img) >/dev/null
+for i in \$(seq 1 240); do s=\$(docker inspect -f '{{.State.Health.Status}}' $API); [ "\$s" = healthy ] && break; [ "\$s" = unhealthy ] && break; sleep 0.25; done
+T1=\$(date +%s.%N)
+docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API
+echo "từ docker run tới \$s: \$(awk "BEGIN {printf \"%.1f\", \$T1 - \$T0}") giây"
+R
+}
+
+detect_flags() {
+# Cờ của ggo-api đang chạy: có mount /run/ggo-mail thì bật mail, có nhãn traefik.enable thì bật Traefik (đặt biến môi trường thì theo biến).
+if $SSH "docker inspect $API >/dev/null 2>&1"; then
+  [ -n "${GGO_MAIL:-}" ] || { $SSH "docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $API" | grep -q '/run/ggo-mail' && GGO_MAIL=1 || GGO_MAIL=0; }
+  [ -n "${GGO_TRAEFIK:-}" ] || { $SSH "docker inspect -f '{{index .Config.Labels \"traefik.enable\"}}' $API" | grep -qx true && GGO_TRAEFIK=1 || GGO_TRAEFIK=0; }
+fi
+
+}
 
 case "${1:-}" in
 preflight)
@@ -55,7 +106,7 @@ build)
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "cây có thay đổi chưa commit; commit trước để tag theo commit có nghĩa"; exit 1; }
   C=$(commit)
   git archive --format=tar HEAD | $SSH "set -e; mkdir -p $BASE/src-$C $CONF; tar xf - -C $BASE/src-$C; cp $BASE/src-$C/deploy/api/mysql.cnf $CONF/mysql.cnf; cp $BASE/src-$C/deploy/api/backup.sh $CONF/backup.sh; chmod 644 $CONF/mysql.cnf; chmod 755 $CONF/backup.sh"
-  $SSH "cd $BASE/src-$C && docker build -q -f deploy/api/Dockerfile -t ggo-api:$C . && docker image ls ggo-api:$C --format '{{.Repository}}:{{.Tag}} {{.Size}}'"
+  $SSH "cd $BASE/src-$C && docker build -q -f deploy/api/Dockerfile -t $IMG_REPO:$C . && docker image ls $IMG_REPO:$C --format '{{.Repository}}:{{.Tag}} {{.Size}}'"
   ;;
 db)
   remote <<R
@@ -81,20 +132,22 @@ init)
     $(img) node scripts/vps-init.js"
   ;;
 api)
-  $SSH "docker image inspect $(img) >/dev/null" || { echo "chưa build $(img)"; exit 1; }
-  remote <<R
-set -e
-ENVFILE=""; [ -f $BASE/api.env ] && ENVFILE="--env-file $BASE/api.env"
-docker rm -f $API >/dev/null 2>&1 || true
-docker run -d --name $API --network $NET --restart unless-stopped --memory $MEM_API --pids-limit 200 \
-  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:$PORT:3000 \
-  -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro \
-  -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret \
-  -e SAMPLE_REFRESH=true \$ENVFILE \
-  $(img) >/dev/null
-for i in \$(seq 1 40); do s=\$(docker inspect -f '{{.State.Health.Status}}' $API); [ "\$s" = healthy ] && break; [ "\$s" = unhealthy ] && break; sleep 2; done
-docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API
-R
+  # GGO_TRAEFIK=1: ggo-api có nhãn Traefik (nhận web công khai; chỉ NGƯỜI PHỤ TRÁCH chạy). Không đặt: không nhãn, web vẫn do ggo-static (mock) phục vụ,
+  # ggo-api chỉ ở loopback. Đây cũng là cách lùi về mock mà giữ ggo-api. GGO_DRY_RUN=1: in kịch bản sẽ chạy trên VPS, không chạy.
+  # GGO_MAIL=1: mount chỉ đọc /opt/ggo-mail (bí mật SMTP/token dùng chung với ggo-mail); biến MAIL_* khác ở /opt/ggo-api/api.env.
+  if [ "${GGO_DRY_RUN:-}" = 1 ]; then api_script; else api_script | $SSH bash -s; fi
+  ;;
+migrate)
+  $SSH "docker run --rm --network $NET --cap-drop ALL --security-opt no-new-privileges \
+    -v $SECRETS/db-password:/run/ggo-api/db-password:ro -v $SECRETS/session-secret:/run/ggo-api/session-secret:ro \
+    -e DB_HOST=$DB -e DB_USER=$DB_USER -e DB_NAME=$DB_NAME -e DB_PASSWORD_FILE=/run/ggo-api/db-password -e SESSION_SECRET_FILE=/run/ggo-api/session-secret \
+    $(img) node scripts/db-migrate.js ${GGO_MIGRATE_ARGS:-}"
+  ;;
+upgrade)
+  # Cập nhật bản mới lên DB đang có dữ liệu: sao lưu trước, nâng schema (chỉ thêm, chạy lại không đổi gì), rồi thay ggo-api. Cần đã build commit này.
+  bash "$0" backup-now
+  bash "$0" migrate
+  bash "$0" api
   ;;
 backup)
   remote <<R
@@ -133,13 +186,47 @@ if diff /tmp/ggo-rt-live.txt /tmp/ggo-rt-restored.txt >/dev/null; then echo "KH�
 rm -f /tmp/ggo-rt-live.txt /tmp/ggo-rt-restored.txt
 R
   ;;
+reset-data)
+  # Khởi tạo lại DỮ LIỆU trước giờ mở thật: sao lưu, rồi bỏ DB (volume) và dựng lại + init. GIỮ bí mật (mật khẩu quản trị cũ vẫn dùng được),
+  # api.env, volume sao lưu, image. ggo-api lên lại với cờ đang dùng (mail, Traefik) đọc từ container hiện tại. Không đụng gì khác. Cần đã build commit này.
+  [ "${GGO_CONFIRM_RESET:-}" = yes ] || { echo "bỏ toàn bộ dữ liệu của $DB (có sao lưu trước); đặt GGO_CONFIRM_RESET=yes nếu chắc chắn"; exit 1; }
+  $SSH "docker image inspect $(img) >/dev/null 2>&1 && docker inspect $DB >/dev/null 2>&1 && test -s $SECRETS/db-password && test -s $SECRETS/admin-password" || { echo "thiếu image $(img), container $DB hoặc bí mật: chưa đổi gì"; exit 1; }
+  detect_flags
+  export GGO_MAIL GGO_TRAEFIK
+  echo "cờ ggo-api sẽ dựng lại: mail=${GGO_MAIL:-0} traefik=${GGO_TRAEFIK:-0}"
+  $SSH "docker rm -f $API >/dev/null 2>&1 || true"     # dừng ghi trước khi sao lưu: sao lưu không bỏ sót gì
+  OUT=$(bash "$0" backup-now)
+  echo "$OUT"
+  echo "$OUT" | grep -q '^sao lưu xong' || { echo "sao lưu KHÔNG thành công: dừng, DB chưa bị đụng (ggo-api đang tắt; dựng lại bằng: bash scripts/vps.sh api)"; exit 1; }
+  $SSH "docker rm -f -v $DB >/dev/null && docker volume rm $VOL_DB >/dev/null && echo 'đã bỏ DB và volume dữ liệu (sao lưu, bí mật, api.env, image còn nguyên)'"
+  bash "$0" db
+  bash "$0" init
+  bash "$0" api
+  ;;
+restore)
+  # Phục hồi ĐÈ lên DB đang chạy từ một bản sao lưu (mặc định bản mới nhất; GGO_RESTORE_FILE=ggo-<...>.sql.gz để chọn). Mất mọi thay đổi sau thời điểm bản đó.
+  # Sao lưu bản hiện tại trước (để lùi được), dừng ggo-api, nạp đè (dump có DROP TABLE từng bảng), migrate nếu dump cũ hơn mã, dựng lại ggo-api với cờ đang dùng.
+  [ "${GGO_CONFIRM_RESTORE:-}" = yes ] || { echo "ghi đè dữ liệu $DB bằng bản sao lưu; đặt GGO_CONFIRM_RESTORE=yes nếu chắc chắn"; exit 1; }
+  F=${GGO_RESTORE_FILE:-$($SSH "docker exec $BAK sh -c 'ls -1t /backups/ggo-*.sql.gz | head -1'" | xargs -r basename)}
+  [[ "$F" =~ ^ggo-[0-9]{8}-[0-9]{6}\.sql\.gz$ ]] || { echo "tên bản sao lưu không hợp lệ: '$F'"; exit 1; }
+  $SSH "docker exec $BAK test -s /backups/$F && docker image inspect $(img) >/dev/null" || { echo "không thấy /backups/$F trong $BAK hoặc chưa build $(img): chưa đổi gì"; exit 1; }
+  detect_flags; export GGO_MAIL GGO_TRAEFIK
+  echo "phục hồi từ $F; cờ ggo-api: mail=${GGO_MAIL:-0} traefik=${GGO_TRAEFIK:-0}"
+  $SSH "docker rm -f $API >/dev/null 2>&1 || true"
+  OUT=$(bash "$0" backup-now); echo "$OUT"
+  echo "$OUT" | grep -q '^sao lưu xong' || { echo "không sao lưu được bản hiện tại: dừng, DB chưa bị đụng (dựng lại ggo-api: bash scripts/vps.sh api)"; exit 1; }
+  $SSH "docker exec $BAK zcat /backups/$F | docker exec -i $DB sh -c 'mysql -u$DB_USER -p\"\$(cat /run/ggo/db-password)\" --default-character-set=utf8mb4 $DB_NAME'"
+  echo "đã nạp $F"
+  bash "$0" migrate
+  bash "$0" api
+  ;;
 tunnel)
   if lsof -nP -iTCP:"$LOCAL" -sTCP:LISTEN >/dev/null 2>&1; then echo "cổng $LOCAL đã có người nghe"; exit 1; fi
   ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -f -N -L "127.0.0.1:$LOCAL:127.0.0.1:$PORT" "$VPS" </dev/null >/dev/null 2>&1
   echo "http://127.0.0.1:$LOCAL (tunnel tới $API; dừng bằng: pkill -f 'ssh .*-L 127.0.0.1:$LOCAL:')"
   ;;
 status)
-  $SSH "docker ps -a --filter name=^/$DB\$ --filter name=^/$API\$ --filter name=^/$BAK\$ --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'; docker network ls --filter name=^$NET\$ --format 'net {{.Name}}'; docker volume ls --format 'vol {{.Name}}' | grep -xE 'vol ($VOL_DB|$VOL_BAK)'; docker image ls ggo-api --format 'img {{.Repository}}:{{.Tag}} {{.Size}}'; ls -l $SECRETS 2>/dev/null | awk 'NR>1 {print \"secret\", \$1, \$3, \$9}'; ls $BASE"
+  $SSH "docker ps -a --filter name=^/$DB\$ --filter name=^/$API\$ --filter name=^/$BAK\$ --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'; docker network ls --filter name=^$NET\$ --format 'net {{.Name}}'; docker volume ls --format 'vol {{.Name}}' | grep -xE 'vol ($VOL_DB|$VOL_BAK)'; docker image ls $IMG_REPO --format 'img {{.Repository}}:{{.Tag}} {{.Size}}'; ls -l $SECRETS 2>/dev/null | awk 'NR>1 {print \"secret\", \$1, \$3, \$9}'; ls $BASE"
   ;;
 stats)
   $SSH "docker stats --no-stream --format '{{.Name}} RAM {{.MemUsage}} CPU {{.CPUPerc}}' $DB $API $BAK"
@@ -152,7 +239,7 @@ down)
   ;;
 purge)
   [ "${GGO_CONFIRM_PURGE:-}" = yes ] || { echo "xóa SẠCH cả dữ liệu; đặt GGO_CONFIRM_PURGE=yes nếu chắc chắn"; exit 1; }
-  $SSH "docker rm -f -v $API $BAK $RT $DB >/dev/null 2>&1; docker network rm $NET >/dev/null 2>&1; docker volume rm $VOL_DB $VOL_BAK >/dev/null 2>&1; docker image ls ggo-api -q | xargs -r docker rmi >/dev/null 2>&1; rm -rf $BASE; echo 'đã gỡ sạch bản thử (volume dữ liệu, sao lưu, bí mật, image, thư mục)'"
+  $SSH "docker rm -f -v $API $BAK $RT $DB >/dev/null 2>&1; docker network rm $NET >/dev/null 2>&1; docker volume rm $VOL_DB $VOL_BAK >/dev/null 2>&1; docker image ls $IMG_REPO -q | xargs -r docker rmi >/dev/null 2>&1; rm -rf $BASE; echo 'đã gỡ sạch bản thử (volume dữ liệu, sao lưu, bí mật, image, thư mục)'"
   ;;
 *) sed -n 2,20p "$0"; exit 2 ;;
 esac

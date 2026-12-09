@@ -8,7 +8,7 @@ import {
 } from './ui/format.js';
 
 // Đổi phiên bản khi dữ liệu mẫu đổi theo cách người đang dùng phải nhận ngay (vd tài khoản nhận tiền của sân, link liên hệ của giải): trình duyệt dựng lại demo.
-const STORE_KEY = 'sannhanh.mock.v17';
+const STORE_KEY = 'sannhanh.mock.v18';
 const STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'expired', 'completed', 'no_show', 'transferred', 'matching'];
 
 let S = null; // trạng thái hiện tại (đồng bộ với localStorage)
@@ -175,7 +175,19 @@ function buildState() {
     }
     st.notifications.push({ id: nextId('notification'), userId: n.userId, bookingId, message: n.message, link, isRead: !!n.isRead, createdAt: ago(n.minAgo) });
   }
+  settleNotifications(st);
   return st;
+}
+
+/** Mỗi tài khoản chỉ để chưa đọc vài thông báo mới nhất sau khi nạp mẫu (chuông không hiện hàng chục); cùng số với SAMPLE_UNREAD_KEEP ở src/seed/index.js. */
+const SAMPLE_UNREAD_KEEP = 5;
+function settleNotifications(st, keep = SAMPLE_UNREAD_KEEP) {
+  const byUser = new Map();
+  for (const n of st.notifications) if (!n.isRead) (byUser.get(n.userId) || byUser.set(n.userId, []).get(n.userId)).push(n);
+  for (const list of byUser.values()) {
+    list.sort((a, b) => (a.createdAt === b.createdAt ? b.id - a.id : a.createdAt < b.createdAt ? 1 : -1));
+    for (const n of list.slice(keep)) n.isRead = true;
+  }
 }
 
 const hash32 = (s) => {
@@ -866,6 +878,8 @@ function insertBooking(user, venue, court, date, start, slot, extra = {}) {
     notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}) và đang chờ bạn đồng ý, còn ${meta().holdMinutes} phút.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
     notify(user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)}. Chủ sân có ${meta().holdMinutes} phút để đồng ý.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   } else {
+    // Sân tự xác nhận: chủ sân không phải duyệt nhưng vẫn cần biết có đơn mới (chỉ thông báo trong web, không mail).
+    if (venue.ownerId !== user.id) notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}). Đơn đã tự xác nhận, đang chờ khách chuyển khoản.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
     notify(user.id, `Bạn đã có ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}). Hãy chuyển khoản${b.expiresAt ? ` trước ${b.expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   }
   // Mail "giữ chỗ" chỉ khi sân đã thật sự giữ cho khách và chờ chuyển tiền. Đơn chờ chủ sân đồng ý (pending) gửi ở doApprove, khi đã có hạn chuyển khoản.
@@ -1618,6 +1632,8 @@ function ownerSettle(ctx) {
 function topUpReceived(ctx) {
   const user = need(ctx, 'customer');
   const m = findMatch(ctx.params.id);
+  // Quyền trước trạng thái (như backend): người ngoài kèo nhận 403, không biết kèo có khoản trả thêm hay chưa.
+  if (partUser(m, 'host') !== user.id && partUser(m, 'guest') !== user.id) fail(403, 'Chỉ hai đội trong kèo mới thao tác được');
   const t = m.result?.topUp;
   if (!t) fail(409, 'Kèo này không có khoản trả thêm');
   if (partUser(m, t.to) !== user.id) fail(403, 'Chỉ đội thắng mới bấm đã nhận');

@@ -17,6 +17,8 @@ const { seedBookings } = require('../seed/bookings');
 const { seedMatches } = require('../seed/matches');
 const { seedTransfers } = require('../seed/transfers');
 const { seedRequests } = require('../seed/requests');
+const { topUpPending } = require('../seed/sampleDesk');
+const { settleStale } = require('../seed/unread');
 
 // Giống DDL trong db/schema.sql; tạo ở đây để DB đang chạy có sẵn dữ liệu thật không cần dựng lại schema (dựng lại là xóa sạch).
 const ENSURE_TABLE = `CREATE TABLE IF NOT EXISTS sample_runs (
@@ -31,10 +33,25 @@ const ENSURE_TABLE = `CREATE TABLE IF NOT EXISTS sample_runs (
 const ATTENDANCE_GRACE_HOURS = 12;
 
 async function markPlayed(tx, ids, summary) {
+  const now = clock.now();
+  // 1) Đơn mẫu đã qua giờ đá mà chưa ghi nhận tiền và không còn hạn nào chờ (lịch gọi điện "chuyển khoản sau", đơn không có QR): chủ sân mẫu đã thu tại sân,
+  //    ghi đã trả ngay khi tới giờ, không chờ ân hạn điểm danh. Đơn còn hạn chuyển khoản do bộ quét hết hạn xử lý, không đụng ở đây.
+  const unpaid = await tx.query(
+    `SELECT b.id, b.end_at, v.owner_id FROM bookings b JOIN venues v ON v.id = b.venue_id
+      WHERE b.status = 'confirmed' AND b.match_id IS NULL AND b.payment_status = 'unpaid' AND b.expires_at IS NULL AND v.owner_id IN (?) AND b.end_at <= ?
+        AND (b.source = 'phone' OR b.user_id IN (?))
+      ORDER BY b.id`,
+    [[...ids], now, [...ids]],
+  );
+  for (const r of unpaid) {
+    await tx.query("UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = 'owner', updated_at = ? WHERE id = ? AND payment_status = 'unpaid'", [r.endAt, now, r.id]);
+    await addHistory(tx, r.id, 'paid', { actor: { id: r.ownerId, role: 'owner' }, note: 'Đã nhận tại sân', at: r.endAt });
+  }
+  // 2) Qua ân hạn thì ghi "đã đá" (chưa điểm danh); không bao giờ ghi "vắng" (uy tín của tài khoản demo công khai không được tụt).
   const cutoff = msToVn(clock.nowMs() - ATTENDANCE_GRACE_HOURS * 3600000);
   const rows = await tx.query(
     `SELECT b.id, v.owner_id FROM bookings b JOIN venues v ON v.id = b.venue_id
-      WHERE b.status = 'confirmed' AND b.match_id IS NULL AND b.source = 'web' AND b.user_id IN (?) AND v.owner_id IN (?) AND b.end_at <= ?
+      WHERE b.status = 'confirmed' AND b.match_id IS NULL AND (b.source = 'phone' OR b.user_id IN (?)) AND v.owner_id IN (?) AND b.end_at <= ?
       ORDER BY b.id`,
     [[...ids], [...ids], cutoff],
   );
@@ -43,6 +60,7 @@ async function markPlayed(tx, ids, summary) {
     await addHistory(tx, r.id, 'attendance', { from: 'confirmed', to: 'completed', actor: { id: r.ownerId, role: 'owner' } });
   }
   summary.played = rows.length;
+  summary.paidAtVenue = unpaid.length;
 }
 
 async function scoreLeagues(tx, ids, summary) {
@@ -90,14 +108,16 @@ class DryRun extends Error {}
  */
 async function refreshSamples({ dryRun = false } = {}) {
   await db.query(ENSURE_TABLE);
-  const summary = { played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
+  const summary = { settledNotices: 0, desk: 0, paidAtVenue: 0, played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
   const parts = [
     ['điểm danh', (tx, ids) => markPlayed(tx, ids, summary)],
     ['tỉ số giải', (tx, ids) => scoreLeagues(tx, ids, summary)],
     ['đám đông và đơn mẫu', async (tx, ids, job) => { const b = await seedBookings(tx, job); summary.crowd += b.crowd; summary.templates += b.templates; summary.collisions += b.collisions; }],
+    ['đơn chờ duyệt ở sân mặc định', async (tx, ids, job) => { summary.desk += (await topUpPending(tx, job)).desk; }],
     ['kèo', async (tx, ids, job) => { summary.matches += (await seedMatches(tx, job)).matches; }],
     ['nhu cầu', async (tx, ids, job) => { summary.requests += (await seedRequests(tx, job)).requests; }],
     ['pass', async (tx, ids, job) => { summary.transfers += (await seedTransfers(tx, job)).transfers; }],
+    ['thông báo cũ', async (tx, ids) => { summary.settledNotices += await settleStale(tx, ids, clock.now()); }],
   ];
   const run = async (tx, part) => {
     const ids = await sampleUsers(tx);

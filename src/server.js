@@ -11,14 +11,39 @@ if (config.isProduction) {
 
 const { createApp } = require('./app');
 const { pool } = require('./db');
+
+// Production: schema phải tới đúng bước mà mã cần. Thiếu thì dừng ngay với lời nói rõ cách xử lý, thay vì chạy rồi lỗi 500 lẻ tẻ.
+async function ensureSchema() {
+  const { pending } = require('./migrations');
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection(config.db);
+  try {
+    const todo = await pending(conn);
+    if (todo.length) {
+      console.error(`Không khởi động vì schema DB chưa tới bản mã cần (còn ${todo.length} bước: ${todo.join(', ')}). Chạy "node scripts/db-migrate.js" (hoặc "bash scripts/vps.sh migrate") rồi khởi động lại.`);
+      process.exit(1);
+    }
+  } finally {
+    await conn.end();
+  }
+}
+
 const { sweep } = require('./services/bookingOps');
 
 const app = createApp();
 
-const server = app.listen(config.port, config.host, () => {
-  console.log(`GGO chạy tại http://localhost:${config.port}`);
-  if (!config.sepayApiKey) console.log('SEPAY_API_KEY chưa đặt: webhook SePay tắt, chủ sân ghi nhận tiền bằng tay.');
-});
+let server = null;
+(config.isProduction ? ensureSchema() : Promise.resolve())
+  .then(() => {
+    server = app.listen(config.port, config.host, () => {
+      console.log(`GGO chạy tại http://localhost:${config.port}`);
+      if (!config.sepayApiKey) console.log('SEPAY_API_KEY chưa đặt: webhook SePay tắt, chủ sân ghi nhận tiền bằng tay.');
+    });
+  })
+  .catch((e) => {
+    console.error('Không khởi động được:', e.message);
+    process.exit(1);
+  });
 
 // Hết hạn giữ chỗ / lượt giữ quyền đặt cũng được quét định kỳ (mỗi request còn tự quét), để thông báo không chờ tới khi có người gọi API.
 const sweeper = setInterval(() => sweep().catch((e) => console.error('Quét hết hạn lỗi:', e.message)), 30000);
@@ -38,7 +63,7 @@ if (config.isProduction && process.env.SAMPLE_REFRESH === 'true') {
     try {
       const s = await refreshSamples();
       // Lượt không ghi gì không cần dòng log mỗi giờ; có ghi hoặc có lỗi thì ghi đúng một dòng.
-      if (s.errors.length || s.played + s.leagueScores + s.crowd + s.templates + s.matches + s.requests + s.transfers + s.collisions > 0 || !sampleTimer.first) console.log(describe(s));
+      if (s.errors.length || s.played + s.desk + s.paidAtVenue + s.settledNotices + s.leagueScores + s.crowd + s.templates + s.matches + s.requests + s.transfers + s.collisions > 0 || !sampleTimer.first) console.log(describe(s));
       sampleTimer.first = true;
     } catch (e) {
       console.error('Làm mới dữ liệu mẫu lỗi:', e.message);
@@ -56,7 +81,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     clearInterval(sweeper);
     if (sampleTimer) clearInterval(sampleTimer);
-    server.close(() => {
+    (server || { close: (cb) => cb() }).close(() => {
       app.shutdown();
       pool.end().finally(() => process.exit(0));
     });

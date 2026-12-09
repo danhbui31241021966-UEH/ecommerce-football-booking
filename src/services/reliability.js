@@ -2,6 +2,7 @@
 const clock = require('../clock');
 const { RULES } = require('../rules');
 const { msToVn } = require('../lib/time');
+const { isPublicSampleId } = require('./sampleAccounts');
 
 async function reliabilityOf(conn, userId) {
   const base = { windowDays: RULES.reliabilityWindowDays, maxViolations: RULES.reliabilityMaxViolations };
@@ -17,7 +18,10 @@ async function reliabilityOf(conn, userId) {
   const noShows = Number(r.noShows);
   const lateCancels = Number(r.lateCancels);
   const violations = noShows + lateCancels;
-  return { noShows, lateCancels, completed: Number(r.completed), violations, ...base, restricted: violations >= RULES.reliabilityMaxViolations };
+  // Tài khoản demo dùng chung (mật khẩu công khai): một người vào thử rồi bùng/hủy muộn không được làm cả lớp bị bắt chờ duyệt. Vẫn đếm lượt vi phạm để màn hình có số,
+  // chỉ không bao giờ bị hạn chế. Người dùng tự đăng ký chịu luật như cũ.
+  const exempt = await isPublicSampleId(conn, userId);
+  return { noShows, lateCancels, completed: Number(r.completed), violations, ...base, restricted: !exempt && violations >= RULES.reliabilityMaxViolations };
 }
 
 module.exports = { reliabilityOf };
