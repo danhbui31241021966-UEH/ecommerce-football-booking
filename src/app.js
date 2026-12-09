@@ -8,6 +8,7 @@ const { loadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
 const { errorHandler, apiNotFound } = require('./middleware/error');
 const { sweepDue } = require('./middleware/sweep');
+const { strictInput } = require('./middleware/strictInput');
 const { mountStatic, SECURITY_HEADERS } = require('./static-site');
 
 /**
@@ -33,6 +34,7 @@ function createApp({ production = config.isProduction, devRoutes = process.env.E
   // the store's expiry timer and keep startup/test processes alive.
   const api = express.Router();
   if (sepayWebhook) api.use('/webhooks', require('./routes/webhooks')); // máy chủ gọi máy chủ: không phiên, không CSRF, tự xác thực bằng khóa API
+  api.use(strictInput);
   api.use(loadUser);
   api.use(csrfProtection);
   api.use(sweepDue);
