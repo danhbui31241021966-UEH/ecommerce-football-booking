@@ -34,13 +34,17 @@ function courtRow(c) {
   </form>`;
 }
 
+// Tài khoản chủ sân demo dùng chung (bản backend): nơi nhận tiền không sửa được, nói rõ ngay trên form thay vì để bấm lưu rồi mới báo lỗi.
+const BANK_LOCKED = 'Đây là tài khoản chủ sân demo dùng chung nên không đổi được tài khoản nhận tiền: khách chuyển khoản sẽ về đúng tài khoản này. Chủ sân thật cài tài khoản riêng của họ.';
 const openGroups = new Set();
-const group = (key, title, summary, inner, { saveLabel = 'Lưu', formId = '' } = {}) => `
+const group = (key, title, summary, inner, { saveLabel = 'Lưu', formId = '', lockedNote = '' } = {}) => `
   <details class="panel set-group" data-key="${key}" ${openGroups.has(key) ? 'open' : ''}>
     <summary><h2 class="h2">${title}</h2><span class="sum">${esc(summary)}</span></summary>
     <form class="set-form" ${formId ? `id="${formId}"` : ''} data-group="${key}" novalidate>
       <div class="pbody">${inner}</div>
-      <div class="group-foot"><span class="state" role="status">Chưa có thay đổi</span><button class="btn btn-primary" type="submit">${saveLabel}</button></div>
+      ${lockedNote
+        ? `<div class="group-foot"><span class="state" role="status" id="${key}-locked">${esc(lockedNote)}</span></div>`
+        : `<div class="group-foot"><span class="state" role="status">Chưa có thay đổi</span><button class="btn btn-primary" type="submit">${saveLabel}</button></div>`}
     </form>
   </details>`;
 
@@ -81,7 +85,7 @@ function render() {
         ${field('Số tài khoản', `<input class="input" id="bankAccount" name="bankAccount" inputmode="numeric" autocomplete="off" value="${esc(bank.account || '')}">`, { id: 'bankAccount' })}
         ${field('Tên chủ tài khoản', `<input class="input" id="bankAccountName" name="bankAccountName" autocomplete="off" value="${esc(bank.accountName || '')}">`, { id: 'bankAccountName' })}
         <p class="hint full" style="font-size:var(--fs-xs);color:var(--muted)">Khách chuyển khoản thẳng vào tài khoản này, GGO không giữ tiền. Khách chỉ thấy mã QR khi đã có sân mà chưa chuyển khoản.</p>
-      </div>`, { saveLabel: 'Lưu tài khoản' })}
+      </div>`.replace(/<(select|input) /g, v.bankLocked ? '<$1 disabled ' : '<$1 '), { saveLabel: 'Lưu tài khoản', lockedNote: v.bankLocked ? BANK_LOCKED : '' })}
 
     <details class="panel set-group" data-key="courts" ${openGroups.has('courts') ? 'open' : ''}>
       <summary><h2 class="h2">Các sân và giá</h2><span class="sum">${esc(v.courts.map((c) => c.name).join(', ') || 'Chưa có sân nào')}</span></summary>
@@ -169,7 +173,7 @@ function venueBody(f) {
     name: v.name, district: v.district, address: v.address, phone: v.phone || '', amenities: v.amenities || [], description: v.description || '',
     openTime: v.openTime, closeTime: v.closeTime, slotMinutes: v.slotMinutes, peakStart: v.peakStart, peakEnd: v.peakEnd,
     requiresApproval: !!v.requiresApproval, lastMinutePercent: v.lastMinutePercent, rules: v.rules || '',
-    bankBin: bank.bin || '', bankAccount: bank.account || '', bankAccountName: bank.accountName || '',
+    ...(v.bankLocked ? {} : { bankBin: bank.bin || '', bankAccount: bank.account || '', bankAccountName: bank.accountName || '' }), // tài khoản demo dùng chung: server từ chối mọi yêu cầu có trường này
   };
   const el = f.elements;
   const val = (n) => el[n].value.trim();
@@ -217,7 +221,8 @@ content.addEventListener('submit', (e) => {
     if (!validateGroup(f)) return void ($('.field.error input, .field.error select', f)?.focus(), toast('Kiểm tra lại các ô báo lỗi', { error: true }));
     guard(btn, async () => {
       await api.owner.updateVenue(venueId, venueBody(f));
-      toast(`Đã lưu: ${f.closest('.set-group').querySelector('h2').textContent.toLowerCase()}`);
+      const title = f.closest('.set-group').querySelector('h2').textContent; // chỉ hạ chữ đầu: tên nhóm có từ viết hoa như "QR"
+      toast(`Đã lưu: ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
       await reload();
     });
   } else if (f.id === 'new-court') {

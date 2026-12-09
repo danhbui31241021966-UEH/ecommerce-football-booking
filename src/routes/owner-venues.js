@@ -9,6 +9,7 @@ const { venueLeagues } = require('../services/leagueOps');
 const { scheduleOf } = require('../services/schedule');
 const clock = require('../clock');
 const { mapsUrl } = require('../utils/validate');
+const { isShared, SHARED_BANK_MESSAGE } = require('../services/sharedAccounts');
 
 const router = express.Router();
 router.use(requireRole('owner'));
@@ -33,7 +34,11 @@ async function owned(id, ownerId) {
   return venue;
 }
 
-async function detail(id) {
+// Tài khoản chủ sân demo dùng chung: ai cũng đăng nhập được nên không được đặt hay đổi nơi nhận tiền của sân (khách thật sẽ chuyển tiền vào đó).
+const bankLocked = (user) => isShared(user);
+const refuseBank = () => Object.assign(forbidden(SHARED_BANK_MESSAGE), { code: 'shared_account' });
+
+async function detail(id, user) {
   const venue = await loadVenue(id, { activeOnly: false });
   return {
     ...toVenueDetail(venue, await venueLeagues(venue.id)),
@@ -41,6 +46,7 @@ async function detail(id) {
     bankBin: venue.bank.bin,
     bankAccount: venue.bank.account,
     bankAccountName: venue.bank.accountName,
+    bankLocked: await bankLocked(user),
     courts: venue.courts.map((court) => ({
       id: court.id,
       name: court.name,
@@ -55,7 +61,7 @@ async function detail(id) {
 
 router.get('/venues', async (req, res) => {
   const rows = await db.query('SELECT id FROM venues WHERE owner_id = ? ORDER BY id', [req.user.id]);
-  res.json(await Promise.all(rows.map((row) => detail(row.id))));
+  res.json(await Promise.all(rows.map((row) => detail(row.id, req.user))));
 });
 
 router.post('/venues', async (req, res) => {
@@ -66,6 +72,7 @@ router.post('/venues', async (req, res) => {
   if (!p.name || !p.district || !p.address || openTime >= closeTime) {
     throw badRequest('Thông tin sân không hợp lệ');
   }
+  if ((p.bankBin || p.bankAccount || p.bankAccountName) && (await isShared(req.user))) throw refuseBank();
 
   const result = await db.query(
     `INSERT INTO venues (
@@ -98,7 +105,7 @@ router.post('/venues', async (req, res) => {
       now,
     ],
   );
-  res.status(201).json(await detail(result.insertId));
+  res.status(201).json(await detail(result.insertId, req.user));
 });
 
 router.put('/venues/:id', async (req, res) => {
@@ -125,6 +132,8 @@ router.put('/venues/:id', async (req, res) => {
     bankAccountName: ['bank_account_name', p.bankAccountName],
     isActive: ['is_active', p.isActive],
   };
+  // Tài khoản mẫu dùng chung: có mặt bất kỳ trường nơi nhận tiền nào là bị từ chối, kể cả khi giá trị không đổi (giao diện không gửi các trường này cho họ).
+  if (['bankBin', 'bankAccount', 'bankAccountName'].some((k) => p[k] !== undefined) && (await isShared(req.user))) throw refuseBank();
   const sets = [];
   const values = [];
 
@@ -145,7 +154,7 @@ router.put('/venues/:id', async (req, res) => {
     await db.query(`UPDATE venues SET ${sets.join(', ')} WHERE id = ?`, values);
   }
   // Pricing and peak-window edits affect generated slot prices; stored booking prices remain snapshots.
-  res.json(await detail(venue.id));
+  res.json(await detail(venue.id, req.user));
 });
 
 router.post('/venues/:id/courts', async (req, res) => {
