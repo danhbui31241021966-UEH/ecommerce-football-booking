@@ -2788,6 +2788,8 @@ function applyCourt(c, b) {
 route('GET', '/api/owner/venues', (c) => S.venues.filter((v) => v.ownerId === need(c, 'owner').id).map((v) => toVenueDetail(v, true)));
 route('POST', '/api/owner/venues', (c) => {
   const u = need(c, 'owner');
+  // Sân mẫu đánh số có chỗ trống (tới 42) mà bộ đếm bắt đầu từ 0: lấy số sau sân lớn nhất, nếu không sân mới trùng id sân mẫu.
+  S.ids.venue = Math.max(S.ids.venue || 0, ...S.venues.map((x) => x.id));
   const v = { id: nextId('venue'), ownerId: u.id, name: '', district: '', address: '', phone: '', imageUrl: null, amenities: [], openTime: '06:00', closeTime: '22:00', slotMinutes: 60, requiresApproval: false, lastMinutePercent: 0, peakStart: null, peakEnd: null, isActive: true, description: '', rules: '', cancelPolicy: 'Hủy trước 24 giờ trả lại 100%, từ 12 đến dưới 24 giờ trả lại 50%, dưới 12 giờ không trả lại.', mapsUrl: '', bank: { bin: '', account: '', accountName: '' }, courts: [] };
   applyVenue(v, c.body || {});
   S.venues.push(v);

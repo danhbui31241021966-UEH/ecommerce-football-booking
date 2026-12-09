@@ -32,6 +32,22 @@ async function unpaid() {
 const detail = (id) => p.evaluate((i) => import('/js/api.js').then((m) => m.api.booking(i)), id);
 const hist = (d, action) => d.history.filter((h) => h.action === action);
 
+// Chủ sân riêng cho các ca cần tài khoản nhận tiền do một người duy nhất sở hữu (sân mẫu dùng chung một tài khoản nên khoản không có mã đơn không có chủ để báo).
+const stamp = Date.now();
+const newOwner = async (tag, bank, viaCreate) => {
+  await loginAs(p, ADMIN);
+  const email = `autopay.${tag}.${stamp}@test.local`;
+  const ph = '09' + String(stamp + (tag === 'a' ? 1 : 2)).slice(-8);
+  const mk = await call(`a=>a.admin.createOwner({ fullName: 'Chủ sân thử ${tag}', email: '${email}', phone: '${ph}', password: 'Matkhau@123' })`); must(mk.ok, 'tạo chủ sân: ' + JSON.stringify(mk));
+  await loginAs(p, email);
+  const v = await call(`a=>a.owner.createVenue({ name: 'Sân thử ${tag}', district: 'Quận 1', address: '1 Đường Thử', ...(${viaCreate} ? ${JSON.stringify(bank)} : {}) })`); must(v.ok, 'tạo sân: ' + JSON.stringify(v));
+  if (!viaCreate) { const u = await call(`a=>a.owner.updateVenue(${v.r.id}, ${JSON.stringify(bank)})`); must(u.ok, 'sửa tài khoản nhận tiền: ' + JSON.stringify(u)); }
+  const got = (await call('a=>a.owner.venues()')).r.find((x) => x.id === v.r.id);
+  must(got.bankAccount === bank.bankAccount, `tài khoản nhận tiền không lưu: ${got.bankAccount}`);
+  return { email, account: bank.bankAccount };
+};
+let ownerA, ownerB;
+
 async function accountOf(venueId) {
   for (const em of [OWNER, 'chusan2@datsan.local']) {
     await loginAs(p, em);
@@ -119,14 +135,14 @@ await step(p, 'autopay', '06b-wrong-or-missing-account-blocked', async () => {
   // Tiền vào tài khoản sân khác nhưng nội dung mang mã đơn của sân này: không được tự nhận; chủ của tài khoản đã nhận tiền thấy thẻ.
   const X = await unpaid(); // sân 1 (chusan1)
   const acc1 = X.paymentQr.account;
-  // Một sân khác của cùng chủ, nhận tiền ở tài khoản khác (vài sân demo dùng chung một tài khoản thật nên không lấy cố định theo id).
+  // Hai chủ sân riêng (admin tạo, không phải tài khoản demo dùng chung) mỗi người có một sân với tài khoản nhận tiền riêng. Chủ A đặt tài khoản
+  // lúc tạo sân, chủ B đặt bằng cách sửa sân: chứng minh cả hai đường cài tài khoản nhận tiền vẫn chạy cho chủ sân không dùng chung.
+  // (Chủ sân demo dùng chung bị chặn đổi nơi nhận tiền ở bản backend, nên không dùng chúng để dựng tình huống này.)
+  ownerA = await newOwner('a', { bankBin: '970436', bankAccount: '0123450001', bankAccountName: 'TEST OWNER ONE' }, true);
+  ownerB = await newOwner('b', { bankBin: '970436', bankAccount: '0123450002', bankAccountName: 'TEST OWNER TWO' }, false);
+  const other = ownerA.account, acc2 = ownerB.account;
+  must(other !== acc1 && acc2 !== acc1, 'tài khoản của chủ thử trùng tài khoản sân mẫu');
   await loginAs(p, OWNER);
-  // Sân mẫu đều dùng chung một tài khoản nhận tiền: cho một sân khác của chủ này một tài khoản riêng để dựng tình huống nhầm tài khoản.
-  const ownVenues = (await call('a=>a.owner.venues()')).r; const second = ownVenues.find((v) => v.id !== X.venueId && v.bankAccount);
-  must(second, 'chủ sân 1 cần có sân thứ hai');
-  await call(`a=>a.owner.updateVenue(${second.id}, { bankBin: '970436', bankAccount: '0123450001', bankAccountName: 'TEST OWNER ONE' })`);
-  const other = (await call('a=>a.owner.venues()')).r.find((v) => v.bankAccount && v.bankAccount !== acc1)?.bankAccount;
-  must(other && other !== acc1, 'hai sân phải có hai tài khoản khác nhau: ' + other + ' / ' + acc1);
   const rep = (tx, account) => call(`a=>a.proto.bankReport({txId:'${tx}',amount:${X.paymentQr.amount},content:'${X.paymentQr.content}',account:'${account}'})`);
   const w = (await rep('TX-WRONGACC', other)).r;
   must(w.status === 'unmatched' && w.reason === 'wrong_account', 'sai tài khoản: ' + JSON.stringify(w));
@@ -134,17 +150,18 @@ await step(p, 'autopay', '06b-wrong-or-missing-account-blocked', async () => {
   must(n.status === 'unmatched' && n.reason === 'no_account', 'thiếu tài khoản: ' + JSON.stringify(n));
   const x = await detail(X.id); must(x.paymentStatus === 'unpaid' && !x.paidVia, 'đơn bị tự nhận dù sai tài khoản');
   const u = (await rep('TX-UNKNOWNACC', '000111222')).r; must(u.reason === 'wrong_account', 'tài khoản lạ: ' + JSON.stringify(u));
-  // Sân khác chủ: tài khoản của chusan2 → thẻ hiện cho chusan2, không hiện cho chusan1
-  await loginAs(p, 'chusan2@datsan.local');
-  { const v2 = (await call('a=>a.owner.venues()')).r[0]; await call(`a=>a.owner.updateVenue(${v2.id}, { bankBin: '970436', bankAccount: '0123450002', bankAccountName: 'TEST OWNER TWO' })`); }
-  const acc2 = (await call('a=>a.owner.venues()')).r.find((v) => v.bankAccount && v.bankAccount !== acc1)?.bankAccount; must(acc2 && acc2 !== acc1, 'chusan2 thiếu tài khoản');
+  // Tiền vào tài khoản của chủ B (nội dung vẫn là mã đơn của sân mẫu): thẻ hiện cho chủ B, không hiện cho chủ A hay chủ sân của đơn
   const w2 = (await call(`a=>a.proto.bankReport({txId:'TX-WRONGACC2',amount:${X.paymentQr.amount},content:'${X.paymentQr.content}',account:'${acc2}'})`)).r;
   must(w2.reason === 'wrong_account', 'tài khoản chủ khác: ' + JSON.stringify(w2));
+  await loginAs(p, ownerB.email);
   const mine = (await call('a=>a.owner.bankEvents()')).r.map((e) => e.txId);
   must(mine.includes('TX-WRONGACC2') && !mine.includes('TX-WRONGACC'), 'thẻ phải hiện cho chủ của tài khoản đã nhận tiền: ' + mine);
+  await loginAs(p, ownerA.email);
+  const mineA = (await call('a=>a.owner.bankEvents()')).r.map((e) => e.txId);
+  must(mineA.includes('TX-WRONGACC') && !mineA.includes('TX-WRONGACC2'), 'chủ A thấy lẫn thẻ của chủ B: ' + mineA);
   await loginAs(p, OWNER);
   const mine1 = (await call('a=>a.owner.bankEvents()')).r.map((e) => e.txId);
-  must(mine1.includes('TX-WRONGACC') && !mine1.includes('TX-WRONGACC2'), 'chusan1 thấy lẫn thẻ của chusan2');
+  must(!mine1.includes('TX-WRONGACC') && !mine1.includes('TX-WRONGACC2'), 'chủ sân của đơn thấy thẻ của tài khoản không phải của mình: ' + mine1);
   must((await detail(X.id)).paymentStatus === 'unpaid', 'đơn vẫn phải chưa trả');
   // đúng tài khoản thì tự nhận
   const ok = (await rep('TX-RIGHTACC', acc1)).r; must(ok.status === 'matched', 'đúng tài khoản phải khớp: ' + JSON.stringify(ok));
@@ -157,8 +174,8 @@ await step(p, 'autopay', '06-short-over-wrongcode-not-auto', async () => {
   const rep = (tx, amount, content, account) => call(`a=>a.proto.bankReport({txId:'${tx}',amount:${amount},content:'${content}',account:'${account}'})`);
   evShort = (await rep('TX-SHORT', C.price - 10000, C.paymentQr.content, C.paymentQr.account)).r;
   evOver = (await rep('TX-OVER', D.price + 10000, D.paymentQr.content, D.paymentQr.account)).r;
-  evCode = (await rep('TX-NOCODE', E.price, 'chuyen tien san', E.paymentQr.account)).r;
-  evOrphan = (await rep('TX-ORPHAN', 100000, 'SN99999', E.paymentQr.account)).r;
+  evCode = (await rep('TX-NOCODE', E.price, 'chuyen tien san', ownerA.account)).r;
+  evOrphan = (await rep('TX-ORPHAN', 100000, 'SN99999', ownerA.account)).r;
   must(evShort.status === 'unmatched' && evShort.reason === 'short', 'thiếu: ' + JSON.stringify(evShort));
   must(evOver.status === 'unmatched' && evOver.reason === 'over', 'thừa: ' + JSON.stringify(evOver));
   must(evCode.status === 'unmatched' && evCode.reason === 'no_code', 'sai nội dung: ' + JSON.stringify(evCode));
@@ -171,13 +188,19 @@ await step(p, 'autopay', '07-owner-sees-mismatch-items', async () => {
   await loginAs(p, OWNER);
   await p.goto(`${U}/owner`); await p.waitForSelector('[data-bank]');
   const t = await body();
-  for (const tx of ['TX-SHORT', 'TX-OVER', 'TX-NOCODE', 'TX-ORPHAN']) must(t.includes(tx), `thiếu thẻ ${tx}`);
-  must(t.includes('Số tiền ít hơn') && t.includes('Số tiền nhiều hơn') && t.includes('không có mã đơn hợp lệ'), 'thẻ không nêu lý do');
-  const n = await p.locator('[data-bank]').count(); must(n >= 5, `chỉ ${n} thẻ`);
+  for (const tx of ['TX-SHORT', 'TX-OVER']) must(t.includes(tx), `thiếu thẻ ${tx}`);
+  must(t.includes('Số tiền ít hơn') && t.includes('Số tiền nhiều hơn'), 'thẻ không nêu lý do');
+  // Khoản không có mã đơn hợp lệ chỉ biết tài khoản nhận: thẻ đến chủ duy nhất của tài khoản đó (chủ A), không phải chủ sân của đơn.
+  await loginAs(p, ownerA.email); await p.goto(`${U}/owner`); await p.waitForSelector('[data-bank]');
+  const ta = await body();
+  for (const tx of ['TX-NOCODE', 'TX-ORPHAN']) must(ta.includes(tx), `chủ A thiếu thẻ ${tx}`);
+  must(ta.includes('không có mã đơn hợp lệ'), 'thẻ không nêu lý do (không có mã)');
+  await loginAs(p, OWNER); await p.goto(`${U}/owner`); await p.waitForSelector('[data-bank]');
+  const n = await p.locator('[data-bank]').count(); must(n >= 3, `chỉ ${n} thẻ`);
   const cnt = Number((await p.locator('#h-tasks ~ .count').innerText()).trim()); must(cnt >= n, 'bộ đếm việc cần làm không tính các khoản này');
   // thông báo cho chủ sân
   const ns = (await call('a=>a.notifications()')).r.items;
-  must(ns.some((x) => x.message.includes('chưa tự ghi nhận được') && x.message.includes('chuyen tien san')), 'chủ sân không có thông báo khoản lệch');
+  must(ns.some((x) => x.message.includes('chưa tự ghi nhận được') && x.message.includes('ít hơn')), 'chủ sân không có thông báo khoản lệch');
   // không tràn ngang: mọi thẻ và cả trang vừa khung nhìn
   const ov = await p.evaluate(() => {
     const bad = [...document.querySelectorAll('[data-bank], #h-tasks, .panel')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className || e.id);

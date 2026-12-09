@@ -218,7 +218,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | GET / POST | `/venues` | Danh sách sân của mình / tạo sân. |
-| PUT | `/venues/:id` | Sửa sân (gồm ngân hàng, khung cao điểm, % giảm giờ chót). |
+| PUT | `/venues/:id` | Sửa sân (gồm ngân hàng, khung cao điểm, % giảm giờ chót). Chủ sân là tài khoản mẫu dùng chung (mật khẩu công khai, `services/sampleAccounts.js`) bị 403 `shared_account` khi đổi nơi nhận tiền (`bankBin/bankAccount/bankAccountName` khác giá trị đang lưu), và khi tạo sân (`POST /venues`) kèm tài khoản; sân tạo không kèm tài khoản thì chưa có mã QR. Mọi việc khác (giá, giờ, nội quy, duyệt đơn…) giữ nguyên. Chi tiết sân trả `bankLocked` để trang cài đặt khóa nhóm tài khoản nhận tiền. |
 | POST | `/venues/:id/courts` | Thêm sân con. |
 | PUT | `/courts/:id` | Sửa sân con. |
 | GET | `/venues/:id/schedule?date=` | `Schedule` có thêm chi tiết booking, lý do chặn, số người chờ. |
