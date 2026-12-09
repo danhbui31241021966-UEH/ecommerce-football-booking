@@ -1,4 +1,4 @@
-import { start, step, save, loginAs, api, U, W, logs, anchor, pickCourt, pickAny, dayPlus, mockNow, confirmCancel } from './lib.mjs';
+import { start, step, save, loginAs, api, U, W, logs, anchor, pickCourt, pickAny, dayPlus, mockNow, confirmCancel, isReal, skip } from './lib.mjs';
 const { b, p } = await start();
 const toast = async () => { await p.waitForSelector('.toast', { timeout: 4000 }); return (await p.locator('.toast').last().innerText()).replace(/\n/g,' '); };
 const today = async () => (await api(p, 'a=>a.meta()')).now.slice(0, 10);
@@ -31,6 +31,8 @@ const B = await plan(14, 40, 'B (hết hạn lượt giữ)');
 const R0 = await plan(1, 11, 'R7 0%');
 const R100 = await plan(25, 46, 'R7 100%');
 const E = await plan(1, 10, 'luồng 5 (sớm)');
+const LC = await plan(1, 11, 'luồng 5 (hủy muộn)');
+const S = await plan(14, 40, 'tài khoản mẫu vi phạm vẫn đặt được');
 
 // ===== Luồng 3: danh sách chờ =====
 let code3, url3;
@@ -88,12 +90,35 @@ async function nextFree() {
 }
 // ===== Luồng 5: bùng sân =====
 let c5, u5;
-await step(p, 'luong5', '01-khach1-books-early-slot', async () => { await loginAs(p, 'khach1@datsan.local'); const r = await api(p, 'a=>a.myReliability()'); c5 = await bookUI(1, E.date, E.start, E.court); u5 = p.url(); return c5 + ' reliability-before=' + JSON.stringify(r); });
+// Khách đăng ký riêng (không thuộc tài khoản mẫu) để luật hạn chế chạy thật ở cả backend lẫn mock: tài khoản mẫu dùng chung trên backend không bao giờ bị hạn chế.
+const K5 = `luong5.${Date.now()}@test.local`;
+await step(p, 'luong5', '00-new-customer-one-late-cancel', async () => {
+  const phone = '09' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+  await api(p, `async a=>{await a.logout().catch(()=>{});await a.register({fullName:'Khách Luồng Năm',phone:'${phone}',email:'${K5}',password:'Matkhau@123'})}`);
+  const bk = await api(p, `a=>a.createBooking({courtId:${LC.court},date:'${LC.date}',start:'${LC.start}',note:''})`);
+  await api(p, `a=>a.cancelBooking(${bk.id},'đổi lịch')`);
+  const r = await api(p, 'a=>a.myReliability()');
+  if (r.lateCancels !== 1 || r.restricted) throw new Error('mong 1 lần hủy muộn, chưa bị hạn chế: ' + JSON.stringify(r));
+  return JSON.stringify(r);
+}, { shot: false });
+await step(p, 'luong5', '01-new-customer-books-early-slot', async () => { await loginAs(p, K5); const r = await api(p, 'a=>a.myReliability()'); c5 = await bookUI(1, E.date, E.start, E.court); u5 = p.url(); return c5 + ' reliability-before=' + JSON.stringify(r); });
 await step(p, 'luong5', '02-owner-cannot-mark-before-start', async () => { await loginAs(p, 'chusan1@datsan.local'); await p.goto(U + '/owner-bookings?q=' + c5); await p.waitForSelector('.bk'); const n = await p.locator('[data-act=no_show]').count(); if (n) throw new Error('nút Bùng hiện trước giờ đá'); await api(p, `async a=>{const b=(await a.owner.bookings({q:'${c5}'})).find((x)=>x.code==='${c5}');await a.owner.markPaid(b.id,'đã chuyển khoản')}`); return 'không có nút Đã đá/Bùng trước giờ đá; chủ sân ghi nhận đã trả (đơn chưa trả tự hết hạn sau 15 phút, nên không còn để bùng sân)'; });
 await step(p, 'luong5', '03-advance-clock-owner-marks-noshow', async () => { await api(p, 'a=>a.proto.advanceClock('+(Math.ceil(E.hoursAhead*60)+60)+')'); await p.reload(); await p.waitForSelector('.bk'); await p.locator(`.bk:has-text("${c5}") [data-act=no_show]`).click(); await p.screenshot({ path: `e2e/out/luong5-03b-noshow-dialog-${W}.png` }); await p.locator('dialog button[type=submit]').click(); return await toast(); });
-await step(p, 'luong5', '04-customer-notified-noshow', async () => { await loginAs(p, 'khach1@datsan.local'); await p.goto(U + '/notifications'); const t = (await p.locator('.notif-item', { hasText: /vắng|bùng/ }).first().innerText()).replace(/\n/g,' '); const r = await api(p, 'a=>a.myReliability()'); return t + ' || ' + JSON.stringify(r); });
+await step(p, 'luong5', '04-customer-notified-noshow', async () => { await loginAs(p, K5); await p.goto(U + '/notifications'); const t = (await p.locator('.notif-item', { hasText: /vắng|bùng/ }).first().innerText()).replace(/\n/g,' '); const r = await api(p, 'a=>a.myReliability()'); return t + ' || ' + JSON.stringify(r); });
 await step(p, 'luong5', '05-next-booking-forced-pending', async () => { const nf = await nextFree(); await openSlot(1, nf.date, nf.start, nf.court); await p.locator('[data-pick][aria-pressed=true]:visible').first().waitFor(); await p.click('#bar-book'); await p.waitForSelector('#confirm-dialog[open]'); const w = await p.locator('#dlg-approval').isVisible(); const txt = w ? await p.locator('#dlg-approval').innerText() : 'không cảnh báo'; if (!w) throw new Error('không báo chờ duyệt dù đã vi phạm'); return txt; });
 await step(p, 'luong5', '06-booking-is-pending-on-self-confirm-venue', async () => { await p.click('#do-book'); await p.waitForURL(/\/booking(\.html)?(?=[?#]|$)/); await p.waitForSelector('#cd', { timeout: 4000 }); return (await p.locator('.badge').allInnerTexts()).join(',') + ' ' + await p.locator('#cd').innerText(); });
 await step(p, 'luong5', '07-owner-sees-restricted-reliability', async () => { await loginAs(p, 'chusan1@datsan.local'); await p.goto(U + '/owner-bookings?status=pending'); await p.waitForSelector('.bk .rel'); return await p.locator('.bk .rel').first().innerText(); });
+// Chỉ backend: tài khoản mẫu có đủ số vi phạm vẫn không bị hạn chế, đặt ở sân tự xác nhận ra đơn đã xác nhận như thường. Ở mock luật hạn chế áp cho cả tài khoản mẫu (mỗi trình duyệt một kho, không ai bị vạ lây).
+if (await isReal(p)) {
+  await step(p, 'luong5', '08-sample-account-with-violations-not-restricted', async () => {
+    await loginAs(p, 'khach3@datsan.local');
+    const r = await api(p, 'a=>a.myReliability()');
+    if (r.violations < r.maxViolations) throw new Error('khach3 chưa đủ vi phạm để kiểm: ' + JSON.stringify(r));
+    if (r.restricted) throw new Error('tài khoản mẫu bị hạn chế: ' + JSON.stringify(r));
+    const bk = await api(p, `a=>a.createBooking({courtId:${S.court},date:'${S.date}',start:'${S.start}',note:''})`);
+    if (bk.status === 'pending') throw new Error('đơn của tài khoản mẫu bị ép chờ duyệt: ' + bk.status);
+    return `vi phạm ${r.violations}/${r.maxViolations}, restricted=false, đơn ${bk.status}`;
+  }, { shot: false });
+} else skip('luong5', '08-sample-account-with-violations-not-restricted', 'chỉ backend: ở mock tài khoản mẫu vẫn bị hạn chế như người dùng thường');
 await step(p, 'luong5', 'console-clean', async () => { if (logs.length) throw new Error('console: ' + logs.slice(0, 3).join(' || ')); }, { shot: false });
 save(); console.log('LOGS', logs.join('\n')); await b.close();
