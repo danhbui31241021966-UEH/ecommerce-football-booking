@@ -1,33 +1,34 @@
 # Báo cáo QA – GGO, bản backend thật (Express + MySQL)
 
-Ngày kiểm: sáng 09/12/2026, 08:25 đến 10:30 giờ VN. Người kiểm: lane QA (một lead, hai người kiểm).
+Ngày kiểm: 09/12/2026, 08:25 đến 10:30 và 12:52 đến 13:40 giờ VN. Người kiểm: lane QA (một lead, hai người kiểm).
 
 Đây là báo cáo chính thức, cùng khung với `docs/QA-REPORT.md` (phụ lục cho bản dữ liệu mẫu). Mã lỗi ở đây bắt đầu bằng **B**; mã **G** là lỗi của bản dữ liệu mẫu được kiểm lại ở mục 5.
 
 ## 1. Trả lời ngắn
 
-- **Server chặn đúng người.** Bảng phân quyền chạy lại ở tầng HTTP: 468 lệnh, không lệnh nào đọc hay ghi được dữ liệu của người khác (mục 6). Chạy lại trên image `c964e9c`: 491 lệnh, vẫn 0 lệch (mục 13).
+- **Server chặn đúng người.** Bảng phân quyền ở tầng HTTP chạy bốn lần trên bốn image (`afd75ff` 468 lệnh, `c964e9c` 491, `18453c4` 472, `0da55a3` 482): không lệnh nào đọc hay ghi được dữ liệu của người khác (mục 6, mục 13).
 - **Một lỗi mức Chặn đã được sửa trong buổi kiểm**: tài khoản chủ sân demo (mật khẩu công khai) đổi được tài khoản nhận tiền của sân (B01). Tìm thấy trên image `afd75ff`, kiểm lại trên `c964e9c`: bị khóa ở cả giao diện và server.
 - **Tranh giờ không đặt trùng.** Hai khách ở hai phiên bắn lệnh cùng lúc: 6 vòng, vòng nào cũng đúng một đơn thành công (mục 7).
-- Còn **8 lỗi Vừa** và **13 mục Nhẹ hoặc do cấu hình** (mục 4). Hai mục được ưu tiên vì làm web trông không giống đang vận hành: gần nửa số đơn mẫu là "hết hạn giữ chỗ" (B10) và lịch sử mỏng (B11).
-- **20 lỗi của bản dữ liệu mẫu**: 14 hết, 3 đổi dạng nhẹ hơn (G05, G06, G17), 2 còn (G16, G20), 1 chưa kiểm được vì cần giờ khuya (G02). Mục 5.
+- Buổi sáng tìm ra **8 lỗi Vừa** và **13 mục Nhẹ hoặc do cấu hình** (mục 4). Sau khi DB được khởi tạo lại lúc 12:50 và image được nâng ba lần, kiểm lại trên bản cuối `0da55a3`: cả 8 lỗi Vừa đã hết (B20 được đổi tên tab và chấp nhận ở dạng hiện tại), kể cả hai mục ưu tiên về dữ liệu mẫu (B10, B11); còn lại là mục đã có quyết định giữ (B03, B04), mục đã giảm nhẹ và được chấp nhận (B12, B20, G17, G20 ở 1440), một mục không kiểm được trọn luồng (B22, chỉ có bằng chứng gián tiếp), và ba mục Nhẹ mới B23–B25 (B23 đã hết; B24 chuyển đợt sau; B25 sửa trong dữ liệu mẫu cuối). Bảng trạng thái từng lỗi ở mục 13.
+- **20 lỗi của bản dữ liệu mẫu**: buổi sáng 14 hết, 3 đổi dạng nhẹ hơn (G05, G06, G17), 2 còn (G16, G20), 1 chưa kiểm được vì cần giờ khuya (G02). Trên bản cuối G16 hết, G20 hết ở 390 và đã giảm nhẹ ở 1440. Mục 5 và mục 13.
 - **Tài khoản demo**: khối demo chỉ có Khách hàng và Chủ sân; không đổi được email, không có chỗ đổi mật khẩu, không đổi được nơi nhận tiền (từ `c964e9c`); tài khoản admin mẫu không vào được bằng mật khẩu mẫu (mục 8).
-- **Thư thật**: 3 thư (xác nhận email, giữ chỗ, hủy) đều tới trong dưới 20 giây và đúng nội dung (mục 9).
+- **Thư thật**: 5 thư cả ngày (sáng: xác nhận email, giữ chỗ, hủy; sau khởi tạo lại: xác nhận email, giữ chỗ), đều tới trong dưới 20 giây và đúng nội dung (mục 9, mục 13).
 - **Hết phiên, mất mạng, 429**: đều có câu báo hiểu được và không tạo đơn trùng (mục 7).
-- e2e `f-live-smoke` xanh ở 390 và 1280 (mục 12). Các trang chính không tràn ngang ở 390 / 1440 / 1920 (mục 11).
+- e2e `f-live-smoke` xanh ở 390 và 1280 trên `afd75ff`, `18453c4` và `0da55a3` (mục 12, mục 13). Các trang chính không tràn ngang ở 390 / 1440 / 1920 (mục 11).
+- **Còn phải kiểm sau lần khởi tạo DB cuối trước giờ mở web**: hai thông báo mẫu sai (B25), và dữ liệu mẫu "đang sống" tự cạn dần theo thời gian sau khởi tạo (ghi chú cuối mục 13).
 - Phần chưa kiểm nằm ở mục 14; đáng kể nhất là luồng tiền sau khi chủ sân bấm "Đã nhận tiền" (trả lại tiền theo ba mốc) và điện thoại thật.
 
 ## 2. Đã kiểm cái gì, ở đâu
 
 | Hạng mục | Chi tiết |
 |---|---|
-| Bản được kiểm | Bản chạy thử trên VPS (nhánh `dot8-ban-that`), MySQL 8.0. Image `ggo-api:afd75ff` từ 08:25 đến khoảng 09:12; image `ggo-api:c964e9c` từ 09:13. Đọc tên image bằng `bash scripts/vps.sh status` (08:30, 09:08, 09:13). Trừ khi ghi khác, kết quả trong báo cáo là trên `afd75ff`. DB của bản thử chưa được khởi tạo lại tính đến 10:30. |
+| Bản được kiểm | Bản chạy thử trên VPS (nhánh `dot8-ban-that`), MySQL 8.0. Image `ggo-api:afd75ff` từ 08:25 đến khoảng 09:12; image `ggo-api:c964e9c` từ 09:13. Đọc tên image bằng `bash scripts/vps.sh status` (08:30, 09:08, 09:13). DB được khởi tạo lại lúc 12:50; sau đó image `2eca75c` (tới 12:56), `18453c4` (12:56–13:31), `0da55a3` (từ 13:31, bản cuối của đợt). Trừ khi ghi khác, kết quả ở mục 3–12 là trên `afd75ff` với dữ liệu mẫu buổi sáng; kết quả trên dữ liệu mới và các image sau nằm ở mục 13. |
 | Đường vào | Tunnel SSH tới VPS rồi `scripts/trial-proxy.mjs` ở `http://127.0.0.1:3041` (cookie phiên có cờ Secure nên phải qua proxy này). Mọi người kiểm đi chung một IP. |
 | Đặc tả | `docs/PRD.md` (luật R1–R18, danh sách màn, luồng chính). |
 | Giao diện | CLI `agent-browser` (Chrome for Testing 152), một phiên cho cả lane, khổ 390 là chính, xem lại ở 1440 và 1920. Đăng nhập bằng form. |
 | Tầng HTTP | Script Node dùng `fetch` (không mở trình duyệt) trong `qa/be/api/`: đăng nhập bằng `POST /api/auth/login` như form, lấy token CSRF như trình duyệt. Không dùng `api.proto`. |
 | Bộ e2e | `e2e/f-live-smoke.mjs` (flow duy nhất viết cho bản thật), Chromium không đầu đi kèm Playwright (headless shell bản 1255), chạy tuần tự ở 390 rồi 1280 (mục 12). |
-| Mail thật | Đúng 3 thư, gửi tới một hộp thư dùng một lần do QA kiểm soát (mục 9). |
+| Mail thật | 5 thư cả ngày, tới một hộp thư dùng một lần do QA kiểm soát: 3 thư buổi sáng (mục 9), 2 thư sau khi khởi tạo lại DB (mục 13, được duyệt thêm). |
 | Tài khoản | Tài khoản mẫu `khach1`, `khach2`, `khach3`, `chusan1`, `chusan2`; một tài khoản QA tự đăng ký tên "QA test GGO"; phiên admin (mật khẩu không ghi ở đâu trong báo cáo, script hay ảnh). |
 | Không làm | Không sửa mã, không đụng MySQL, không thử trần 300 lượt đăng nhập theo IP, không dùng Chrome của người dùng. |
 
@@ -238,7 +239,7 @@ Image `afd75ff`.
 
 ## 9. Email thật
 
-Đúng 3 thư cho cả lượt, tới một hộp thư dùng một lần. Cả ba từ `ggo.datsan@gmail.com`, có bản HTML và bản chữ, tới trong dưới 20 giây.
+Buổi sáng dùng đúng 3 thư, tới một hộp thư dùng một lần (2 thư nữa sau khi khởi tạo lại DB: mục 13). Cả ba từ `ggo.datsan@gmail.com`, có bản HTML và bản chữ, tới trong dưới 20 giây.
 
 | # | Giờ | Tiêu đề | Nội dung chính |
 |---|---|---|---|
@@ -319,9 +320,93 @@ Chạy lại `node qa/be/api/authz.mjs`: **491 lệnh, 0 lệch** (script đư�
 
 ### Số liệu theo ngày (10:28, image `c964e9c`): chưa đổi
 
-DB của bản thử chưa được khởi tạo lại tính đến 10:30, nên B10, B11, B07, B21 **chưa kiểm lại được**. Số đo 10:28: 1150 đơn, trong đó hết hạn 554, đã có sân 569, đã đá 3, bùng 2, đã hủy 17 (phần lớn là đơn QA), bị từ chối 1, đang ghép kèo 3. Chuông của `chusan1` 307 chưa đọc, `khach1` 50. Không có đơn nào lệch ngày so với giờ server (không đơn đang giữ nào quá hạn, không đơn nào tạo sau giờ hiện tại).
+Lúc 10:28 DB của bản thử chưa được khởi tạo lại: 1150 đơn, trong đó hết hạn 554, chuông của `chusan1` 307 chưa đọc. Phần kiểm lại dữ liệu vì vậy làm ở lượt dưới.
 
-Việc cần làm lại sau khi DB được khởi tạo lại: đo số theo ngày và theo trạng thái (`node qa/be/api/data-snapshot.mjs`, `data-snapshot3.mjs`), xem màn Hôm nay và danh sách của chủ sân demo, tab "Đã qua" và chuông của `khach1`, rồi chạy lại bảng phân quyền và B01 trên dữ liệu mới.
+### Sau khi DB được khởi tạo lại (12:50): image `2eca75c` rồi `18453c4`
+
+DB được khởi tạo lại lúc 12:50–12:51 với dữ liệu mẫu mới. Image `ggo-api:2eca75c` chạy tới 12:56, `ggo-api:18453c4` từ 12:56 (DB giữ nguyên; đọc `vps.sh status` lúc 12:53, 12:58, 12:59, 13:01). Giờ ghi dưới đây lấy từ đồng hồ máy.
+
+**Số liệu (12:54, `2eca75c`, `qa/be/api/data-2eca75c.mjs`), đối chiếu với số người sửa tự đọc từ DB lúc 12:52:**
+
+| Con số người sửa báo | Đo qua API | Kết luận |
+|---|---|---|
+| 418 người dùng | 419 | Khớp: dư 1 là tài khoản QA đăng ký 12:53 |
+| Đơn từ 18/11 tới 12/12 | 18/11 → 12/12, tổng 7354 | Khớp |
+| Đã đá 5618; bùng 89; hủy 394 | 5618; 89; 394 | Khớp |
+| Hết hạn 86, trong đó 1 đơn trong 24 giờ qua | 86; 1 | Khớp. Rải theo ngày tạo, tối đa 7 mỗi ngày, không còn dồn một đợt |
+| Đã có sân và đã trả 1150; chưa trả 6 | 1150; 7 | Khớp: dư 1 là đơn QA SN07355 |
+| Chờ đồng ý 6; chờ đồng ý mà đã qua giờ 0 | 6; 0 | Khớp |
+| `chusan2` có 4 đơn chờ đồng ý | 5 | Khớp: dư 1 là đơn thử id 7354 của người sửa |
+| Mỗi tài khoản mẫu tối đa 5 thông báo chưa đọc | `khach1` 6, `chusan1` 6, còn lại ≤ 4 | Dữ liệu gốc đúng 5; cái thứ sáu sinh sau khởi tạo (đơn thử 12:51, đơn QA 12:54) |
+| `chusan2` có 13 giờ đá hôm nay | Giao diện ở sân mặc định ghi 12 | Khác cách đếm; không cần khớp |
+
+Mỗi ngày từ 18/11 tới 07/12 có 221–447 đơn, phần lớn đã đá, bùng 1–10, hủy 9–26, hết hạn 0–14; cuối tuần đông hơn rõ. Hôm nay 279 đơn (đã có sân 255, đã đá 22), 10/12: 280, 11/12: 260, 12/12: 372. Không có đơn chờ đồng ý quá giờ, không có đơn đã đá ở tương lai. Còn 2 đơn đã có sân, đã trả, giờ đá tối 08/12 (id 1169, 1170) chưa có kết quả. Kèo mở 2, pass mở 3, tin báo giá 3 mở và 1 đã chọn, giải 3.
+
+**Nhìn bằng mắt người dùng (12:53–12:58, khổ 390):** `chusan2` vào Hôm nay thấy "5 việc cần làm · 12 giờ đá hôm nay"; danh sách Hoàng Gia 164 đơn (chờ đồng ý 5, đã có sân 41, đã đá 104, hủy / từ chối / quá hạn 14); chuông 4 chưa đọc. `khach1`: Sắp tới 4 (trên `18453c4`: 7, có SN07356 "Đã có sân · Đã chuyển khoản"), Đã kết thúc 10 (8 đã đá từ 19/11 tới 08/12). Trang chủ và Tìm sân có giờ trống, kèo, 2 giải đang đá. Ảnh `moi-*.png`. Ghi chú: lưới Lịch sân của Hoàng Gia sáng nay không có đơn đã đá nào, 16–23h thì kín, nhìn hơi dàn dựng nhưng không sai.
+
+**Phân quyền (12:59:32, `18453c4`):** 472 lệnh, 0 lệch (84 × 401, 237 × 403, 115 × 404, 13 × 400, 23 × 200 của chính chủ). `qa/be/api/result-authz-18453c4.md`. Script được sửa cho dữ liệu mới: chọn đơn đã kết thúc bằng bộ lọc trạng thái; các id tin báo giá, pass, kèo, giải được đối chiếu lại đúng chủ.
+
+**B01 (12:55 trên `2eca75c`, 12:59:39 trên `18453c4`):** 21/21 lệnh đạt ở mỗi lần (`qa/be/api/bank-lock.mjs`): mọi kiểu sửa có trường ngân hàng, kể cả rỗng và null, đều 403; các nhóm khác 200; tạo sân mới kèm ngân hàng 403. Giao diện: ba ô bị khóa, không có nút Lưu, có dòng giải thích (`moi-chusan-khoa-tk-390.png`). Chưa thử tạo sân không kèm ngân hàng vì sẽ để lại một sân thật không xóa được.
+
+**e2e `f-live-smoke` (12:59:57–13:00:35, `18453c4`, Chromium không đầu bản 1255):** 5/5 bước xanh ở 390 và ở 1280, không lỗi console (SN07359, SN07361, đã hủy).
+
+**Thư (12:53–12:54, `2eca75c`), thêm đúng 2 thư thật, tổng cả ngày 5:** đăng ký tài khoản QA mới → thư "Xác nhận email đăng ký GGO" tới 12:53:54 → gửi mã trong thư lên `POST /api/auth/email/confirm`: 200; gửi lại lần hai: 200; mã sai: 400 "Liên kết xác nhận không hợp lệ" → đặt SN07355 → thư "Đã giữ chỗ SN07355" tới 12:54:23 có mã đơn, giờ đá, "400.000đ", "Thanh toán trước: 13:09", link tới đơn. Link trong cả hai thư vẫn về tên miền công khai (B03, không sửa). Thư hủy và thư đã nhận tiền không kiểm lại được trong hạn mức thư. Đơn SN07355 được để tự hết hạn lúc 13:09; lúc 13:37 hộp thư vẫn đúng 5 thư, tức hết hạn giữ chỗ không sinh thư.
+
+**Trạng thái từng lỗi trên dữ liệu mới:**
+
+| Mã | Trạng thái | Thấy gì (image) |
+|---|---|---|
+| B01 | Hết | Như trên (`2eca75c`, `18453c4`) |
+| B02 | Hết | `chusan2` đang chọn Thủ Đức Riverside, mở `/owner-bookings?id=7357` (đơn của Hoàng Gia): trang tự chuyển sân, hiện đúng đơn, có dải "Đang xem một lịch đặt theo liên kết". Với đơn của chủ sân khác (id 10) thì vẫn chặn đúng: 6 lượt mở (hai dạng link, bấm từ chuông, ở hai sân đang chọn khác nhau, 13:01–13:02) đều ra "Không tìm thấy lịch đặt này trong sân bạn đang xem.", không hiện dòng đơn nào, sân đang chọn không đổi (`18453c4`, `moi-link10-*.png`) |
+| B03 | Còn, đã quyết không sửa | Link trong thư vẫn về tên miền công khai |
+| B04 | Giữ theo quyết định | Thư giữ chỗ có mã đơn, giờ, tiền, link |
+| B05 | Hết | Trang Tài khoản của `khach1` chỉ còn email và dòng giải thích (`2eca75c`) |
+| B06 | Hết | "Phiên đăng nhập đã hết hạn nên chưa đặt được. Đăng nhập lại để tiếp tục, ghi chú của bạn được giữ."; đăng nhập lại, hộp mở lại, ghi chú còn nguyên (`2eca75c`) |
+| B07 | Hết | Chuông tài khoản mẫu tối đa 5 chưa đọc lúc khởi tạo |
+| B08 | Hết | `/styleguide`, `/styleguide.html` → 404. `/js/api-mock.js` vẫn tải được |
+| B09 | Hết | 403 "Chỉ hai đội trong kèo mới thao tác được" (`18453c4`) |
+| B10, B11 | Hết | Bảng số liệu ở trên |
+| B12 | Đã giảm nhẹ, chấp nhận | Admin có ô "Ngày đá", lọc đúng; ngày 10/12 có 281 đơn vẫn chỉ hiện 200, không có trang kế (`18453c4`) |
+| B13 | Hết | `%FF`, `%`, chuỗi UTF-8 hỏng → 400 "Đường dẫn không hợp lệ" trên 9/9 route (`18453c4`) |
+| B14 | Hết | 51KB, 60KB, 200KB → 413 "Dữ liệu gửi lên quá lớn" |
+| B15 | Hết | `courtId` mảng, đối tượng, `"0x1"`, `"1e0"` → 400; `/api/bookings/0x10` → 400 |
+| B16 | Hết | "Hạn nhận báo giá 18:00 10/12 · Còn 29 giờ 5 phút" lúc 12:55 |
+| B17 | Hết | Vạch "bây giờ" là gạch mỏng giữa hai ô, không che chữ |
+| B18 | Hết | `khach1` đặt SN07358 ở sân tự xác nhận: chuông `chusan2` tăng, dòng "… vừa đặt Sân 1 tại Sân bóng Thủ Đức Riverside … Đơn đã tự xác nhận, đang chờ khách chuyển khoản." Tầng HTTP: thông báo có sau khoảng 150 ms |
+| B19 | Hết phần đã thấy | Đơn hết hạn vì chưa chuyển khoản ghi "Quá hạn, khách chưa chuyển khoản"; ô lọc có hai nhãn riêng. Chưa thấy mẫu cho nhãn "chủ sân chưa trả lời" |
+| B20 | Đã giảm nhẹ, chấp nhận | Tab đổi tên "Đã kết thúc"; còn 1 đơn "Chủ sân từ chối" của ngày mai nằm trong đó, hợp lý theo trạng thái |
+| B21 | Hết | Hôm nay của sân mặc định có 5 việc và 12 giờ đá |
+| B22 | Không kiểm được trọn luồng | Gián tiếp: `khach3` có 2/2 vi phạm mà `restricted=false`. Không thử hủy sát giờ vì để lại vi phạm thật trên tài khoản dùng chung |
+| G16 | Hết | Có dòng riêng "Địa chỉ: …" |
+| G17 | Đã giảm nhẹ, chấp nhận | `/products` thành `/products?date=…`, hết đuôi `.html` |
+| G20 | Hết ở 390; ở 1440 đã giảm nhẹ, chấp nhận | 390: chip xếp lưới hai cột. 1440: vẫn một hàng cuộn ngang (1432px trong khung 1272px), chip cuối bị cắt, có dải mờ làm dấu hiệu |
+
+**Lỗi mới trên dữ liệu mới (đều Nhẹ, báo sau mốc chốt 10:30):**
+
+| Mã | Mô tả | Quyết định |
+|---|---|---|
+| B23 | (Hết trên `0da55a3`.) Danh sách thông báo của tài khoản mẫu không theo thứ tự thời gian: API trả theo id giảm dần, mà giờ tạo trong dữ liệu mẫu không tăng theo id (`khach1`: 12:51, 08:20, 08:10, 12:30, 11:50, 12:47, 23:30 hôm trước…). Thông báo sinh khi dùng thật thì đúng thứ tự. | Sửa trong dữ liệu mẫu cuối; kiểm lại sau lần khởi tạo trước giờ mở. |
+| B24 | Cài đặt sân: lưu hai lần liền nhau trong khoảng 1 giây thì lần thứ hai không ghi (đọc lại vẫn là giá trị lần đầu). Thấy 2 lần (09:17 trên `c964e9c`, 12:55 trên `2eca75c`). | Chuyển đợt sau. |
+| B25 | Thông báo mẫu gửi nhầm chủ sân: thông báo id 8 của `chusan2` ("Khách hủy lịch đặt đã chuyển khoản, cần hoàn 100% tiền.") trỏ tới đơn SN00010 ở sân của `chusan1`. `chusan2` đọc đơn đó qua API bị 403; `chusan1`, người phải trả lại 450.000đ, không có thông báo nào cho đơn này. Rà 14 thông báo có gắn đơn của hai chủ sân và 13 của `khach1`, `khach2`: chỉ dòng này lệch. Phụ: thông báo id 6 của `chusan1` nhắc đánh dấu kết quả cho một đơn đã ở trạng thái đã đá. Đo khoảng 12:57 trên `18453c4`. | Sửa trong dữ liệu mẫu cuối, kèm kiểm tra bất biến; kiểm lại sau lần khởi tạo trước giờ mở. |
+
+### Image cuối của đợt: `0da55a3` (thay lúc 13:31, DB giữ nguyên; kiểm 13:33–13:37)
+
+| Việc | Kết quả |
+|---|---|
+| B23 thứ tự thông báo | Hết. `/api/notifications` của `khach1` (21), `khach2` (7), `chusan1` (31), `chusan2` (8) đều mới nhất trước. |
+| Đơn 1170 | "Đã đá", đã trả. Đúng như người sửa báo. |
+| Đơn 1169 | Vẫn "đã có sân", đã trả, giờ đá 19:00 ngày 08/12. Người điều phối xác nhận đây là luật (kèo của đơn chưa chốt), không phải lỗi. Đây là đơn duy nhất đã qua giờ mà chưa có kết quả. |
+| `khach1` có đơn sắp tới đã trả | Có: SN07356, 18:00 hôm nay. Lúc 13:36 đó cũng là đơn sắp tới duy nhất của `khach1` (xem ghi chú dưới). |
+| Số liệu (13:34, `data-2eca75c.mjs`) | 419 người dùng; 7364 đơn từ 18/11 tới 12/12; đã đá 5619; bùng 89; đã có sân 1151 (đã trả 1150, 1 lịch điện thoại chưa tính tiền); chờ đồng ý 2; hủy 400; hết hạn 98 (12 đơn hết hạn trong 24 giờ qua, đều là đơn giữ chỗ hoặc chờ duyệt sinh sau khởi tạo: dữ liệu mẫu, đơn QA, đơn e2e); không đơn chờ nào quá giờ; không đơn nào tạo sau giờ server. Kèo mở 3, pass mở 4, tin báo giá 3 mở và 1 đã chọn, giải 3. |
+| Phân quyền (13:33–13:34) | `node qa/be/api/authz.mjs 0da55a3`: 482 lệnh, 0 lệch. `qa/be/api/result-authz-0da55a3.md`. |
+| B01 (13:33) | `bank-lock.mjs`: 21/21 đạt. Khối demo vẫn chỉ có Khách hàng và Chủ sân. |
+| e2e `f-live-smoke` (13:36:24–13:37:02, Chromium không đầu bản 1255) | 5/5 bước xanh ở 390 (SN07365) và ở 1280 (SN07366), không lỗi console; hai đơn đã hủy. |
+
+Chưa nhìn lại giao diện trên `0da55a3`: các mục giao diện ở bảng trên là kết quả của `2eca75c` và `18453c4`.
+
+**Ghi chú về dữ liệu mẫu theo thời gian.** Các mục "đang sống" của dữ liệu mẫu tự cạn dần sau khi khởi tạo vì chúng là đơn giữ chỗ 15 phút và đơn chờ duyệt có hạn: 45 phút sau khởi tạo (13:34 so với 12:52), đơn chờ đồng ý còn 2 trên 6 (`chusan1` còn 0, `chusan2` còn 2), đơn sắp tới của `khach1` còn 1 trên 4–7, và chuông chưa đọc tăng lên (`khach1` 17, `chusan1` 23) vì các thông báo hết hạn cộng với hoạt động thử. Nếu DB được khởi tạo sớm hơn giờ mở web nhiều thì khối "Việc cần làm" của chủ sân demo có thể lại gần trống. Người điều phối đã biết phần của `khach1`; phần của chủ sân nêu thêm ở đây.
+
+**Còn phải kiểm sau lần khởi tạo cuối trước giờ mở:** B25 và thông báo id 6 của `chusan1` (hai dòng mẫu sai vẫn còn trên bản thử cho tới lần khởi tạo đó), số thông báo chưa đọc và số việc chờ của tài khoản mẫu ngay sau khởi tạo, rồi chạy lại số liệu, bảng phân quyền, B01 và `f-live-smoke`.
 
 ## 14. Chưa kiểm
 
@@ -354,4 +439,16 @@ Tất cả nằm trên DB của bản thử và sẽ mất khi DB được khở
 | Tác dụng phụ | Thông báo sinh ra cho `chusan1`, `chusan2`; dòng nhật ký admin cho các đơn trên và cho lần khóa / mở khóa | |
 | Giới hạn đăng nhập | Địa chỉ bịa `qa-429@example.invalid` bị chặn 15 phút từ 09:00:30 | Tự nhả |
 
-Hộp thư dùng một lần chỉ chứa 3 thư ở mục 9. Mật khẩu admin, cookie phiên và link xác nhận không nằm trong báo cáo, script hay ảnh.
+Sau khi DB được khởi tạo lại lúc 12:50 (các dòng trên đã mất), lượt kiểm lại tạo thêm:
+
+| Thứ | Chi tiết | Trạng thái cuối |
+|---|---|---|
+| Tài khoản | "QA test GGO" (id 419), email đã xác nhận | Hoạt động |
+| Đơn của tài khoản QA | SN07355 (ghi chú "QA test") | Tự hết hạn 13:09 |
+| Đơn của `khach1` qua giao diện | SN07357 (chờ duyệt), SN07358 (tự xác nhận), ghi chú "QA test…" | Tự hết hạn |
+| Đơn của `khach2` qua API | id 7360, 7362, 7363, 7364 (ghi chú "QA test" hoặc 300 ký tự "x", lý do hủy "QA test dọn") | Đã hủy |
+| Đơn của `khach1` do e2e | SN07359, SN07361, SN07365, SN07366 | Đã hủy |
+| Cài đặt sân id 1 và 2 | Lưu lại đúng giá trị cũ nhiều lần; ô Giới thiệu của sân 2 sửa rồi trả về như cũ | Như ban đầu |
+| Tác dụng phụ | Thông báo cho `chusan1`, `chusan2`, `khach1`, `khach2`; dòng nhật ký admin | |
+
+Hộp thư dùng một lần chứa đúng 5 thư (mục 9 và mục 13). Mật khẩu admin, cookie phiên và link xác nhận không nằm trong báo cáo, script hay ảnh.

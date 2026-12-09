@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { login, Sess, BASE } from './lib.mjs';
 
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'result-authz.md');
+const IMAGE = process.argv[2] || 'unknown'; // tên image đang chạy (vps.sh status) để đặt tên tệp kết quả
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), `result-authz-${IMAGE}.md`);
 const rows = [];
 let blocked = false;
 const short = (t) => String(t ?? '').replace(/\s+/g, ' ').slice(0, 110);
@@ -29,7 +30,7 @@ async function t(who, label, sess, method, url, body, expect, opts = {}) {
   return r;
 }
 function flush() {
-  const head = `# Kết quả phân quyền HTTP (${new Date().toISOString()})\n\nBase: ${BASE}\n\n| ai | làm gì | mong đợi | mã | đạt | thân (rút gọn) |\n|---|---|---|---|---|---|\n`;
+  const head = `# Kết quả phân quyền HTTP, image ${IMAGE} (${new Date().toISOString()})\n\nBase: ${BASE}\n\n| ai | làm gì | mong đợi | mã | đạt | thân (rút gọn) |\n|---|---|---|---|---|---|\n`;
   fs.writeFileSync(OUT, head + rows.map((r) => `| ${r.who} | ${r.method} ${r.url} ${r.label || ''} | ${r.expect} | ${r.status} | ${r.ok ? 'đạt' : 'LỖI'} | ${r.body.replace(/\|/g, '/')} |`).join('\n') + '\n');
 }
 
@@ -123,9 +124,9 @@ for (const id of k1n.slice(0, 2)) await t('khach2→khach1', 'đánh dấu đã 
 flush();
 
 // ---- C. Chủ sân B → sân chủ sân A (chusan1 sở hữu venue 1, court 1..3) ----
-const c1b = (await S.chusan1.get('/api/owner/bookings?withTotal=1')).json.items;
-const c1Term = c1b.filter((b) => ['expired', 'cancelled', 'completed', 'rejected', 'no_show'].includes(b.status)).slice(0, 2).map((b) => b.id);
-const c1Live = c1b.filter((b) => b.status === 'confirmed').slice(0, 1).map((b) => b.id);
+// Danh sách mặc định bị cắt 200 dòng (mới nhất trước, toàn đơn confirmed): lấy đơn kết thúc bằng bộ lọc trạng thái.
+const c1Term = [...(await S.chusan1.get('/api/owner/bookings?status=completed')).json.slice(0, 1), ...(await S.chusan1.get('/api/owner/bookings?status=cancelled')).json.slice(0, 1)].map((b) => b.id);
+const c1Live = (await S.chusan1.get('/api/owner/bookings?status=confirmed')).json.slice(0, 1).map((b) => b.id);
 for (const id of [...c1Term, ...c1Live]) {
   await t('chusan2→chusan1', 'đọc lịch đặt', S.chusan2, 'GET', `/api/bookings/${id}`, undefined, 'deny');
 }
