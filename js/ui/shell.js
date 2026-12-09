@@ -1,7 +1,9 @@
 // Khung trang dùng chung: header + menu theo vai trò, footer, toast.
 // Trang chỉ cần <div id="app-header"></div> và <div id="app-footer"></div>, rồi gọi mountShell().
+// Back/Forward khôi phục trang từ bộ nhớ đệm thì mountShell nạp lại trang; trang có ô nhập khai <body data-restore="keep"> (giữ chữ đang gõ) hoặc "reload" (nạp lại); e2e/f-back-forward.mjs đỏ nếu quên khai.
 import { icon, brandMark } from './icons.js';
 import { api, MODE } from '/js/api.js';
+import { DEV_TOOLS } from '/js/mode.js';
 import '/js/cart.js';
 
 // main: luôn hiện trên thanh. more: gom vào mục "Thêm" (trên điện thoại hiện thẳng dưới nhãn "Thêm", không cần bấm thêm).
@@ -233,6 +235,15 @@ function bindGlobalKeys() {
 }
 
 export async function mountShell() {
+  // Back/Forward có thể trả về nguyên trang cũ từ bộ nhớ đệm quay lui (danh sách chưa cập nhật, hộp xác nhận còn mở, nút đã khóa): nạp lại để lấy dữ liệu hiện tại.
+  // Trang nhập liệu (form đang gõ dở) khai <body data-restore="keep"> để giữ nguyên chữ khi được khôi phục.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && document.body.dataset.restore !== 'keep') location.reload(); });
+  // Lời nhắn từ trang trước (vd. vừa đăng ký xong): hiện một lần ở trang đích.
+  const flash = sessionStorage.getItem('ggo.flash');
+  if (flash) {
+    sessionStorage.removeItem('ggo.flash');
+    queueMicrotask(() => toast(flash));
+  }
   // Vẽ header ngay, không chờ phiên đăng nhập: logo và nút chính hiện cùng lúc với trang. Khi api.me trả lời thì chỉnh lại cho đúng.
   const guessed = hintRole();
   const header = document.getElementById('app-header');
@@ -301,7 +312,7 @@ export async function mountShell() {
           <div>
             <p><a class="footer-link" href="/about.html">Giới thiệu GGO</a></p>
             <p>Đồ án môn Phát triển ứng dụng TMĐT – Nhóm 8</p>
-            ${MODE === 'mock' ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên trình duyệt này.</p><p class="footer-demo" data-demo-stale hidden></p>' : ''}
+            ${MODE === 'mock' ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên trình duyệt này.</p><p class="footer-demo" data-demo-stale hidden></p>' : DEV_TOOLS ? '<p class="footer-demo">Bản demo: dữ liệu mẫu, lưu trên máy chủ.</p>' : ''}
           </div>
           ${proto ? `<div class="footer-role"><span>Xem với vai trò</span>${roleSwitch}${protoTools}</div>` : ''}
         </div>

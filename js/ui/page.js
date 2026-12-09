@@ -4,6 +4,11 @@ import { getUser } from '/js/ui/shell.js';
 import { api } from '/js/api.js';
 import { cancelDeadlines, dayLabel, money, PAYMENT_LABEL, refundFor, STATUS_LABEL, vnToMs } from '/js/ui/format.js';
 
+/** Danh sách đơn từ api (có list.page) bị cắt ở số dòng mới nhất: câu nói rõ đang thấy bao nhiêu trong tổng số, kèm cách thu hẹp. Rỗng khi không bị cắt. */
+export const truncatedText = (list, hint) => {
+  const p = list?.page;
+  return p?.truncated ? `Đang hiện ${p.limit} đơn mới nhất trong ${p.total} đơn. ${hint}` : '';
+};
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -29,22 +34,37 @@ export const modeTag = (requiresApproval) =>
     ? '<span class="tag-mode approval" data-icon="hourglass">Chủ sân duyệt</span>'
     : '<span class="tag-mode" data-icon="bolt">Xác nhận ngay</span>';
 
-/** Đếm ngược: gọi mỗi giây, hết giờ thì gọi onEnd một lần. Trả hàm dừng. */
+/**
+ * Đếm ngược tới hạn. Số giây còn lại tính từ đồng hồ máy khách trôi qua kể từ lúc gọi (chỉ dùng độ chênh, nên máy lệch giờ
+ * không ảnh hưởng), không tự trừ từng nhịp: trình duyệt đóng băng timer khi tab chạy nền thì quay lại vẫn đúng.
+ * Vẽ lại mỗi giây và khi trang hiện lại/được focus; hết giờ thì gọi onEnd một lần. Trả hàm dừng.
+ */
 export function countdown(el, seconds, text, onEnd) {
-  let left = seconds;
-  const paint = () => {
+  const t0 = Date.now();
+  let done = false;
+  const tick = () => {
+    if (done) return;
+    const left = Math.max(0, Math.ceil(seconds - (Date.now() - t0) / 1000));
     el.textContent = text(left);
-  };
-  paint();
-  const timer = setInterval(() => {
-    left -= 1;
-    paint();
     if (left <= 0) {
-      clearInterval(timer);
+      stop();
       onEnd?.();
     }
-  }, 1000);
-  return () => clearInterval(timer);
+  };
+  const onShow = () => { if (!document.hidden) tick(); };
+  const timer = setInterval(tick, 1000);
+  function stop() {
+    done = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onShow);
+    window.removeEventListener('focus', tick);
+    window.removeEventListener('pageshow', tick);
+  }
+  document.addEventListener('visibilitychange', onShow);
+  window.addEventListener('focus', tick);
+  window.addEventListener('pageshow', tick);
+  el.textContent = text(Math.max(0, Math.ceil(seconds)));
+  return stop;
 }
 
 /** Chính sách hủy theo mốc giờ còn hiệu lực tại nowTs; mốc đã qua không hiện, thay bằng dòng "hiện tại trả lại bao nhiêu". */
@@ -55,7 +75,7 @@ export function policyStepsHtml(startAt, nowTs, paid = true) {
   const { percent } = refundFor({ startAt, price: 0, paid: false }, nowTs);
   if (!paid) {
     const late = vnToMs(d.half) <= now;
-    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: bạn chưa chuyển khoản nên không mất tiền.</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
+    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: bạn chưa chuyển khoản nên không mất tiền (đã chuyển khoản rồi mới hủy thì tiền được trả lại theo mốc giờ của sân).</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
   }
   const steps = [];
   if (vnToMs(d.full) > now) steps.push(`<div class="step"><b>100%</b><span>nếu hủy trước <b>${at(d.full)}</b></span></div>`);
@@ -105,7 +125,7 @@ export function qrHtml(q, title = 'Chuyển khoản để giữ sân', note = 'T
       ${row('Ngân hàng', q.bankName)}
       ${row('Số tài khoản', q.account, q.account)}
       ${row('Chủ tài khoản', q.accountName)}
-      ${row('Số tiền', String(q.amount), String(q.amount))}
+      ${row('Số tiền', money(q.amount), String(q.amount))}
       ${row('Nội dung', q.content, q.content)}
     </div>
     <div class="qr-pic">

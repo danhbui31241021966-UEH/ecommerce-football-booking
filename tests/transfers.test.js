@@ -210,6 +210,35 @@ test('expired receiver hold reopens transfer and notifies the parties', async ()
   }
 });
 
+test('the periodic sweep alone (no request) releases an overdue claim and expires an overdue open transfer', async () => {
+  const { sweep } = require('../src/services/bookingOps');
+  const { vnToMs } = require('../src/lib/time');
+  const ctx = await setup();
+  try {
+    const claimedBooking = await createBooking(ctx, { start: '19:00' });
+    await markPaid(ctx, claimedBooking.id);
+    const claimed = await createTransfer(ctx, claimedBooking);
+    const claim = await ctx.receiverAgent.post(`/api/transfers/${claimed.id}/claim`);
+    const openBooking = await createBooking(ctx, { start: '20:00' });
+    await markPaid(ctx, openBooking.id);
+    const open = await createTransfer(ctx, openBooking);
+    const status = async (id) => (await h.db.one('SELECT status FROM transfers WHERE id = ?', [id])).status;
+    assert.deepEqual([await status(claimed.id), await status(open.id)], ['claimed', 'open']);
+
+    h.clock.setOffsetMinutes((vnToMs(claim.body.claimExpiresAt) + 60000 - Date.now()) / 60000);
+    await sweep();
+    assert.equal(await status(claimed.id), 'open', 'quá hạn chờ chủ sân nhận tiền thì mở lại');
+    assert.equal((await h.db.query("SELECT 1 FROM booking_history WHERE booking_id = ? AND action = 'transfer_release'", [claimedBooking.id])).length, 1);
+
+    h.setNow(`${ctx.date} 20:00`);
+    await sweep();
+    assert.deepEqual([await status(claimed.id), await status(open.id)], ['expired', 'expired']);
+  } finally {
+    h.clock.setOffsetMinutes(0);
+    await close(ctx);
+  }
+});
+
 test('open transfer expires at its close time', async () => {
   const ctx = await setup();
   try {

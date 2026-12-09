@@ -15,6 +15,7 @@ let date = new URLSearchParams(location.search).get('date');
 let defaultDate = false;
 let rolledOver = false; // ngày mặc định đã hết giờ nên tự chuyển sang ngày mai
 let sched;
+let shownKey = '';
 let bookings = [];
 let nowTimer;
 let courtTab = null;
@@ -80,11 +81,19 @@ function render() {
     ${narrow ? `<div class="court-tabs chips wrap" role="group" aria-label="Chọn sân">${allCourts.map((c) => `<button type="button" class="chip" data-court-tab="${c.id}" aria-pressed="${c.id === courtTab}">${esc(c.name)}</button>`).join('')}</div>` : ''}
     <div class="sc-legend" aria-label="Chú thích">
       <span><i style="background:var(--surface)"></i>Trống – bấm để thêm lịch đặt hoặc chặn</span><span><i class="sc-booked"></i>Đã đặt</span><span><i class="sc-held"></i>Chờ chủ sân đồng ý</span>
-      <span><i class="sc-blocked"></i>Đã chặn</span><span><i class="sc-offered"></i>Giữ cho người đang chờ</span><span><i class="sc-past"></i>Đã qua</span>
+      <span><i class="sc-blocked"></i>Đã chặn</span><span><i class="sc-offered"></i>Giữ cho người đang chờ</span><span><i class="sc-past"></i>Đã qua</span><span><i class="sc-now-key"></i>Vạch đỏ: bây giờ</span>
     </div>
     <div class="sched" tabindex="0" aria-label="Lịch ${esc(dayLabel(date))}">
       <div class="sched-grid" style="--n:${courts.length};--row-h:${ROW_H}px">${head}${rows}<div class="now-line" hidden><span></span></div></div>
     </div>`;
+  // Mở một ngày: đưa khung giờ cao điểm của sân (giờ vàng) vào màn hình, không để chủ sân phải cuộn dò. Vẽ lại sau thao tác thì giữ nguyên chỗ đang xem.
+  const key = `${venueId}|${date}|${courtTab}`;
+  if (shownKey !== key) {
+    const peak = venues.find((x) => x.id === venueId)?.peakStart;
+    const row = [...document.querySelectorAll('.sg-t')].find((el) => peak && el.textContent.trim() >= peak);
+    if (row) scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + scrollY - 130) });
+    shownKey = key;
+  }
   placeNow(starts);
   clearInterval(nowTimer);
   nowTimer = setInterval(() => placeNow(starts), 30000);
@@ -104,7 +113,9 @@ function placeNow(starts) {
   const idx = starts.findIndex((t, i) => mins < hmToMin(t) + step || i === starts.length - 1);
   const frac = Math.min(1, (mins - hmToMin(starts[idx])) / step);
   line.style.top = `${HEAD_H + (idx + frac) * ROW_H}px`;
-  line.firstElementChild.textContent = `Bây giờ ${nowVn.slice(11, 16)}`;
+  // Chỉ có chấm đánh dấu ở mép cột giờ (không nhãn chữ, vì mọi chỗ đặt nhãn đều đè lên giờ hoặc chữ trong ô); giờ đọc qua title.
+  const label = line.firstElementChild;
+  label.title = label.ariaLabel = `Bây giờ ${nowVn.slice(11, 16)}`;
   line.hidden = false;
 }
 

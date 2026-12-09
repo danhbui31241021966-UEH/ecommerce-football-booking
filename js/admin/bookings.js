@@ -1,7 +1,9 @@
 import { api } from '/js/api.js';
 import { mountShell } from '/js/ui/shell.js';
+import { adminOnly } from '/js/admin/guard.js';
 import { shortTs, money, vnToMs, STATUS_LABEL, PAYMENT_LABEL, REFUND_LABEL } from '/js/ui/format.js';
 import { showDialog, noteField } from '/js/admin/dialog.js';
+import { truncatedText } from '/js/ui/page.js';
 
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const actionLabel={create:'Khách đặt sân',approve:'Chủ sân đồng ý',reject:'Chủ sân từ chối',cancel:'Hủy đặt sân',paid:'Ghi nhận đã chuyển khoản',refund:'Ghi nhận đã trả lại tiền',attendance:'Ghi nhận đã đá hoặc bùng',expire:'Quá hạn giữ chỗ'};
@@ -22,7 +24,7 @@ function render(){
   return `<article class="admin-record"><div class="record-grid booking-grid"><div class="record-main"><span class="record-label">Lịch đặt / khách</span><button class="record-primary record-primary-button" data-detail="${esc(b.id)}">${esc(b.code)} · Chi tiết</button><span class="record-secondary">${esc(b.customerName)} · ${esc(b.customerPhone)}${b.source==='phone'?' · <b>Đặt qua điện thoại</b>':''}</span></div><div><span class="record-label">Sân / giờ</span><b>${esc(b.venueName)}</b><span class="record-secondary">${esc(b.courtName)} · ${esc(shortTs(b.startAt))}</span></div><div><span class="record-label">Trạng thái</span><span class="status-badge" data-state="${esc(b.status)}">${esc(STATUS_LABEL[b.status]||b.status)}</span><span class="record-secondary">${esc(PAYMENT_LABEL[b.paymentStatus]||b.paymentStatus)} · ${refundLine}</span></div><div><span class="record-label">Giá</span><b>${esc(money(b.price))}</b></div><div class="record-actions" data-action-count="${actionCount}">${actions}</div></div></article>`;
  }).join(''):'<p class="empty-state">Không có lịch đặt khớp điều kiện.</p>';
 }
-async function load(){msg('Đang tải lịch đặt…');$('#booking-list').innerHTML='<p class="empty-state">Đang tải dữ liệu…</p>';try{const[meta,data]=await Promise.all([api.meta(),api.admin.bookings({status:$('#booking-status').value||undefined,q:$('#booking-search').value.trim()||undefined})]);nowMs=meta.now?vnToMs(meta.now):Date.now();rows=data;render();msg('')}catch(e){rows=[];$('#booking-list').innerHTML=`<p class="empty-state">Không tải được: ${esc(e.message)}</p>`;msg(e.message,true)}}
+async function load(){msg('Đang tải lịch đặt…');$('#booking-list').innerHTML='<p class="empty-state">Đang tải dữ liệu…</p>';try{const[meta,data]=await Promise.all([api.meta(),api.admin.bookings({status:$('#booking-status').value||undefined,q:$('#booking-search').value.trim()||undefined,date:$('#booking-date').value||undefined})]);nowMs=meta.now?vnToMs(meta.now):Date.now();rows=data;render();msg(truncatedText(data,'Gõ mã đơn, tên, số điện thoại, chọn trạng thái hoặc chọn ngày đá để tới đơn cũ hơn.'))}catch(e){rows=[];$('#booking-list').innerHTML=`<p class="empty-state">Không tải được: ${esc(e.message)}</p>`;msg(e.message,true)}}
 function reliabilityText(r){return r?`${r.noShows} lần bùng · ${r.lateCancels} lần hủy sát giờ · ${r.completed} lần đã đá · ${r.violations}/${r.maxViolations} lần vi phạm trong ${r.windowDays} ngày${r.restricted?' · các lần đặt sau phải chờ chủ sân đồng ý':''}`:'Chưa có dữ liệu uy tín.'}
 async function showBooking(id){
  const d=await api.booking(id),history=(d.history||[]).map(h=>`<li><time>${esc(h.createdAt?shortTs(h.createdAt):'—')}</time><div><b>${esc(actionLabel[h.action]||'Thao tác khác')}</b>${transition(h.fromStatus,h.toStatus)}${h.actorName?`<p>${esc(h.actorName)}${h.note?` · ${esc(h.note)}`:''}</p>`:''}</div></li>`).join('');
@@ -41,6 +43,6 @@ async function runAction(button){
  if(op==='cancel')await api.admin.cancel(id,data.reason.trim());else if(op==='paid')await api.admin.markPaid(id,data.note.trim());else if(op==='refund')await api.admin.markRefunded(id,data.note.trim(),button.dataset.part);else await api.admin.attendance(id,button.dataset.result);
  msg(op==='cancel'?'Đã hủy lịch đặt · trả lại 100%.':'Đã cập nhật lịch đặt.');await load();
 }
-$('#booking-filter').onclick=load;$('#booking-search').addEventListener('keydown',e=>{if(e.key==='Enter')load()});$('#booking-status').addEventListener('change',load);
+$('#booking-filter').onclick=load;$('#booking-date').addEventListener('change',load);$('#booking-search').addEventListener('keydown',e=>{if(e.key==='Enter')load()});$('#booking-status').addEventListener('change',load);
 $('#booking-list').addEventListener('click',async e=>{const button=e.target.closest('button');if(!button)return;try{if(button.dataset.detail)await showBooking(button.dataset.detail);else if(button.dataset.op)await runAction(button)}catch(err){msg(err.message,true)}});
-mountShell();load();
+mountShell();if(await adminOnly())load();

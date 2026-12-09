@@ -21,7 +21,8 @@ function staffBookingRouter(role) {
 
   router.get('/', guard, async (req, res) => {
     const { status, date, venueId, q } = req.query;
-    res.json(await listBookings({ ownerId: role === 'owner' ? req.user.id : null, status, date, venueId, q }));
+    const page = await listBookings({ ownerId: role === 'owner' ? req.user.id : null, status, date, venueId, q });
+    res.json(req.query.withTotal === '1' ? page : page.items);
   });
   if (role === 'owner') {
     router.post('/', guard, async (req, res) => res.status(201).json(await createPhoneBooking(req.user, req.body)));

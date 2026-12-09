@@ -8,7 +8,7 @@ import {
 } from './ui/format.js';
 
 // Đổi phiên bản khi dữ liệu mẫu đổi theo cách người đang dùng phải nhận ngay (vd tài khoản nhận tiền của sân, link liên hệ của giải): trình duyệt dựng lại demo.
-const STORE_KEY = 'sannhanh.mock.v14';
+const STORE_KEY = 'sannhanh.mock.v19';
 const STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'expired', 'completed', 'no_show', 'transferred', 'matching'];
 
 let S = null; // trạng thái hiện tại (đồng bộ với localStorage)
@@ -175,7 +175,19 @@ function buildState() {
     }
     st.notifications.push({ id: nextId('notification'), userId: n.userId, bookingId, message: n.message, link, isRead: !!n.isRead, createdAt: ago(n.minAgo) });
   }
+  settleNotifications(st);
   return st;
+}
+
+/** Mỗi tài khoản chỉ để chưa đọc vài thông báo mới nhất sau khi nạp mẫu (chuông không hiện hàng chục); cùng số với SAMPLE_UNREAD_KEEP ở src/seed/index.js. */
+const SAMPLE_UNREAD_KEEP = 5;
+function settleNotifications(st, keep = SAMPLE_UNREAD_KEEP) {
+  const byUser = new Map();
+  for (const n of st.notifications) if (!n.isRead) (byUser.get(n.userId) || byUser.set(n.userId, []).get(n.userId)).push(n);
+  for (const list of byUser.values()) {
+    list.sort((a, b) => (a.createdAt === b.createdAt ? b.id - a.id : a.createdAt < b.createdAt ? 1 : -1));
+    for (const n of list.slice(keep)) n.isRead = true;
+  }
 }
 
 const hash32 = (s) => {
@@ -761,12 +773,13 @@ function courtFilter(params) {
   const type = params.fieldType ? String(params.fieldType) : '';
   return (c) => c.isActive && (!type || c.fieldType === type);
 }
+/** So tên không phân biệt hoa thường và dấu (đ → d), để gõ "ty do" vẫn ra "Tý Đô". */
+const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 function venueMatches(v, params) {
   if (!v.isActive) return false;
   if (params.district && v.district !== params.district) return false;
   if (params.q) {
-    const q = String(params.q).toLowerCase();
-    if (!`${v.name} ${v.address} ${v.district}`.toLowerCase().includes(q)) return false;
+    if (!fold(`${v.name} ${v.address} ${v.district}`).includes(fold(params.q))) return false;
   }
   const cf = courtFilter(params);
   const cs = v.courts.filter(cf);
@@ -865,6 +878,8 @@ function insertBooking(user, venue, court, date, start, slot, extra = {}) {
     notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}) và đang chờ bạn đồng ý, còn ${meta().holdMinutes} phút.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
     notify(user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)}. Chủ sân có ${meta().holdMinutes} phút để đồng ý.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   } else {
+    // Sân tự xác nhận: chủ sân không phải duyệt nhưng vẫn cần biết có đơn mới (chỉ thông báo trong web, không mail).
+    if (venue.ownerId !== user.id) notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}). Đơn đã tự xác nhận, đang chờ khách chuyển khoản.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
     notify(user.id, `Bạn đã có ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}). Hãy chuyển khoản${b.expiresAt ? ` trước ${b.expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   }
   // Mail "giữ chỗ" chỉ khi sân đã thật sự giữ cho khách và chờ chuyển tiền. Đơn chờ chủ sân đồng ý (pending) gửi ở doApprove, khi đã có hạn chuyển khoản.
@@ -1068,14 +1083,20 @@ function listBookings(user, query) {
   if (query.date) rows = rows.filter((b) => dateOf(b.startAt) === query.date);
   if (query.venueId) rows = rows.filter((b) => b.venueId === Number(query.venueId));
   if (query.q) {
-    const q = String(query.q).toLowerCase();
+    const q = fold(query.q);
     rows = rows.filter((b) => {
       const c = customerOf(b);
       const v = courtOf(b.courtId)[0];
-      return `${b.code} ${c.fullName} ${c.phone} ${v.name}`.toLowerCase().includes(q);
+      return fold(`${b.code} ${c.fullName} ${c.phone} ${v.name}`).includes(q);
     });
   }
-  return rows.sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, LIST_LIMIT).map((b) => toBooking(b, { admin: true }));
+  return pageOf(rows.sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => toBooking(b, { admin: true }), query);
+}
+
+/** Danh sách cắt ở LIST_LIMIT dòng mới nhất; withTotal=1 thì kèm tổng số và cờ bị cắt, cùng dạng với backend thật. */
+function pageOf(sorted, map, query) {
+  const items = sorted.slice(0, LIST_LIMIT).map(map);
+  return String(query?.withTotal) === '1' ? { items, total: sorted.length, limit: LIST_LIMIT, truncated: sorted.length > items.length } : items;
 }
 
 
@@ -1611,6 +1632,8 @@ function ownerSettle(ctx) {
 function topUpReceived(ctx) {
   const user = need(ctx, 'customer');
   const m = findMatch(ctx.params.id);
+  // Quyền trước trạng thái (như backend): người ngoài kèo nhận 403, không biết kèo có khoản trả thêm hay chưa.
+  if (partUser(m, 'host') !== user.id && partUser(m, 'guest') !== user.id) fail(403, 'Chỉ hai đội trong kèo mới thao tác được');
   const t = m.result?.topUp;
   if (!t) fail(409, 'Kèo này không có khoản trả thêm');
   if (partUser(m, t.to) !== user.id) fail(403, 'Chỉ đội thắng mới bấm đã nhận');
@@ -2546,10 +2569,14 @@ route('POST', '/api/auth/login', (c) => {
   return { user: userOut(u) };
 });
 // Email xác minh (chỉ bản mock): đổi email, lưu requestId đang chờ và proof lấy được từ service mail.
-const emailState = (u) => ({ email: u.email ?? null, fullName: u.fullName, verified: !!(u.email && u.emailProof), requestId: u.verifyRid ?? null });
+// Tài khoản demo dùng chung: có trong dữ liệu mẫu với đúng id và email mẫu (trừ quản trị), như bản backend.
+const isSharedUser = (u) => seeds.users.users.some((x) => x.id === u.id && x.role !== 'admin' && x.email?.toLowerCase() === u.email?.toLowerCase());
+const SHARED_EMAIL_MESSAGE = 'Đây là tài khoản demo dùng chung nên không đổi được email hay gửi mail xác nhận. Hãy đăng ký tài khoản riêng của bạn để dùng tính năng này.';
+const emailState = (u) => ({ email: u.email ?? null, fullName: u.fullName, verified: !!(u.email && u.emailProof), requestId: u.verifyRid ?? null, shared: isSharedUser(u) });
 route('GET', '/api/auth/email', (c) => (c.user ? emailState(c.user) : { email: null, fullName: '', verified: false, requestId: null }));
 route('PUT', '/api/auth/email', (c) => {
   const u = need(c, 'customer');
+  if (isSharedUser(u)) fail(403, SHARED_EMAIL_MESSAGE);
   const email = String(c.body?.email ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Email không hợp lệ', 'email');
   if (S.users.some((x) => x.id !== u.id && x.email?.toLowerCase() === email)) fail(409, 'Email này đã được đăng ký', 'email');
@@ -2577,7 +2604,7 @@ route('POST', '/api/auth/logout', () => {
 route('POST', '/api/bookings', createBooking);
 route('GET', '/api/bookings/mine', (c) => {
   const u = need(c, 'customer');
-  return S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, LIST_LIMIT).map((b) => toBooking(b));
+  return pageOf(S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => toBooking(b), c.query);
 });
 route('POST', '/api/matches', openMatch);
 route('GET', '/api/matches', (c) => {
@@ -2694,8 +2721,16 @@ route('DELETE', '/api/waitlist/:id', (c) => {
 });
 route('GET', '/api/notifications', (c) => {
   const u = need(c);
-  const items = S.notifications.filter((n) => n.userId === u.id).sort((a, b) => b.id - a.id).map(({ userId, ...n }) => n);
+  const items = S.notifications.filter((n) => n.userId === u.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id)).map(({ userId, ...n }) => n);
   return { unread: items.filter((n) => !n.isRead).length, items };
+});
+route('POST', '/api/notifications/:id/read', (c) => {
+  const u = need(c);
+  const n = S.notifications.find((x) => x.id === Number(c.params.id) && x.userId === u.id);
+  if (!n) fail(404, 'Không tìm thấy thông báo');
+  n.isRead = true;
+  save();
+  return { ok: true };
 });
 route('POST', '/api/notifications/read-all', (c) => {
   const u = need(c);
@@ -2773,6 +2808,8 @@ function applyCourt(c, b) {
 route('GET', '/api/owner/venues', (c) => S.venues.filter((v) => v.ownerId === need(c, 'owner').id).map((v) => toVenueDetail(v, true)));
 route('POST', '/api/owner/venues', (c) => {
   const u = need(c, 'owner');
+  // Sân mẫu đánh số có chỗ trống (tới 42) mà bộ đếm bắt đầu từ 0: lấy số sau sân lớn nhất, nếu không sân mới trùng id sân mẫu.
+  S.ids.venue = Math.max(S.ids.venue || 0, ...S.venues.map((x) => x.id));
   const v = { id: nextId('venue'), ownerId: u.id, name: '', district: '', address: '', phone: '', imageUrl: null, amenities: [], openTime: '06:00', closeTime: '22:00', slotMinutes: 60, requiresApproval: false, lastMinutePercent: 0, peakStart: null, peakEnd: null, isActive: true, description: '', rules: '', cancelPolicy: 'Hủy trước 24 giờ trả lại 100%, từ 12 đến dưới 24 giờ trả lại 50%, dưới 12 giờ không trả lại.', mapsUrl: '', bank: { bin: '', account: '', accountName: '' }, courts: [] };
   applyVenue(v, c.body || {});
   S.venues.push(v);
@@ -3430,7 +3467,7 @@ route('POST', '/api/admin/users/:id/active', (c) => {
 });
 route('GET', '/api/admin/bookings', (c) => {
   need(c, 'admin');
-  return listBookings(c.user, { status: c.query.status, q: c.query.q });
+  return listBookings(c.user, { status: c.query.status, q: c.query.q, date: c.query.date, venueId: c.query.venueId, withTotal: c.query.withTotal });
 });
 route('POST', '/api/admin/bookings/:id/cancel', adminAction((b, u, p) => doCancel(b, u, p.reason, 'admin')));
 route('POST', '/api/admin/bookings/:id/paid', adminAction((b, u, p) => doPaid(b, u, p.note)));

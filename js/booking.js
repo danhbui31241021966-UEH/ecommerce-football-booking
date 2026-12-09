@@ -84,7 +84,8 @@ function transferBox() {
 }
 
 function render() {
-  const hasQr = !!b.paymentQr;
+  const awaitingPayNow = b.status === 'confirmed' && b.paymentStatus === 'unpaid' && !!b.expiresAt;
+  const hasQr = !!b.paymentQr && !(awaitingPayNow && secondsLeft(b.expiresAt, meta.now) <= 0); // quá hạn chuyển khoản thì không còn QR để chuyển
   const pendingReason = b.history.find((h) => h.action === 'create')?.note || '';
   const pending = b.status === 'pending';
   const awaitingPay = b.status === 'confirmed' && b.paymentStatus === 'unpaid' && !!b.expiresAt; // R3: hạn chuyển khoản

@@ -1,6 +1,6 @@
 {
   "demoPassword": "Matkhau@123",
-  "demoLogins": { "customer": 4, "owner": 2, "admin": 1 },
+  "demoLogins": { "customer": 4, "owner": 3, "admin": 1 },
   "users": [
     { "id": 1, "fullName": "Quản trị viên", "email": "admin@datsan.local", "phone": "0900000001", "role": "admin", "isActive": true, "createdDaysAgo": 90 },
     { "id": 2, "fullName": "Nguyễn Văn Chủ", "email": "chusan1@datsan.local", "phone": "0900000002", "role": "owner", "isActive": true, "createdDaysAgo": 80 },

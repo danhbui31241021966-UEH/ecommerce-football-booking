@@ -41,7 +41,7 @@ document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-date]');
   if (!c) return;
   date = c.dataset.date;
-  history.replaceState(null, '', date ? `/matches.html?date=${date}` : '/matches.html');
+  history.replaceState(null, '', date ? `${location.pathname}?date=${date}` : location.pathname);
   render();
 });
 

@@ -78,4 +78,25 @@ function loadConfig(env = process.env) {
   return cfg;
 }
 
-module.exports = { loadConfig, MIN_SECRET };
+// Cấu hình cho mail gửi ngay trong tiến trình Express (không qua service HTTP riêng). Không đặt MAIL_TRANSPORT thì trả null: mail tắt.
+// Không có CORS/origin của trình duyệt; gốc dựng link trong thư là MAIL_PUBLIC_ORIGIN, cố định theo cấu hình, không lấy từ header của request.
+function loadEmbeddedConfig(env = process.env) {
+  if (!env.MAIL_TRANSPORT) return null;
+  const production = env.NODE_ENV === 'production';
+  const tokenSecret = secret(env, 'MAIL_TOKEN_SECRET');
+  if (tokenSecret.length < MIN_SECRET) throw new Error(`MAIL_TOKEN_SECRET thiếu hoặc ngắn hơn ${MIN_SECRET} ký tự`);
+  const origin = (env.MAIL_PUBLIC_ORIGIN || '').trim();
+  let u;
+  try { u = new URL(origin); } catch { throw new Error('MAIL_PUBLIC_ORIGIN thiếu hoặc không phải origin'); }
+  if (u.origin !== origin) throw new Error('MAIL_PUBLIC_ORIGIN chỉ nhận dạng scheme://host[:port], không có đường dẫn hay dấu / cuối');
+  if (production && u.protocol !== 'https:') throw new Error('MAIL_PUBLIC_ORIGIN ở production phải là https');
+  // Tái dùng bộ kiểm transport/SMTP/trần ngày của service mail: cùng quy tắc, cùng thông báo lỗi.
+  const base = loadConfig({ ...env, MAIL_ALLOWED_ORIGINS: origin });
+  return {
+    production, secret: tokenSecret, publicOrigin: origin, transport: base.transport, captureDir: base.captureDir, smtp: base.smtp, from: base.from, limits: base.limits,
+    // Thư xác nhận theo IP người yêu cầu: lớp học chung một IP vẫn đăng ký được; chống bom hộp thư người khác là giới hạn theo người nhận và trần ngày.
+    ipVerifyPerHour: int(env, 'MAIL_IP_VERIFY_LIMIT', 120, { min: 1 }),
+  };
+}
+
+module.exports = { loadConfig, loadEmbeddedConfig, MIN_SECRET };

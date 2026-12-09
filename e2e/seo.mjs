@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 import fs from 'fs';
 const B=process.env.U||'http://127.0.0.1:4100';
-const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+process.on('exit', () => { try { b.process()?.kill(); } catch {} }); // thoát bất thường vẫn không để trình duyệt mồ côi
 const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
 const errs=[]; p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 const pub=['index','products','transfers','matches','leagues','about'];

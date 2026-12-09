@@ -9,9 +9,15 @@ const { seedMatches } = require('./matches');
 const { seedTransfers } = require('./transfers');
 const { seedRequests } = require('./requests');
 const { seedLeagues } = require('./leagues');
+const { seedHistory } = require('./history');
+const { seedPool } = require('./pool');
+const { keepDemoCustomerBooking } = require('./demoCustomer');
+const { topUpPending } = require('./sampleDesk');
+const { settleAfterInit, SAMPLE_UNREAD_KEEP } = require('./unread');
 
 const SEEDERS = [
   { name: 'core', run: seedCore },
+  { name: 'pool', run: seedPool, livedOnly: true }, // khách nền thêm cho lịch sử; trước đám đông để đám đông cũng chọn trong nhóm này
   { name: 'bookings', run: seedBookings },
   { name: 'blocks', run: seedBlocks },
   { name: 'phoneBookings', run: seedPhoneBookings }, // sau chặn giờ: chọn ô theo dữ liệu đã dựng
@@ -19,14 +25,17 @@ const SEEDERS = [
   { name: 'transfers', run: seedTransfers }, // sau lịch mẫu và waitlist để đăng pass theo dữ liệu mock
   { name: 'leagues', run: seedLeagues }, // giải mẫu của R18: giữ giờ bằng chặn giờ nên chạy sau mọi seeder lịch
   { name: 'requests', run: seedRequests }, // nhu cầu/chào giá mẫu của R14, chọn ô trống thật lúc dựng
+  { name: 'desk', run: (tx) => topUpPending(tx), livedOnly: true }, // đơn chờ duyệt ở sân mặc định của chủ sân mẫu
+  { name: 'demoCustomer', run: (tx) => keepDemoCustomerBooking(tx), livedOnly: true }, // khach1 có đơn sắp tới đã trả
+  { name: 'history', run: seedHistory, livedOnly: true }, // vài tuần lịch sử, chỉ khi khởi tạo production (resetDemo({ lived: true }))
 ];
 
-/** Xóa mọi dữ liệu (giữ cấu trúc và bảng sessions, đặt lại AUTO_INCREMENT) rồi nạp lại. Trả số liệu của từng seeder. */
-async function resetDemo() {
+/** Xóa mọi dữ liệu (giữ cấu trúc, bảng sessions và schema_migrations, đặt lại AUTO_INCREMENT) rồi nạp lại. Trả số liệu của từng seeder. */
+async function resetDemo(opts = {}) {
   const conn = await pool.getConnection();
   try {
     const [tables] = await conn.query(
-      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name <> 'sessions'",
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name NOT IN ('sessions', 'schema_migrations')",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const t of tables) await conn.query(`TRUNCATE TABLE \`${t.name || t.NAME || t.TABLE_NAME}\``);
@@ -36,9 +45,14 @@ async function resetDemo() {
   }
   return withTransaction(async (tx) => {
     const out = {};
-    for (const s of SEEDERS) out[s.name] = await s.run(tx);
+    for (const s of SEEDERS) {
+      if (s.livedOnly && !opts.lived) continue;
+      out[s.name] = await s.run(tx, null, opts);
+    }
+    await settleAfterInit(tx);
+    await require('../services/sampleRefresh').recordSeeded(tx);
     return out;
   });
 }
 
-module.exports = { resetDemo, SEEDERS };
+module.exports = { resetDemo, SEEDERS, SAMPLE_UNREAD_KEEP };

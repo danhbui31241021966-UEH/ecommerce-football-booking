@@ -12,13 +12,13 @@ const { resetDemo } = require('../../src/seed');
 const { addDays, vnToMs } = require('../../src/lib/time');
 const { findClaimDrift } = require('../../src/services/bookingState');
 
-/** Xóa sạch dữ liệu mọi bảng (trừ sessions) và đưa đồng hồ về giờ thật. */
+/** Xóa sạch dữ liệu mọi bảng (trừ dấu nâng cấp schema) và đưa đồng hồ về giờ thật. */
 async function emptyData() {
   clock.setOffsetMinutes(0);
   const conn = await pool.getConnection();
   try {
     const [tables] = await conn.query(
-      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'",
     );
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const t of tables) await conn.query(`TRUNCATE TABLE \`${t.name}\``);
@@ -73,8 +73,8 @@ const tomorrow = () => addDays(clock.today(), 1);
 const setNow = (stamp) => clock.setOffsetMinutes((vnToMs(stamp) - Date.now()) / 60000);
 
 /** Chạy app trên cổng ngẫu nhiên; trả { base, agent(), close() }. */
-async function startApp({ production = false, proxySecret = null, devRoutes } = {}) {
-  const app = createApp({ production, proxySecret, ...(devRoutes !== undefined ? { devRoutes } : {}) });
+async function startApp({ production = false, devRoutes, sepayWebhook } = {}) {
+  const app = createApp({ production, ...(devRoutes !== undefined ? { devRoutes } : {}), ...(sepayWebhook !== undefined ? { sepayWebhook } : {}) });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });

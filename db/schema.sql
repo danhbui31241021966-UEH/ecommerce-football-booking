@@ -18,6 +18,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS sample_runs;
 DROP TABLE IF EXISTS bank_transactions;
 DROP TABLE IF EXISTS league_events;
 DROP TABLE IF EXISTS league_matches;
@@ -43,6 +44,7 @@ CREATE TABLE users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   full_name     VARCHAR(100) NOT NULL,
   email         VARCHAR(191) NULL,
+  email_verified_at DATETIME NULL,                      -- NULL = chưa xác nhận; đổi email thì về NULL
   phone         VARCHAR(15)  NOT NULL,
   password_hash VARCHAR(100) NOT NULL,
   role          ENUM('customer','owner','admin') NOT NULL DEFAULT 'customer',
@@ -283,6 +285,16 @@ CREATE TABLE sessions (
   expires    INT UNSIGNED NOT NULL,
   data       MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
   INDEX idx_session_expires (expires)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Dấu đã làm của việc làm mới dữ liệu mẫu (services/sampleRefresh.js): mỗi (loại, mẫu, ngày đích) chỉ ghi một lần.
+-- Cùng DDL với CREATE TABLE IF NOT EXISTS ở sampleRefresh.js (DB đang chạy không dựng lại schema được).
+CREATE TABLE sample_runs (
+  kind        VARCHAR(20) NOT NULL,
+  seed_key    VARCHAR(40) NOT NULL,
+  target_date DATE NOT NULL,
+  created_at  DATETIME NOT NULL,
+  PRIMARY KEY (kind, seed_key, target_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Ghép kèo (R13) và kèo tiền sân (R15). Mỗi trận có đúng một booking (matches.booking_id, trạng thái `matching` giữ ô qua

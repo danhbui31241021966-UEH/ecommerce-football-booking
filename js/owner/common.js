@@ -2,7 +2,7 @@
 import { mountShell, toast } from '/js/ui/shell.js';
 import { icon } from '/js/ui/icons.js';
 import { api } from '/js/api.js';
-import { vnToMs, msToVn, secondsLeft, addDays } from '/js/ui/format.js';
+import { vnToMs, msToVn, secondsLeft, addDays, mmss } from '/js/ui/format.js';
 
 export { toast, icon, api };
 
@@ -13,7 +13,6 @@ export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
-const p2 = (n) => String(n).padStart(2, '0');
 // Thời điểm trong contract là giờ Việt Nam; đổi qua format.js để không phụ thuộc múi giờ máy.
 // Giờ hiện tại lấy từ meta().now (mock có thể tua đồng hồ), không dùng giờ máy.
 let clockOffset = 0;
@@ -133,7 +132,7 @@ export function tickCountdowns(onExpire) {
         expired = true;
         return;
       }
-      el.textContent = `${el.dataset.pre || ''}Còn ${p2(Math.floor(left / 60))}:${p2(left % 60)}`;
+      el.textContent = `${el.dataset.pre || ''}Còn ${mmss(left)}`;
       el.classList.toggle('soon', left < 180);
     });
     if (expired && onExpire) {
@@ -149,7 +148,7 @@ export const countdownHtml = (b) =>
 /** R3: đơn đã có sân chưa trả tiền còn hạn chuyển khoản (expiresAt của bước đang chờ), khác hạn chủ sân đồng ý của đơn pending. */
 export const payByHtml = (b) =>
   b.status === 'confirmed' && b.paymentStatus === 'unpaid' && b.expiresAt
-    ? `<span class="countdown-sm" data-expires="${esc(b.expiresAt)}" data-pre="Đang giữ sân · chuyển khoản trước ${esc(b.expiresAt.slice(11, 16))} · ">Đang giữ sân · chuyển khoản trước ${esc(b.expiresAt.slice(11, 16))} · Còn --:--</span>`
+    ? `<span class="countdown-sm" data-expires="${esc(b.expiresAt)}" data-pre="Chuyển khoản trước ${esc(b.expiresAt.slice(11, 16))} · ">Chuyển khoản trước ${esc(b.expiresAt.slice(11, 16))} · Còn --:--</span>`
     : '';
 
 // ---------- hộp thoại ----------
@@ -487,7 +486,7 @@ export function bookingRow(b, { showDate = true } = {}) {
       b.source !== 'phone' && (b.status === 'pending' || b.customerReliability) ? `<p>${reliabilityHtml(b.customerReliability)}</p>` : ''
     }</div>
     <div class="bk-court"><span>${esc(b.courtName)} · sân ${esc(b.fieldType)} người</span><span class="code">${esc(b.code)}</span></div>
-    <div class="bk-state">${b.status === 'confirmed' ? badge(b.status, b.paymentStatus === 'paid' ? 'Đã có sân' : b.expiresAt ? `Đang giữ sân · chuyển khoản trước ${esc(b.expiresAt.slice(11, 16))}` : 'Đã có sân · chưa chuyển khoản') : badge(b.status)}${sourceBadge(b)}${payBadge(b)}${refundBadge(b)}${b.status === 'pending' ? countdownHtml(b) : payByHtml(b)}</div>
+    <div class="bk-state">${b.status === 'confirmed' ? badge(b.status, 'Đã có sân'): badge(b.status)}${sourceBadge(b)}${payBadge(b)}${refundBadge(b)}${b.status === 'pending' ? countdownHtml(b) : payByHtml(b)}</div>
     <div class="bk-money"><span class="price">${money(b.price)}</span>${sale}</div>
     <div class="bk-actions">${actionButtons(b)}</div>
   </li>`;

@@ -8,7 +8,7 @@ const { readMock } = require('./core');
 
 const roundThousand = (amount) => Math.round(amount / 1000) * 1000;
 
-async function seedTransfers(tx) {
+async function seedTransfers(tx, job = null) {
   const mock = readMock('bookings');
   const nowMs = clock.nowMs();
   const ago = (minutes) => msToVn(nowMs - minutes * 60000);
@@ -26,6 +26,7 @@ async function seedTransfers(tx) {
       [template.userId, template.courtId, startAt],
     );
     if (!booking) continue;
+    if (job && (await tx.one('SELECT 1 AS x FROM transfers WHERE booking_id = ?', [booking.id]) || !(await job.gate('transfer', template.key, date)))) continue;
 
     const askPrice = Math.min(booking.price, roundThousand((booking.price * spec.askPercent) / 100));
     const createdAt = ago(spec.minAgo);
@@ -51,7 +52,7 @@ async function seedTransfers(tx) {
     for (const waiter of waiters) {
       await notify(tx, waiter.userId,
         `Có đội đăng pass giờ ${shortTs(booking.startAt)} tại ${venue.name} · ${court.name}, giá ${money(askPrice)}. Bạn đang chờ giờ này nên được ưu tiên nhận đến ${priorityUntil.slice(11, 16)}.`,
-        { link: `/transfer.html?id=${transferId}`, at: createdAt });
+        { link: `/transfer.html?id=${transferId}`, at: createdAt, read: !!job });
     }
 
     if (spec.claimedBy) {
@@ -68,7 +69,7 @@ async function seedTransfers(tx) {
         const claimer = await tx.one('SELECT full_name FROM users WHERE id = ?', [spec.claimedBy]);
         await notify(tx, venue.ownerId,
           `${claimer.fullName} nhận pass sân ${booking.code} (${court.name} ${shortTs(booking.startAt)}), chuyển ${money(askPrice)} nội dung NH${booking.code}. Nhận được tiền thì bấm xác nhận trước ${claimExpiresAt.slice(11, 16)}.`,
-          { bookingId: booking.id, link: '/owner-bookings.html#transfers', at: claimedAt });
+          { bookingId: booking.id, link: '/owner-bookings.html#transfers', at: claimedAt, read: !!job });
       }
     }
 

@@ -26,5 +26,5 @@ if (process.env.MAIL_UPSTREAM) {
     req.pipe(out);
   });
 }
-mountStatic(app, root);
+mountStatic(app, root, { serveMock: true });
 app.listen(PORT, '127.0.0.1', () => console.log(`Prototype: http://127.0.0.1:${PORT}/styleguide.html`));

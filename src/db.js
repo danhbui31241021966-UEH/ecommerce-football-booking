@@ -39,14 +39,23 @@ const db = wrap(pool);
 
 const RETRYABLE = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
 
-/** Chạy fn(tx) trong một transaction; tx có query/one như db. Tự thử lại tối đa 2 lần khi deadlock. */
+/**
+ * Chạy fn(tx) trong một transaction; tx có query/one như db. Tự thử lại tối đa 2 lần khi deadlock.
+ * tx.afterCommit(fn) đăng ký việc chạy SAU khi commit xong (không giữ transaction hay kết nối): gửi mail, việc không được làm hỏng thao tác.
+ * Rollback hoặc thử lại thì bỏ; fn lỗi chỉ ghi log, không đổi kết quả của thao tác đã commit.
+ */
 async function withTransaction(fn) {
   for (let attempt = 0; ; attempt += 1) {
     const conn = await pool.getConnection();
+    const after = [];
+    let committed = false;
     try {
       await conn.beginTransaction();
-      const result = await fn(wrap(conn));
+      const tx = wrap(conn);
+      tx.afterCommit = (cb) => { after.push(cb); };
+      const result = await fn(tx);
       await conn.commit();
+      committed = true;
       return result;
     } catch (err) {
       await conn.rollback().catch(() => {});
@@ -54,6 +63,11 @@ async function withTransaction(fn) {
       throw err;
     } finally {
       conn.release();
+      if (committed) {
+        for (const cb of after) {
+          Promise.resolve().then(cb).catch((e) => console.error('afterCommit lỗi:', e && e.code ? e.code : 'unknown'));
+        }
+      }
     }
   }
 }

@@ -1,5 +1,5 @@
 // Chủ sân dùng khu mới: làm việc hằng ngày, đếm số lần bấm; kiểm bố cục Hôm nay, lịch từng sân, link cũ.
-import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, dayPlus } from './lib.mjs';
+import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, dayPlus, pickAny, isReal } from './lib.mjs';
 const { b, p } = await start();
 const attempt = (expr) => p.evaluate(`(async()=>{const {api}=await import('/js/api.js');try{const r=await (${expr})(api);return {ok:true,r}}catch(e){return {ok:false,status:e.status,msg:e.message}}})()`);
 const must = (c, m) => { if (!c) throw new Error(m); };
@@ -23,7 +23,19 @@ const goMenu = async (label) => {
 
 await step(p, 'ownux', 'notification-badge-caps-at-99-plus', async () => {
   await reset(); await loginAs(p, OWNER);
-  await p.evaluate(() => {
+  if (await isReal(p)) {
+    // Backend: chủ sân nhận thông báo thật khi khách đặt rồi huỷ; lặp lại tới khi đủ 100 chưa đọc.
+    const day = dayPlus((await mockNow(p)).slice(0, 10), 1);
+    await loginAs(p, 'khach1@datsan.local');
+    const unread = async () => (await api(p, 'a=>a.notifications()')).unread;
+    for (let i = 0; i < 110; i++) {
+      const slot = await pickAny(p, 1, day, '06:00'); must(slot, 'hết giờ trống để tạo thông báo');
+      const r = await p.evaluate(async ([c, d, st]) => { const { api } = await import('/js/api.js'); try { const b = await api.createBooking({ courtId: c, date: d, start: st }); await api.cancelBooking(b.id || b.booking?.id, 'thử'); return 'ok'; } catch (e) { return 'err ' + e.status + ' ' + e.message; } }, [slot.court, day, slot.start]);
+      if (r !== 'ok') throw new Error('tạo thông báo qua API thật bị chặn sau ' + i + ' vòng: ' + r);
+    }
+    await loginAs(p, OWNER);
+    must(await unread() >= 100, 'chủ sân chưa đủ 100 chưa đọc: ' + await unread());
+  } else await p.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('sannhanh.mock')); const state = JSON.parse(localStorage.getItem(key));
     const ownerId = state.sessionUserId;
     for (let i = 0; i < 100; i++) state.notifications.push({ id: ++state.ids.notification, userId: ownerId, message: 'test', link: '/notifications.html', isRead: false, createdAt: new Date().toISOString() });
@@ -167,7 +179,7 @@ await step(p, 'ownux', '10-pass-and-match-cards-in-today', async () => {
   const codes = (await text()).match(/SN\d{5}/g) || []; const dup = await dupCodes(); must(!dup.length, 'đơn trùng: ' + dup);
   // Chủ sân xử lý pass ngay trong Hôm nay.
   await p.click('[data-tr-confirm]'); await p.waitForSelector('dialog[open]'); await p.click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
-  await p.waitForTimeout(500); must(await p.locator('[data-tr-confirm]').count() === 0, 'thẻ pass chưa biến mất');
+  await p.waitForFunction(() => !document.querySelector('[data-tr-confirm]'), null, { timeout: 15000 }).catch(() => {}); must(await p.locator('[data-tr-confirm]').count() === 0, 'thẻ pass chưa biến mất');
   const tr = (await attempt('a=>a.owner.transfers()')).r.find((x) => x.id === T.id); must(tr.status === 'completed', 'pass chưa xong: ' + tr.status);
   must(await p.locator('[data-act=refund]').count() >= 1, 'chưa hiện thẻ "Đã chuyển lại" cho đội pass');
   await shot('today-cards');
@@ -249,16 +261,21 @@ await step(p, 'ownux', '16-settings-groups-save-separately', async () => {
   await p.click('.set-group[data-key=info] > summary'); await p.click('.set-group[data-key=rules] > summary');
   const v1 = (await attempt('a=>a.owner.venues()')).r[0];
   await p.fill('#name', v1.name + ' (mới)'); await p.fill('#rules', 'Không mang giày đinh. Không hút thuốc.');
-  const rulesBtn = p.locator('.set-form[data-group=rules] button[type=submit]'); await rulesBtn.click(); await p.waitForTimeout(600);
+  const rulesBtn = p.locator('.set-form[data-group=rules] button[type=submit]');
+  // Chờ theo điều kiện thật, hạn 10s: sau khi lưu nhóm nội quy trang gọi lại danh sách sân rồi vẽ lại, ô tên (đang sửa dở) phải về giá trị đã lưu.
+  // Trang không vẽ lại thì hết hạn và bước đỏ.
+  const t0 = Date.now(); await rulesBtn.click();
+  await p.waitForFunction((n) => document.querySelector('#name')?.value === n, v1.name, { timeout: 10000 }).catch(async () => { throw new Error(`ô tên không về giá trị đã lưu sau 10s (đang là "${await p.inputValue('#name')}")`); });
+  const redrawMs = Date.now() - t0;
   const v2 = (await attempt('a=>a.owner.venues()')).r[0];
   must(v2.rules.includes('giày đinh'), 'nhóm nội quy chưa lưu'); must(v2.name === v1.name, 'lưu nhóm nội quy đã lưu cả tên sân đang sửa dở');
   must(await p.locator('.set-group[data-key=info]').evaluate((d) => d.open), 'nhóm đang mở bị đóng sau khi lưu');
   must((await p.inputValue('#name')) === v1.name, 'ô tên sân phải về giá trị đã lưu');
-  await p.fill('#name', v1.name + ' (mới)'); await p.click('.set-form[data-group=info] button[type=submit]'); await p.waitForTimeout(600);
-  must((await attempt('a=>a.owner.venues()')).r[0].name === v1.name + ' (mới)', 'nhóm thông tin chưa lưu');
-  await p.fill('#name', v1.name); await p.click('.set-form[data-group=info] button[type=submit]'); await p.waitForTimeout(500);
+  const nameIs = async (want) => { const end = Date.now() + 10000; let got; while (Date.now() < end) { got = (await attempt('a=>a.owner.venues()')).r?.[0]?.name; if (got === want) { await p.waitForFunction(() => document.querySelector('form[data-group=info] .state')?.textContent.trim() === 'Đã lưu', null, { timeout: 10000 }).catch(() => { throw new Error('API đã có tên mới nhưng form thông tin không báo Đã lưu (trang chưa vẽ lại) sau 10s'); }); return; } await p.waitForTimeout(150); } throw new Error(`API không trả tên "${want}" sau 10s, đang là "${got}"`); };
+  await p.fill('#name', v1.name + ' (mới)'); await p.click('.set-form[data-group=info] button[type=submit]'); await nameIs(v1.name + ' (mới)');
+  await p.fill('#name', v1.name); await p.click('.set-form[data-group=info] button[type=submit]'); await nameIs(v1.name);
   await p.click('.set-group[data-key=info] > summary'); await p.click('.set-group[data-key=rules] > summary'); await p.click('.set-group[data-key=courts] > summary'); await p.waitForSelector('.court');
-  await shot('settings'); return groups.join(' | ');
+  await shot('settings'); return `ô tên về giá trị đã lưu sau ${redrawMs}ms kể từ lúc bấm lưu nội quy; ` + groups.join(' | ');
 }, { shot: false });
 
 console.log('\nBảng số lần bấm (' + W + 'px):'); for (const [n, c] of table) console.log(`  ${String(c).padStart(2)}  ${n}`);

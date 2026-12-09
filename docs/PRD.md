@@ -101,7 +101,7 @@ Mail xác nhận email là mail thứ tư, gửi ngay sau đăng ký hoặc khi 
 | 3 | Chi tiết sân | Ảnh, địa chỉ + link Google Maps, tiện ích, nội quy, chính sách hủy. **Lưới slot**: 3 chip ngày; mobile chia Sáng/Chiều/Tối, desktop mỗi cột một sân con. Trạng thái ô: trống / đã đặt / đang giữ / bị chặn / đã qua / đang giữ cho người khác / **đang giữ cho bạn**. Ô đã có người giữ có nút "Báo tôi khi trống". Thanh dưới cùng tóm tắt lựa chọn + giá + nút Đặt. |
 | 4 | Xác nhận đặt (hộp thoại) | Sân, giờ, giá gốc/giảm/tổng, ghi chú, chính sách hủy kèm **mốc giờ cụ thể** ("hủy trước 19:00 30/10 hoàn 100%"). Báo trước nếu lịch đặt sẽ phải chờ duyệt (do sân hoặc do độ tin cậy). |
 | 5 | Chi tiết lịch đặt + thanh toán | Mã lịch đặt, trạng thái, đồng hồ đếm ngược nếu đang chờ duyệt, hoặc hạn chuyển khoản ("Chuyển khoản trước HH:mm (còn mm:ss)") nếu đã có sân mà chưa trả tiền. **VietQR** + ngân hàng, số TK, tên TK, số tiền, nội dung – mỗi dòng có nút Sao chép. Nút hủy hiện số tiền sẽ được hoàn. Lịch sử trạng thái. |
-| 6 | Lịch đặt của tôi | Tab: Sắp tới / Đã qua / Đang chờ slot (danh sách chờ, có nút rời hàng; lượt đang được giữ quyền nổi bật kèm hạn) / Pass sân (các lần mình đăng, kèm Chưa hoàn / Đã hoàn) / Ghép kèo (các trận mình mở hoặc vào, kèm trạng thái và Chưa hoàn / Đã hoàn). Trang chi tiết lịch đặt (màn 5) có form "Pass lại" và nút rút đăng pass. |
+| 6 | Lịch đặt của tôi | Tab: Sắp tới / Đã kết thúc (đã đá, đã hủy, bị từ chối, hết hạn, bùng, đã pass — kể cả đơn của ngày chưa tới mà đã hủy hoặc hết hạn; tên không dùng "Đã qua" vì nội dung không chỉ theo thời gian) / Đang chờ slot (danh sách chờ, có nút rời hàng; lượt đang được giữ quyền nổi bật kèm hạn) / Pass sân (các lần mình đăng, kèm Chưa hoàn / Đã hoàn) / Ghép kèo (các trận mình mở hoặc vào, kèm trạng thái và Chưa hoàn / Đã hoàn). Trang chi tiết lịch đặt (màn 5) có form "Pass lại" và nút rút đăng pass. |
 | 7 | Thông báo | Danh sách, đánh dấu đã đọc, bấm để mở trang liên quan. *(Dùng chung cho chủ sân.)* |
 | 8 | Đăng nhập | Một ô “Số điện thoại hoặc email” và mật khẩu. Tài khoản cũ vẫn đăng nhập bằng email. Khi `next` là một giờ đặt sân đã chọn, hiện tên sân, sân con, ngày và giờ trước khi đăng nhập. |
 | 9 | Đăng ký | Họ tên, số điện thoại, email và mật khẩu. Ở bản prototype email **bắt buộc**, không trùng email đã có, và đăng ký xong thì gửi mail xác nhận; nếu chưa gửi được thì hiện câu báo rõ rồi cho đi tiếp với email "chưa xác nhận". Ở chế độ thật email không bắt buộc và không có xác nhận. Số Việt Nam chuẩn hóa về `0` + 9 chữ số; chấp nhận đầu vào `0`, `84` hoặc `+84` và dấu cách. Không có xác minh OTP hay quên mật khẩu; số điện thoại chưa xác minh nên người dùng cần nhập đúng số để tránh mất khả năng đăng nhập. Đăng nhập vẫn bằng số điện thoại hoặc email. |
@@ -182,7 +182,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | POST | `/api/bookings` | `{ courtId, date, start, note, idempotencyKey }` → `Booking`. 409 nếu slot vừa bị người khác giữ. |
-| GET | `/api/bookings/mine` | `[Booking]` |
+| GET | `/api/bookings/mine` | `[Booking]`, tối đa 200 dòng mới nhất. Thêm `?withTotal=1` thì trả `{ items: [Booking], total, limit, truncated }` (`truncated` = `total` lớn hơn số dòng trả về; không có tham số thì vẫn là mảng như cũ). Cùng quy ước cho `GET /api/owner/bookings` và `GET /api/admin/bookings`. |
 | GET | `/api/bookings/reliability` | `Reliability` của chính mình. |
 | GET | `/api/bookings/:id` | `BookingDetail` |
 | POST | `/api/bookings/:id/cancel` | `{ reason }` → `BookingDetail` |
@@ -210,6 +210,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | DELETE | `/api/requests/:id` | Hủy nhu cầu đang mở; chào giá mở thành `void`. 409 nếu đã chốt hoặc đã kết thúc. |
 | POST | `/api/requests/:id/accept` | `{ offerId }` → `Booking` (đúng luồng đặt thường, giá = giá chào). 409: nhu cầu đã kết thúc, chào giá không còn hiệu lực/hết hạn, hoặc không còn dùng được (slot bị lấy, bị chặn, giữ cho người chờ, chuyển sang chế độ đủ hai đội, giá niêm yết đã thấp hơn giá chào) — khi đó không tạo booking. |
 | GET | `/api/notifications` | `{ unread, items: [Notification] }` |
+| POST | `/api/notifications/:id/read` | → `{ ok: true }`. Chỉ thông báo của chính mình; id của người khác hay không có đều 404 như nhau. |
 | POST | `/api/notifications/read-all` | |
 
 ### Chủ sân (`/api/owner`)
@@ -217,7 +218,7 @@ Prototype FE dùng dữ liệu giả **đúng theo contract này**; khi có BE c
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | GET / POST | `/venues` | Danh sách sân của mình / tạo sân. |
-| PUT | `/venues/:id` | Sửa sân (gồm ngân hàng, khung cao điểm, % giảm giờ chót). |
+| PUT | `/venues/:id` | Sửa sân (gồm ngân hàng, khung cao điểm, % giảm giờ chót). Chủ sân là tài khoản mẫu dùng chung (mật khẩu công khai, `services/sampleAccounts.js`) bị 403 `shared_account` khi đổi nơi nhận tiền (`bankBin/bankAccount/bankAccountName` khác giá trị đang lưu), và khi tạo sân (`POST /venues`) kèm tài khoản; sân tạo không kèm tài khoản thì chưa có mã QR. Mọi việc khác (giá, giờ, nội quy, duyệt đơn…) giữ nguyên. Chi tiết sân trả `bankLocked` để trang cài đặt khóa nhóm tài khoản nhận tiền. |
 | POST | `/venues/:id/courts` | Thêm sân con. |
 | PUT | `/courts/:id` | Sửa sân con. |
 | GET | `/venues/:id/schedule?date=` | `Schedule` có thêm chi tiết booking, lý do chặn, số người chờ. |

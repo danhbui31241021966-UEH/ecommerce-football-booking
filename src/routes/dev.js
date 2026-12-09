@@ -11,6 +11,7 @@ const { startSession, publicUser } = require('./auth');
 const bank = require('../services/bankOps');
 
 const router = express.Router();
+router.use('/mails', require('../mail/dev-mails'));
 
 const state = (user) => ({ now: clock.now(), clockOffsetMin: clock.getOffsetMinutes(), user: publicUser(user) || null });
 

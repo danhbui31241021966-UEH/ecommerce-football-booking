@@ -41,6 +41,7 @@ export function mailErrorText(e) {
   const code = e instanceof MailError ? e.code : 'unavailable';
   if (code === 'expired') return 'Liên kết xác nhận đã hết hạn. Bạn có thể gửi lại mail xác nhận trong trang Tài khoản.';
   if (code === 'invalid') return 'Liên kết xác nhận không hợp lệ. Bạn có thể gửi lại mail xác nhận trong trang Tài khoản.';
+  if (code === 'changed') return 'Email của tài khoản đã được đổi sau khi mail này được gửi. Hãy dùng liên kết trong mail xác nhận mới nhất, hoặc gửi lại mail xác nhận trong trang Tài khoản.';
   if (code === 'unverified') return 'Email chưa được xác nhận.';
   return 'Tạm thời chưa gửi được mail. Bạn thử lại sau ít phút nhé.';
 }

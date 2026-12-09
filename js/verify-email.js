@@ -13,8 +13,8 @@ await mountShell();
 // Không tự confirm khi tải trang: bộ quét link chạy JS sẽ kích hoạt được. Người dùng bấm nút thì mới gọi confirm.
 const t = new URLSearchParams(location.search).get('t');
 history.replaceState(null, '', location.pathname); // token không nằm lại trong thanh địa chỉ, chỉ giữ trong bộ nhớ cho nút
-if (!api.email) show('Tính năng chưa bật', 'Xác nhận email chưa dùng được ở bản này.', false);
-else if (!t) show('Liên kết không hợp lệ', mailErrorText(new MailError('invalid')), false);
+if (!api.email || !(await api.email.enabled().catch(() => false))) show('Tính năng chưa bật', 'Xác nhận email chưa dùng được ở bản này.', false);
+else if (!t) show('Liên kết không hợp lệ', `${mailErrorText(new MailError('invalid'))} Nếu bạn vừa tải lại trang này thì mã trong liên kết đã được xóa khỏi thanh địa chỉ: hãy mở lại liên kết trong email xác nhận.`, false);
 else {
   $('root').innerHTML = `<section class="card card-pad verify-result"><h1 class="h2" id="verify-title">Xác nhận email của bạn</h1><p>Bấm nút bên dưới để xác nhận email đăng ký tài khoản GGO.</p>
     <button class="btn btn-dark" type="button" id="verify-go">Xác nhận email</button></section>`;

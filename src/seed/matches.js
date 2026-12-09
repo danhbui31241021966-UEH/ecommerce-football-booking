@@ -7,12 +7,13 @@ const { loadVenue } = require('../services/venueStore');
 const { slotEndAt, basePriceOf } = require('../services/slotGrid');
 const { bookingCode } = require('../services/bookingCore');
 const { money, shortTs } = require('../services/notify');
+const { setStatus } = require('../services/bookingState');
 const { halfOf, loserShareOf, stakeText, payContent, REPORT_HOURS, TOPUP_HOURS } = require('../services/matchOps');
 const { readMock } = require('./core');
 
 const winnerText = (w) => (w === 'draw' ? 'hòa' : `${w === 'host' ? 'đội mở kèo' : 'đội vào kèo'} thắng`);
 
-async function seedMatches(tx) {
+async function seedMatches(tx, job = null, opts = {}) {
   const spec = readMock('matches');
   const nowMs = clock.nowMs();
   const today = clock.today();
@@ -21,16 +22,18 @@ async function seedMatches(tx) {
   const hist = (bookingId, action, from, to, actorId, role, note, at) =>
     tx.query('INSERT INTO booking_history (booking_id, action, from_status, to_status, actor_id, actor_role, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [bookingId, action, from, to, actorId, role, note, at]);
   const note = (userId, bookingId, message, createdAt, isRead = 0) =>
-    tx.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, '/owner-bookings.html#matches', ?, ?)", [userId, bookingId, message, isRead, createdAt]);
+    tx.query("INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, '/owner-bookings.html#matches', ?, ?)", [userId, bookingId, message, job ? 1 : isRead, createdAt]);
 
-  for (const s of spec.matches) {
+  for (const [index, s] of spec.matches.entries()) {
     const row = await tx.one('SELECT venue_id FROM courts WHERE id = ?', [s.courtId]);
     if (!row) continue;
     const venue = await loadVenue(row.venueId, { activeOnly: false, conn: tx });
     const court = venue.courts.find((c) => c.id === s.courtId);
+    if (job && !job.ownerOk(venue.ownerId)) continue;
     const date = addDays(today, s.day);
     const startAt = `${date} ${s.start}:00`;
     if (await tx.one('SELECT 1 AS x FROM slot_claims WHERE court_id = ? AND start_at = ?', [court.id, startAt])) continue;
+    if (job && !(await job.gate('match', `m${index}`, date))) continue;
     const endAt = slotEndAt(venue, date, s.start);
     const price = basePriceOf(venue, court, s.start);
     const hostAmount = halfOf(price);
@@ -94,6 +97,15 @@ async function seedMatches(tx) {
             ...(s.winner !== 'draw' && bank ? [bank.bin, bank.account, bank.accountName] : s.winner === 'draw' ? [] : [null, null, null]), matchId],
         );
         await hist(bookingId, 'match_result', null, null, null, 'system', `Kết quả ${stakeText(s.loserPercent)}: ${winnerText(s.winner)}, hai đội khớp nhau`, ago(60));
+        // Dữ liệu mẫu sống (khởi tạo production, tác vụ làm mới): kèo đã chốt kết quả thì trận đã đá xong, đơn của nó đã ghi đã đá (seed mặc định giữ nguyên).
+        if (job || opts.lived) {
+          // Hai phần tiền đã nộp trước giờ đá (mẫu ghi "vừa nộp" vì kèo từng chưa đá): kéo về trước giờ đá để đơn đã đá không có giờ trả tiền sau khi trận kết thúc.
+          const paidBy = msToVn(vnToMs(startAt) - 2 * 3600000);
+          await tx.query('UPDATE bookings SET paid_at = ? WHERE id = ?', [paidBy, bookingId]);
+          await tx.query('UPDATE matches SET guest_paid_at = ?, joined_at = ? WHERE id = ?', [paidBy, paidBy, matchId]);
+          await setStatus(tx, bookingId, 'completed');
+          await hist(bookingId, 'attendance', 'confirmed', 'completed', venue.ownerId, 'owner', '', ago(30));
+        }
       }
     }
     if (s.state === 'open') await note(venue.ownerId, bookingId, `Kèo ${court.name} ${label} đang tìm đội đá cùng.`, hostPaidAt || created, 1);

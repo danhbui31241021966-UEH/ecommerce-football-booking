@@ -10,19 +10,20 @@ const { money } = require('../services/notify');
 const { venueFits, slotsInWindow, reqLabel } = require('../services/requestOps');
 const { readMock } = require('./core');
 
-async function seedRequests(tx) {
+async function seedRequests(tx, job = null) {
   const spec = readMock('requests');
   const nowMs = clock.nowMs();
   const today = clock.today();
   const ago = (min) => msToVn(nowMs - min * 60000);
-  const venues = await loadVenues({ conn: tx });
+  const venues = (await loadVenues({ conn: tx })).filter((v) => !job || job.ownerOk(v.ownerId));
   const note = (userId, bookingId, message, link, isRead, at) =>
-    tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, bookingId, message, link, isRead ? 1 : 0, at]);
+    tx.query('INSERT INTO notifications (user_id, booking_id, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?)', [userId, bookingId, message, link, job || isRead ? 1 : 0, at]);
   let requests = 0;
   let offers = 0;
 
-  for (const s of spec.requests) {
+  for (const [index, s] of spec.requests.entries()) {
     const date = addDays(today, s.day);
+    if (job && !(await job.gate('request', `r${index}`, date))) continue;
     const created = ago(s.minAgo);
     const closesAt = msToVn(vnToMs(`${date} ${s.from}`) - RULES.requestCloseMinutes * 60000);
     const r = { district: s.district, wantDate: date, fromTime: s.from, toTime: s.to, fieldType: s.fieldType };

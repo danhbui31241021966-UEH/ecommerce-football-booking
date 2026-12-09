@@ -1,7 +1,8 @@
 // Người lạ trên bản demo (dữ liệu mẫu): tìm sân → Giỏ sân → đăng ký → đặt → chuyển khoản mô phỏng → Lịch đặt của tôi,
 // dữ liệu còn sau khi tải lại và sau khi sang ngày mới; giờ đã đặt không đặt lại được; chủ sân/admin thấy đơn.
-import { start, step, save, api, anchor, U, W, logs } from './lib.mjs';
+import { start, step, save, api, anchor, U, W, logs, isReal } from './lib.mjs';
 const { b, p } = await start();
+const REAL = await (async () => { await p.goto(U + '/about.html'); return isReal(p); })();
 let picked, code, bookingId;
 
 await step(p, 'journey', '00-reset-logged-out', async () => { const now = await anchor(p, '08:00'); await api(p, 'a=>a.logout()'); return 'now=' + now; }, { shot: false });
@@ -47,7 +48,7 @@ await step(p, 'journey', '09-my-bookings-after-reload', async () => {
   const inCart = await p.locator('[data-cart-count]').first().innerText();
   if (inCart !== '0') throw new Error('giờ đã đặt vẫn nằm trong Giỏ sân: ' + inCart);
 });
-await step(p, 'journey', '10-kept-after-new-day', async () => {
+if (!REAL) await step(p, 'journey', '10-kept-after-new-day', async () => {
   // Giả lập trình duyệt mở lại vào ngày hôm sau: dữ liệu demo lưu từ hôm trước.
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('sannhanh.mock')) { const s = JSON.parse(localStorage.getItem(k)); s.seedDay = '2000-01-01'; localStorage.setItem(k, JSON.stringify(s)); } });
   await p.goto(`${U}/my-bookings.html`); await p.waitForSelector(`text=Mã ${code}`);
@@ -67,6 +68,17 @@ await step(p, 'journey', '12-admin-sees-paid-booking', async () => {
   await api(p, 'a=>a.logout()'); await api(p, 'a=>a.login({identifier:"admin@datsan.local",password:"Matkhau@123"})');
   const r = await api(p, `a=>a.admin.bookings({ q: '${code}' })`); const row = (r.bookings || r).find((x) => x.code === code);
   if (!row || row.paymentStatus !== 'paid') throw new Error('admin: ' + JSON.stringify(row));
+}, { shot: false });
+// Bản backend: dữ liệu nằm ở server nên "sang ngày mới" là tua đồng hồ server qua đường dev; đơn đã thanh toán phải còn nguyên.
+// Đặt sau bước 12 để bước 11 vẫn thử giờ còn ở tương lai.
+if (REAL) await step(p, 'journey', '10-kept-after-new-day', async () => {
+  const before = (await api(p, 'a=>a.meta()')).now;
+  await api(p, 'a=>a.proto.advanceClock(1440)');
+  const after = (await api(p, 'a=>a.meta()')).now;
+  if (after.slice(0, 10) === before.slice(0, 10)) throw new Error('đồng hồ server không sang ngày: ' + before + ' → ' + after);
+  const r = await api(p, `a=>a.admin.bookings({ q: '${code}' })`); const row = (r.bookings || r).find((x) => x.code === code);
+  if (!row || row.paymentStatus !== 'paid') throw new Error('sau ngày mới đơn đổi: ' + JSON.stringify(row));
+  return `${before} → ${after}; đơn ${code} vẫn paid`;
 }, { shot: false });
 await step(p, 'journey', '13-demo-note-in-footer', async () => { await p.goto(`${U}/`); return await p.locator('.footer-demo').first().innerText(); }, { shot: false });
 if (logs.length) console.log('LOGS', logs.join(' | '));

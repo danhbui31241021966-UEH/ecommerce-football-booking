@@ -1,4 +1,4 @@
-import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow } from './lib.mjs';
+import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, pickAny } from './lib.mjs';
 const { b, p } = await start();
 const VN = (s) => Date.parse(s.replace(' ', 'T') + '+07:00');
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
@@ -106,8 +106,16 @@ await step(p, 'request', '07-approval-venue-gives-pending-booking', async () => 
   const bk = await attempt(`a=>a.acceptOffer(${R4.id},${O4.id})`); must(bk.ok, bk.msg);
   must(bk.r.status === 'pending' && bk.r.expiresAt && bk.r.price === 240000, 'cụm sân chờ duyệt phải ra booking chờ duyệt: ' + JSON.stringify([bk.r.status, bk.r.expiresAt, bk.r.price]));
   await loginAs(p, CHUSAN2); const ob = (await attempt('a=>a.owner.bookings({venueId:2})')).r.find((x) => x.id === bk.r.id); must(ob && ob.status === 'pending', 'chủ sân không thấy booking chờ duyệt');
-  await loginAs(p, C); const rel = (await attempt('a=>a.myReliability()')).r; await loginAs(p, K3); const rel3 = (await attempt('a=>a.myReliability()')).r; must(rel3.restricted && !rel.restricted, 'cần khách bị hạn chế (R10) để kiểm tra');
-  const r10 = await post(K3, {}); must(r10.ok, r10.msg); const O10 = await offer(CHUSAN1, r10.r.id, null, 250000); await loginAs(p, K3);
+  await loginAs(p, C); const rel = (await attempt('a=>a.myReliability()')).r; // Khách bị hạn chế phải là khách đăng ký riêng: tài khoản mẫu dùng chung trên backend không bao giờ bị hạn chế. Hai lần hủy muộn (<12h trước giờ đá) là đủ.
+  const KR = `request.${Date.now()}@test.local`, phone = '09' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+  const today = (await mockNow(p)).slice(0, 10);
+  await attempt(`async a=>{await a.logout().catch(()=>{});await a.register({fullName:'Khách Bị Hạn Chế',phone:'${phone}',email:'${KR}',password:'Matkhau@123'})}`);
+  for (const after of ['10:00', '14:00']) {
+    const sl = await pickAny(p, 1, today, after); must(sl, 'không còn giờ trống trong ngày để tạo lần hủy muộn');
+    const lb = await attempt(`async a=>{const b=await a.createBooking({courtId:${sl.court},date:'${today}',start:'${sl.start}',note:''});await a.cancelBooking(b.id,'đổi lịch')}`); must(lb.ok, lb.msg);
+  }
+  const rel3 = (await attempt('a=>a.myReliability()')).r; must(rel3.restricted && !rel.restricted, 'cần khách bị hạn chế (R10) để kiểm tra: ' + JSON.stringify(rel3));
+  const r10 = await post(KR, {}); must(r10.ok, r10.msg); const O10 = await offer(CHUSAN1, r10.r.id, null, 250000); await loginAs(p, KR);
   const bk10 = await attempt(`a=>a.acceptOffer(${r10.r.id},${O10.id})`); must(bk10.ok && bk10.r.status === 'pending', 'khách bị hạn chế (R10) ở cụm tự xác nhận phải ra booking chờ duyệt: ' + JSON.stringify(bk10));
   return `cụm chờ duyệt → pending #${bk.r.id} giá ${bk.r.price}, hết hạn giữ ${bk.r.expiresAt}; khách bị R10 ở cụm tự xác nhận → pending #${bk10.r.id}`; }, { shot: false });
 await step(p, 'request', '08-withdraw-and-cancel-close-offers', async () => {

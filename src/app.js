@@ -8,21 +8,21 @@ const { loadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
 const { errorHandler, apiNotFound } = require('./middleware/error');
 const { sweepDue } = require('./middleware/sweep');
-const { proxyGate } = require('./middleware/proxy');
+const { strictInput } = require('./middleware/strictInput');
 const { mountStatic, SECURITY_HEADERS } = require('./static-site');
 
 /**
  * @param {{ production?: boolean }} [opts] production mặc định theo NODE_ENV; chỉ test truyền vào để dựng cả hai chế độ.
  * Ở production KHÔNG gắn router dev (không phải gắn rồi chặn): /api/dev/* khi đó là 404 như mọi đường dẫn lạ.
+ * Webhook SePay chỉ được gắn khi có SEPAY_API_KEY lúc dựng app; không có khóa thì /api/webhooks/* là 404 như đường dẫn lạ.
  */
-function createApp({ production = config.isProduction, proxySecret = null, devRoutes = process.env.ENABLE_DEV_ROUTES === 'true' } = {}) {
+function createApp({ production = config.isProduction, devRoutes = process.env.ENABLE_DEV_ROUTES === 'true', sepayWebhook = Boolean(config.sepayApiKey) } = {}) {
   const app = express();
   if (production) {
+    // Sau đúng một proxy (Traefik): req.ip là địa chỉ proxy thấy, cookie phiên Secure cần X-Forwarded-Proto=https của proxy.
     app.set('trust proxy', 1);
-    app.disable('x-powered-by'); // cổng proxy 404 chạy trước helmet: đừng lộ "Express" cho người gõ thẳng vào link tunnel
+    app.disable('x-powered-by');
   }
-  // Cổng proxy bật ở tiến trình production thật (config.isProduction: thiếu PROXY_SECRET thì chặn hết) hoặc khi test truyền proxySecret.
-  if (production && (config.isProduction || proxySecret)) app.use(proxyGate(() => proxySecret || config.proxySecret));
 
   app.use(helmet({ contentSecurityPolicy: false, hsts: false, frameguard: false }));
   app.use((req, res, next) => {
@@ -33,11 +33,11 @@ function createApp({ production = config.isProduction, proxySecret = null, devRo
   // Construct the API router before creating MySQLStore: a synchronous route-module load error must not leak
   // the store's expiry timer and keep startup/test processes alive.
   const api = express.Router();
-  api.use('/webhooks', require('./routes/webhooks')); // máy chủ gọi máy chủ: không phiên, không CSRF, tự xác thực bằng khóa API
+  if (sepayWebhook) api.use('/webhooks', require('./routes/webhooks')); // máy chủ gọi máy chủ: không phiên, không CSRF, tự xác thực bằng khóa API
+  api.use(strictInput);
   api.use(loadUser);
   api.use(csrfProtection);
   api.use(sweepDue);
-  api.use(require('./middleware/transfer-sweep'));
   api.use('/meta', require('./routes/meta'));
   api.use('/auth', require('./routes/auth').router);
   api.use('/venues', require('./routes/venues'));
@@ -84,7 +84,8 @@ function createApp({ production = config.isProduction, proxySecret = null, devRo
     res.type('application/javascript').set('Cache-Control', 'no-store');
     res.send(`export const SERVED_BY_API = true;\nexport const DEV_TOOLS = ${devTools};\n`);
   });
-  mountStatic(app);
+  // /styleguide là trang làm việc của người dựng giao diện (không có trong điều hướng); bản chạy thật không phục vụ, bản mock và prototype giữ như cũ.
+  mountStatic(app, undefined, { hidePages: production ? ['styleguide'] : [] });
   app.use(errorHandler);
 
   // Đóng store (hẹn giờ dọn session) khi tắt server hoặc kết thúc test. Chờ store khởi tạo xong, nếu không hẹn giờ

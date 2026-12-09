@@ -32,7 +32,11 @@ await step(p, 'phone', '01-demo-phone-bookings-and-overview-button', async () =>
   const lt = (await p.locator('#content').innerText()).replace(/\s+/g, ' '); must(/Đặt qua điện thoại/.test(lt) && /Anh Tùng/.test(lt) && /Chị Lan/.test(lt), 'danh sách chủ sân thiếu nhãn'); await shot('list', true);
   await p.goto(`${U}/owner`); await p.waitForSelector('#add-booking');
   await p.click('#add-booking'); await p.waitForSelector('dialog[open] #pb-name');
-  must((await p.inputValue('#pb-date')) === TODAY, 'ngày mặc định ≠ hôm nay'); must((await p.inputValue('#pb-start')) === '', 'đã chọn sẵn giờ');
+  // Hôm nay còn giờ thì mở sẵn hôm nay; hết giờ (ban đêm) thì hộp thoại mở sẵn ngày kế, kết quả không phụ thuộc giờ chạy.
+  { const left = (await sched(TODAY)).courts.some((c) => c.slots.some((x) => x.status !== 'past')); const want = left ? TODAY : dayPlus(TODAY, 1);
+    await p.waitForFunction((w) => document.querySelector('#pb-date')?.value === w, want, { timeout: 5000 }).catch(() => {});
+    must((await p.inputValue('#pb-date')) === want, `ngày mặc định ≠ ${left ? 'hôm nay' : 'ngày mai (hôm nay đã hết giờ)'} ${want}: ${await p.inputValue('#pb-date')}`); }
+   must((await p.inputValue('#pb-start')) === '', 'đã chọn sẵn giờ');
   await p.waitForFunction(() => document.querySelectorAll('#pb-start option').length > 5);
   await p.keyboard.press('Escape');
   return `${list.length} lịch điện thoại hôm nay; nút ở y=${Math.round(box.y)}`;
@@ -154,7 +158,7 @@ await step(p, 'phone', '07-block-still-works-via-new-dialog', async () => {
 await step(p, 'phone', '08-admin-and-lists-show-phone-label', async () => {
   await loginAs(p, 'admin@datsan.local'); const ad = (await attempt("a=>a.admin.bookings({q:'Anh Tùng'})")).r.filter((x) => x.source === 'phone');
   must(ad.length >= 1 && ad.every((x) => x.customerName), 'admin không thấy lịch điện thoại: ' + ad.length);
-  await p.goto(`${U}/admin-bookings`); await p.fill('#booking-search', 'Anh Tùng'); await p.click('#booking-filter'); await p.waitForSelector('.admin-record'); must(/Đặt qua điện thoại/.test(await p.locator('#booking-list').innerText()), 'admin list thiếu nhãn');
+  await p.goto(`${U}/admin-bookings`); await p.fill('#booking-search', 'Anh Tùng'); await p.click('#booking-filter'); await p.waitForLoadState('networkidle'); await p.waitForSelector('.admin-record'); must(/Đặt qua điện thoại/.test(await p.locator('#booking-list').innerText()), 'admin list thiếu nhãn');
   const logsA = (await attempt('a=>a.admin.logs({})')).r; must(JSON.stringify(logsA).includes('phone_create'), 'nhật ký thiếu phone_create');
   return `admin thấy ${ad.length} lịch điện thoại`;
 }, { shot: false });

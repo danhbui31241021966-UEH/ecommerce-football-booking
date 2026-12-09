@@ -52,7 +52,7 @@ const isBookable = (s) => s && (s.status === 'available' || s.offeredToYou);
 function setUrl() {
   const p = new URLSearchParams({ id: venueId, date });
   if (picked) (p.set('slot', picked.start), p.set('court', picked.courtId));
-  history.replaceState(null, '', `/product-detail.html?${p}`);
+  history.replaceState(null, '', `${location.pathname}?${p}`);
 }
 
 // Tiêu đề, mô tả, thẻ xem trước (Open Graph) và canonical theo từng sân; trang tĩnh chỉ có bản chung.
@@ -274,11 +274,17 @@ function paintPickedNote() {
   const want = params.get('slot');
   const el = $('picked-note');
   el.innerHTML = '';
-  if (!want || date !== params.get('date') || picked) return;
+  const asked = params.get('date');
+  if (!want || !asked || picked) return;
+  if (asked !== date) {
+    const why = asked < today ? 'đã qua nên không đặt được' : `chưa mở đặt (chỉ đặt trước ${meta.bookingWindowDays} ngày)`;
+    el.innerHTML = `<div class="notice warn picked-note" role="status">Ngày ${esc(`${asked.slice(8, 10)}/${asked.slice(5, 7)}/${asked.slice(0, 4)}`)} bạn chọn ${why}; trang đang hiện lịch ${esc(relativeDayLabel(date, today).split(',')[0].toLowerCase())}. Chọn giờ khác bên dưới.</div>`;
+    return;
+  }
   const court = Number(params.get('court')) || null;
   const s = court ? findSlot(court, want) : schedule.courts.map((c) => findSlot(c.id, want)).find(Boolean);
   if (!s) {
-    if (params.get('book')) el.innerHTML = `<div class="notice warn picked-note" role="status">Giờ ${esc(want)} bạn chọn không còn trong lịch của sân này. Chọn giờ khác bên dưới.</div>`;
+    el.innerHTML = `<div class="notice warn picked-note" role="status">Giờ ${esc(want)} bạn chọn không còn trong lịch của sân này. Chọn giờ khác bên dưới.</div>`;
     return;
   }
   const why = { booked: 'đã có người đặt', held: 'đang có người giữ', blocked: 'bị chủ sân chặn', past: 'đã qua', offered: 'đang giữ cho người đã đăng ký chờ' }[s.status];
@@ -298,6 +304,14 @@ function pick(courtId, start) {
 function loginToBook() {
   const p = new URLSearchParams({ id: venueId, date, slot: picked.start, court: picked.courtId, book: 1 });
   location.href = `/login.html?next=${encodeURIComponent(`/product-detail.html?${p}`)}`;
+}
+
+// Ghi chú gõ dở lúc phiên hết hạn: trả lại đúng ô giờ đó rồi bỏ.
+function restoreNote() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(NOTE_KEY)); } catch { /* bỏ qua */ }
+  sessionStorage.removeItem(NOTE_KEY);
+  if (saved?.slotKey === `${picked.courtId}|${date}|${picked.start}`) $('note').value = saved.note || '';
 }
 
 function openConfirm() {
@@ -328,27 +342,38 @@ function openConfirm() {
       ? `Sân được giữ ${payMin} phút để bạn chuyển khoản. Quá hạn thì giờ này trống lại.`
       : 'Sân được giữ cho bạn. Sân này chưa có mã QR, bạn liên hệ chủ sân để biết cách chuyển khoản.';
   }
-  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now);
+  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now, false); // lúc đặt chưa chuyển khoản: cùng câu với trang đơn chưa trả tiền
   $('dlg-error').hidden = true;
   $('do-book').textContent = `${needsApproval ? 'Gửi yêu cầu' : 'Đặt sân'} · ${money(s.price)}`;
   $('do-book').disabled = false;
   $('confirm-dialog').showModal();
 }
 
+// Một khóa chống trùng cho mỗi giờ đang đặt, giữ qua các lần bấm lại khi mất mạng: yêu cầu trước có thể đã tạo đơn mà phản hồi không về,
+// lần sau cùng khóa thì server trả lại đơn đó thay vì báo "giờ vừa có người khác đặt" hoặc tạo đơn thứ hai.
+let attempt = null;
+const NOTE_KEY = 'ggo.bookNote';
+
 async function submitBooking() {
   const btn = $('do-book');
   btn.disabled = true;
+  const slotKey = `${picked.courtId}|${date}|${picked.start}`;
+  if (attempt?.slotKey !== slotKey) attempt = { slotKey, key: crypto.randomUUID() };
   try {
-    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim() });
+    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim(), idempotencyKey: attempt.key });
     GgoCart.removeCart({ venueId, courtId: picked.courtId, date, start: picked.start });
     location.href = `/booking.html?id=${b.id}`;
   } catch (e) {
+    if (e?.code !== 'network') attempt = null;
     $('confirm-dialog').close();
     if (e instanceof ApiError && e.status === 409) {
       picked = null;
       setUrl();
       await reloadGrid(e.message);
     } else if (e instanceof ApiError && e.status === 401) {
+      // Phiên đã hết hạn giữa lúc đặt: báo rõ, giữ ghi chú đã gõ cho lần quay lại sau khi đăng nhập.
+      sessionStorage.setItem(NOTE_KEY, JSON.stringify({ slotKey, note: $('note').value }));
+      sessionStorage.setItem('ggo.flash', 'Phiên đăng nhập đã hết hạn nên chưa đặt được. Đăng nhập lại để tiếp tục, ghi chú của bạn được giữ.');
       loginToBook();
     } else {
       $('confirm-dialog').showModal();
@@ -434,6 +459,7 @@ async function main() {
     if (params.get('book') && want) {
       params.delete('book');
       setUrl();
+      if (picked) restoreNote();
       if (picked && isCustomer()) openConfirm();
     }
   } catch (e) {

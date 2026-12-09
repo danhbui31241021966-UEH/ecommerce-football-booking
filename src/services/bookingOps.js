@@ -9,6 +9,7 @@ const { parseBank } = require('../lib/bank');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/errors');
 const { setStatus, payByFor } = require('./bookingState');
 const { notify, addHistory, money } = require('./notify');
+const { mailNotice } = require('./bookingMail');
 const { offerSlot } = require('./waitlist');
 const { reliabilityOf } = require('./reliability');
 const { findBooking, toBooking } = require('./bookingCore');
@@ -88,6 +89,7 @@ async function cancelBooking(user, id, reason, by, refundBank) {
     } else {
       await notify(tx, b.userId, `Lịch đặt ${b.code} đã bị ${by === 'owner' ? 'chủ sân' : 'quản trị viên'} hủy${why ? `: ${why}` : '.'}${refundAmount ? ` Bạn sẽ được trả lại ${money(refundAmount)}.` : ''}`, { bookingId: id, link: link(id) });
     }
+    mailNotice(tx, b, 'booking_cancelled', refundAmount ? { refund: refundAmount } : {});
     await offerSlot(tx, b.courtId, b.startAt);
   });
 }
@@ -116,6 +118,7 @@ async function approveBooking(user, id) {
     await setStatus(tx, id, 'confirmed', { expires_at: payBy });
     await addHistory(tx, id, 'approve', { from: 'pending', to: 'confirmed', actor: actorOf(user) });
     await notify(tx, b.userId, `Chủ sân đã đồng ý lịch đặt ${b.code}. Hãy chuyển khoản bằng mã QR${payBy ? ` trước ${payBy.slice(11, 16)}, quá giờ đơn tự hết hạn` : ''}.`, { bookingId: id, link: link(id) });
+    if (payBy) mailNotice(tx, b, 'booking_held', { deadline: payBy.slice(11, 16) }); else mailNotice(tx, b, 'booking_held');
   });
 }
 
@@ -130,6 +133,7 @@ async function rejectBooking(user, id, reason) {
     await setStatus(tx, id, 'rejected', { expires_at: null, cancel_reason: text });
     await addHistory(tx, id, 'reject', { from: 'pending', to: 'rejected', actor: actorOf(user), note: text });
     await notify(tx, b.userId, `Chủ sân từ chối lịch đặt ${b.code}: ${text}`, { bookingId: id, link: link(id) });
+    mailNotice(tx, b, 'booking_cancelled');
     await offerSlot(tx, b.courtId, b.startAt);
   });
 }
@@ -150,6 +154,7 @@ async function applyPaid(tx, b, { actor = null, via = 'owner', note = '' } = {})
     via === 'bank' ? `Ngân hàng báo đã nhận tiền của lịch đặt ${b.code}. Đơn của bạn đã ghi nhận chuyển khoản.` : `Chủ sân đã nhận tiền của lịch đặt ${b.code}.`,
     { bookingId: b.id, link: link(b.id) },
   );
+  mailNotice(tx, b, 'booking_paid');
 }
 
 async function markPaid(user, id, note) {
@@ -250,6 +255,7 @@ function sweep() {
     }
     await require('./matchOps').sweepMatches();
     await require('./requestOps').sweepRequests();
+    await require('./transfers').sweepTransfers();
   })().finally(() => {
     running = null;
   });

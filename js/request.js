@@ -39,7 +39,7 @@ function offerCard(o) {
     <p class="transfer-price"><b class="num">${money(o.price)}</b> ${off ? `<span class="price-old">${money(o.listedPrice)}</span> <span class="tag-sale">-${off}%</span>` : '<span class="muted">bằng giá thường</span>'}
       <span class="badge ${o.overBudget ? 'badge-pending' : 'badge-confirmed'}">${o.overBudget ? `Cao hơn mức bạn muốn ${money(o.price - r.budget)}` : 'Đúng mức bạn muốn'}</span></p>
     ${o.note ? `<p class="muted" style="font-size:var(--fs-sm)">“${esc(o.note)}”</p>` : ''}
-    ${o.status === 'open' ? `<p class="muted" style="font-size:var(--fs-sm)">Giá này có hiệu lực đến ${shortTs(o.validUntil)}. ${esc(addressOf(o))}</p>` : ''}
+    ${o.status === 'open' ? `<p class="muted" style="font-size:var(--fs-sm)">Giá này có hiệu lực đến ${shortTs(o.validUntil)}.</p><p class="muted" style="font-size:var(--fs-sm)">Địa chỉ: ${esc(addressOf(o))}</p>` : ''}
     ${action}
   </article>`;
 }
@@ -48,7 +48,7 @@ function render() {
   const [label, cls] = requestLabel(r);
   const open = r.status === 'open';
   $('root').innerHTML = `
-    <p class="crumb"><a href="/requests.html">Tôi đã nhờ báo giá</a> / #${r.id}</p>
+    <p class="crumb"><a href="/requests.html">Tôi đã nhờ báo giá</a> / ${esc(`${r.district} · ${r.date.slice(8, 10)}/${r.date.slice(5, 7)} ${r.from}–${r.to}`)}</p>
     <div class="page-head" style="margin-top:var(--sp-3)"><div class="row"><h1 class="h1">${esc(requestTitle(r))}</h1><span class="spacer"></span><span class="badge badge-${cls}">${label}</span></div>
       <p class="sub">${esc(requestWhen(r))} · ${esc(budgetText(r))}${r.note ? ` · “${esc(r.note)}”` : ''}</p></div>
     ${open ? `<div class="notice" role="note"><div><b>Báo giá chưa giữ sân.</b> Chỉ khi bạn bấm chọn, sân mới được đặt. Nếu có người đặt trước, báo giá đó không còn dùng được. Nhận báo giá đến <b>${shortTs(r.closesAt)}</b> (còn <span id="cd"></span>).</div></div>` : r.status === 'chosen' ? `<div class="notice"><div>Bạn đã chọn báo giá và đặt sân. <a href="/booking.html?id=${r.bookingId}">Mở lịch đặt</a> để lấy mã QR và chuyển khoản cho chủ sân.</div></div>` : `<div class="notice"><div>${esc(r.endReason || 'Tin này đã kết thúc.')}</div></div>`}
@@ -57,7 +57,7 @@ function render() {
     ${open ? cancelHtml() : ''}`;
   document.title = `Nhờ báo giá ${r.district} – GGO`;
   decorate();
-  if ($('cd')) countdown($('cd'), secondsLeft(r.closesAt, meta.now), (n) => (n > 0 ? (n >= 3600 ? `${Math.floor(n / 3600)} giờ ${Math.floor((n % 3600) / 60)} phút` : mmss(n)) : 'đã hết hạn'), load);
+  if ($('cd')) countdown($('cd'), secondsLeft(r.closesAt, meta.now), (n) => (n > 0 ? mmss(n) : 'đã hết hạn'), load);
 }
 
 function cancelHtml() {
