@@ -46,6 +46,30 @@ test('bản backend không phục vụ /mock/ (lộ danh sách tài khoản mẫ
   }
 });
 
+test('/styleguide: bản chạy thật (production) trả 404 cả dạng .html; bản mock/prototype và Express ngoài production vẫn phục vụ', async () => {
+  const serve = async (opts, fn) => {
+    const app = express();
+    mountStatic(app, undefined, opts);
+    const server = await new Promise((resolve) => { const x = app.listen(0, '127.0.0.1', () => resolve(x)); });
+    try { await fn(`http://127.0.0.1:${server.address().port}`); } finally { await new Promise((r) => server.close(r)); }
+  };
+  await serve({ hidePages: ['styleguide'] }, async (base) => {
+    for (const p of ['/styleguide', '/styleguide.html', '/styleguide/']) assert.equal((await get(base, p)).status, 404, `${p} phải là 404`);
+    assert.equal((await get(base, '/about')).status, 200, 'trang khác vẫn phục vụ');
+  });
+  await serve({}, async (base) => assert.equal((await get(base, '/styleguide')).status, 200));
+  // Nối công tắc thật: app dựng ở production không phục vụ, app ngoài production có phục vụ.
+  const h = require('./helpers');
+  const prod = await h.startApp({ production: true });
+  const dev = await h.startApp({ production: false });
+  try {
+    for (const p of ['/styleguide', '/styleguide.html']) assert.equal((await get(prod.base, p)).status, 404, `production ${p}`);
+    assert.equal((await get(dev.base, '/styleguide')).status, 200);
+  } finally {
+    await prod.close(); await dev.close(); await h.closeAll();
+  }
+});
+
 test('đường dẫn đuôi .html, dấu gạch cuối và /index chuyển 308 sang dạng sạch, giữ query (giống bản tĩnh đang chạy)', async () => {
   await withServer(async (base) => {
     for (const [from, to] of [['/index.html', '/'], ['/index', '/'], ['/products.html', '/products'], ['/product-detail.html?id=1', '/product-detail?id=1'], ['/cart.html', '/cart'], ['/products/', '/products'], ['/login.html?next=%2Fcart', '/login?next=%2Fcart']]) {

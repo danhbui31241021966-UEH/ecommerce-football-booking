@@ -1632,6 +1632,8 @@ function ownerSettle(ctx) {
 function topUpReceived(ctx) {
   const user = need(ctx, 'customer');
   const m = findMatch(ctx.params.id);
+  // Quyền trước trạng thái (như backend): người ngoài kèo nhận 403, không biết kèo có khoản trả thêm hay chưa.
+  if (partUser(m, 'host') !== user.id && partUser(m, 'guest') !== user.id) fail(403, 'Chỉ hai đội trong kèo mới thao tác được');
   const t = m.result?.topUp;
   if (!t) fail(409, 'Kèo này không có khoản trả thêm');
   if (partUser(m, t.to) !== user.id) fail(403, 'Chỉ đội thắng mới bấm đã nhận');

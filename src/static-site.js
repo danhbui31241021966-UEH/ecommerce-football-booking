@@ -63,8 +63,8 @@ function nginxHeaders() {
   return `${Object.entries(SECURITY_HEADERS).map(([name, value]) => `add_header ${name} "${value}" always;`).join('\n')}\n`;
 }
 
-/** serveMock: chỉ máy chủ của bản mock (scripts/prototype-server.js) bật; Express backend để false. */
-function mountStatic(app, root = ROOT, { serveMock = false } = {}) {
+/** serveMock: chỉ máy chủ của bản mock (scripts/prototype-server.js) bật; Express backend để false. hidePages: tên trang (không .html) không phục vụ, kể cả dạng .html. */
+function mountStatic(app, root = ROOT, { serveMock = false, hidePages = [] } = {}) {
   const express = require('express');
   for (const r of REDIRECTS) {
     if (r.from.endsWith('/*')) {
@@ -84,6 +84,7 @@ function mountStatic(app, root = ROOT, { serveMock = false } = {}) {
   const toClean = (target) => (req, res) => res.redirect(308, target + query(req));
   for (const f of pagesOf(root)) {
     const name = f.slice(0, -5);
+    if (hidePages.includes(name)) continue;
     if (name === 'index') {
       app.get('/', send(f));
       app.get(['/index', '/index.html'], toClean('/'));

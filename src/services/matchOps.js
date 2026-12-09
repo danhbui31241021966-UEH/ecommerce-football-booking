@@ -614,6 +614,8 @@ async function topUpReceived(user, rawId) {
   const id = matchId(rawId);
   await withTransaction(async (tx) => {
     const m = await lockMatch(tx, id);
+    // Quyền trước trạng thái: người ngoài kèo nhận 403 chứ không biết kèo có khoản trả thêm hay chưa.
+    if (user.id !== m.hostId && user.id !== m.guestId) throw forbidden('Chỉ hai đội trong kèo mới thao tác được');
     if (!m.topupStatus) throw conflict('Kèo này không có khoản trả thêm');
     if (partUser(m, m.topupTo) !== user.id) throw forbidden('Chỉ đội thắng mới bấm đã nhận');
     if (m.topupStatus === 'received') throw conflict('Đã ghi nhận rồi');

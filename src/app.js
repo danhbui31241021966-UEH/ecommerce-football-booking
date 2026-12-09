@@ -82,7 +82,8 @@ function createApp({ production = config.isProduction, devRoutes = process.env.E
     res.type('application/javascript').set('Cache-Control', 'no-store');
     res.send(`export const SERVED_BY_API = true;\nexport const DEV_TOOLS = ${devTools};\n`);
   });
-  mountStatic(app);
+  // /styleguide là trang làm việc của người dựng giao diện (không có trong điều hướng); bản chạy thật không phục vụ, bản mock và prototype giữ như cũ.
+  mountStatic(app, undefined, { hidePages: production ? ['styleguide'] : [] });
   app.use(errorHandler);
 
   // Đóng store (hẹn giờ dọn session) khi tắt server hoặc kết thúc test. Chờ store khởi tạo xong, nếu không hẹn giờ
