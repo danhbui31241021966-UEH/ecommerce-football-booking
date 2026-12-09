@@ -18,6 +18,7 @@
 #   bash scripts/vps.sh status | stats | logs
 #   bash scripts/vps.sh down           gỡ container + mạng, GIỮ volume, bí mật, image (đưa lên lại bằng db/api/backup)
 #   GGO_CONFIRM_RESET=yes bash scripts/vps.sh reset-data   sao lưu rồi bỏ DỮ LIỆU và khởi tạo lại; giữ bí mật, api.env, sao lưu, image; ggo-api lên lại với cờ cũ
+#   GGO_CONFIRM_RESTORE=yes [GGO_RESTORE_FILE=ggo-<...>.sql.gz] bash scripts/vps.sh restore   phục hồi ĐÈ từ bản sao lưu (mặc định mới nhất), sao lưu bản hiện tại trước
 #   GGO_NAME=ggo-test-<tên> GGO_API_PORT=<cổng> bash scripts/vps.sh <lệnh>   bản diễn tập song song: mọi tên đổi theo tiền tố, không mail, không Traefik
 #   GGO_CONFIRM_PURGE=yes bash scripts/vps.sh purge   gỡ SẠCH kể cả volume dữ liệu, bí mật, thư mục, image
 set -euo pipefail
@@ -71,6 +72,15 @@ T1=\$(date +%s.%N)
 docker inspect -f '$API {{.Config.Image}} {{.State.Health.Status}}' $API
 echo "từ docker run tới \$s: \$(awk "BEGIN {printf \"%.1f\", \$T1 - \$T0}") giây"
 R
+}
+
+detect_flags() {
+# Cờ của ggo-api đang chạy: có mount /run/ggo-mail thì bật mail, có nhãn traefik.enable thì bật Traefik (đặt biến môi trường thì theo biến).
+if $SSH "docker inspect $API >/dev/null 2>&1"; then
+  [ -n "${GGO_MAIL:-}" ] || { $SSH "docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $API" | grep -q '/run/ggo-mail' && GGO_MAIL=1 || GGO_MAIL=0; }
+  [ -n "${GGO_TRAEFIK:-}" ] || { $SSH "docker inspect -f '{{index .Config.Labels \"traefik.enable\"}}' $API" | grep -qx true && GGO_TRAEFIK=1 || GGO_TRAEFIK=0; }
+fi
+
 }
 
 case "${1:-}" in
@@ -181,11 +191,7 @@ reset-data)
   # api.env, volume sao lưu, image. ggo-api lên lại với cờ đang dùng (mail, Traefik) đọc từ container hiện tại. Không đụng gì khác. Cần đã build commit này.
   [ "${GGO_CONFIRM_RESET:-}" = yes ] || { echo "bỏ toàn bộ dữ liệu của $DB (có sao lưu trước); đặt GGO_CONFIRM_RESET=yes nếu chắc chắn"; exit 1; }
   $SSH "docker image inspect $(img) >/dev/null 2>&1 && docker inspect $DB >/dev/null 2>&1 && test -s $SECRETS/db-password && test -s $SECRETS/admin-password" || { echo "thiếu image $(img), container $DB hoặc bí mật: chưa đổi gì"; exit 1; }
-  # Cờ của ggo-api đang chạy: có mount /run/ggo-mail thì bật mail, có nhãn traefik.enable thì bật Traefik (đặt biến môi trường thì theo biến).
-  if $SSH "docker inspect $API >/dev/null 2>&1"; then
-    [ -n "${GGO_MAIL:-}" ] || { $SSH "docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $API" | grep -q '/run/ggo-mail' && GGO_MAIL=1 || GGO_MAIL=0; }
-    [ -n "${GGO_TRAEFIK:-}" ] || { $SSH "docker inspect -f '{{index .Config.Labels \"traefik.enable\"}}' $API" | grep -qx true && GGO_TRAEFIK=1 || GGO_TRAEFIK=0; }
-  fi
+  detect_flags
   export GGO_MAIL GGO_TRAEFIK
   echo "cờ ggo-api sẽ dựng lại: mail=${GGO_MAIL:-0} traefik=${GGO_TRAEFIK:-0}"
   $SSH "docker rm -f $API >/dev/null 2>&1 || true"     # dừng ghi trước khi sao lưu: sao lưu không bỏ sót gì
@@ -195,6 +201,23 @@ reset-data)
   $SSH "docker rm -f -v $DB >/dev/null && docker volume rm $VOL_DB >/dev/null && echo 'đã bỏ DB và volume dữ liệu (sao lưu, bí mật, api.env, image còn nguyên)'"
   bash "$0" db
   bash "$0" init
+  bash "$0" api
+  ;;
+restore)
+  # Phục hồi ĐÈ lên DB đang chạy từ một bản sao lưu (mặc định bản mới nhất; GGO_RESTORE_FILE=ggo-<...>.sql.gz để chọn). Mất mọi thay đổi sau thời điểm bản đó.
+  # Sao lưu bản hiện tại trước (để lùi được), dừng ggo-api, nạp đè (dump có DROP TABLE từng bảng), migrate nếu dump cũ hơn mã, dựng lại ggo-api với cờ đang dùng.
+  [ "${GGO_CONFIRM_RESTORE:-}" = yes ] || { echo "ghi đè dữ liệu $DB bằng bản sao lưu; đặt GGO_CONFIRM_RESTORE=yes nếu chắc chắn"; exit 1; }
+  F=${GGO_RESTORE_FILE:-$($SSH "docker exec $BAK sh -c 'ls -1t /backups/ggo-*.sql.gz | head -1'" | xargs -r basename)}
+  [[ "$F" =~ ^ggo-[0-9]{8}-[0-9]{6}\.sql\.gz$ ]] || { echo "tên bản sao lưu không hợp lệ: '$F'"; exit 1; }
+  $SSH "docker exec $BAK test -s /backups/$F && docker image inspect $(img) >/dev/null" || { echo "không thấy /backups/$F trong $BAK hoặc chưa build $(img): chưa đổi gì"; exit 1; }
+  detect_flags; export GGO_MAIL GGO_TRAEFIK
+  echo "phục hồi từ $F; cờ ggo-api: mail=${GGO_MAIL:-0} traefik=${GGO_TRAEFIK:-0}"
+  $SSH "docker rm -f $API >/dev/null 2>&1 || true"
+  OUT=$(bash "$0" backup-now); echo "$OUT"
+  echo "$OUT" | grep -q '^sao lưu xong' || { echo "không sao lưu được bản hiện tại: dừng, DB chưa bị đụng (dựng lại ggo-api: bash scripts/vps.sh api)"; exit 1; }
+  $SSH "docker exec $BAK zcat /backups/$F | docker exec -i $DB sh -c 'mysql -u$DB_USER -p\"\$(cat /run/ggo/db-password)\" --default-character-set=utf8mb4 $DB_NAME'"
+  echo "đã nạp $F"
+  bash "$0" migrate
   bash "$0" api
   ;;
 tunnel)
