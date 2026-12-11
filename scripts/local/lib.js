@@ -75,33 +75,58 @@ async function connect(s, { withDb = true, multi = false } = {}) {
   });
 }
 
-/** Tên bảng của GGO, lấy từ chính db/schema.sql (cộng bảng ghi migration). Nhận ra database của GGO bằng cấu trúc, không bằng tên database. */
-function ggoTables() {
+const SKIP_FIRST = new Set(['PRIMARY', 'UNIQUE', 'KEY', 'INDEX', 'CONSTRAINT', 'FOREIGN', 'CHECK', 'FULLTEXT', 'DROP', 'SET', 'CREATE', 'ENGINE', 'OR', 'AND']);
+
+/**
+ * Hình dạng bảng của GGO, đọc từ db/schema.sql: với mỗi bảng, `all` là mọi cột hiện hành, `base` là các cột có từ trước các bước nâng cấp
+ * (cột mà db/migrations/*.sql nhắc tới bị loại). Bảng của GGO phải có đủ `base` và không có cột nào ngoài `all`:
+ * DB GGO cũ thiếu bước nâng cấp vẫn khớp, còn bảng trùng tên của dự án khác thì không.
+ */
+function ggoShape() {
   const sql = fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
-  const names = new Set(['schema_migrations']);
-  for (const m of sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?/gi)) names.add(m[1].toLowerCase());
-  return names;
+  const dir = path.join(ROOT, 'db', 'migrations');
+  const migrated = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').toLowerCase();
+  const shape = new Map([['schema_migrations', { all: new Set(['name', 'applied_at']), base: new Set(['name', 'applied_at']) }]]);
+  for (const m of sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?\s*\(([\s\S]*?)\n\)\s*ENGINE/gi)) {
+    const all = new Set();
+    for (const line of m[2].split('\n')) {
+      const c = line.match(/^\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s+\S/);
+      if (c && !SKIP_FIRST.has(c[1].toUpperCase())) all.add(c[1].toLowerCase());
+    }
+    const base = new Set([...all].filter((c) => !new RegExp(`\\b${c}\\b`).test(migrated)));
+    shape.set(m[1].toLowerCase(), { all, base });
+  }
+  return shape;
 }
 const CORE_TABLES = ['users', 'venues', 'bookings'];
 
 /**
- * Phân loại database (nhận kết nối không cần chọn sẵn database):
+ * Phân loại database (nhận kết nối không cần chọn sẵn database), chỉ bằng cấu trúc:
  *  - empty: chưa có bảng nào (hoặc chưa có database);
- *  - ggo: mọi bảng đều là bảng của GGO và đủ ba bảng lõi, hoặc dựng dở nhưng chưa có dòng dữ liệu nào: an toàn để dựng lại/giữ;
- *  - foreign: có bảng không thuộc GGO, hoặc bảng dựng dở nhưng đang chứa dữ liệu: KHÔNG được xóa bảng nào.
+ *  - ggo: MỌI bảng đều đúng hình dạng bảng GGO (xem ggoShape), đủ ba bảng lõi, hoặc dựng dở không có dòng nào: chắc chắn do GGO dựng, an toàn để nâng cấp/dựng lại;
+ *  - foreign: có bảng lạ, bảng trùng tên nhưng khác cấu trúc, hoặc bảng dựng dở đang chứa dữ liệu: KHÔNG ghi gì vào, không xóa bảng nào.
  */
 async function dbState(conn, database) {
   const [t] = await conn.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'", [database]);
   const names = t.map((r) => String(r.name).toLowerCase());
-  const known = ggoTables();
-  const strange = names.filter((n) => !known.has(n));
-  const out = { tables: names.length, users: 0, venues: 0, bookings: 0, strange, kind: 'empty' };
+  const [cols] = await conn.query('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = ?', [database]);
+  const live = new Map();
+  for (const r of cols) { const k = String(r.t).toLowerCase(); if (!live.has(k)) live.set(k, new Set()); live.get(k).add(String(r.c).toLowerCase()); }
+  const shape = ggoShape();
+  const strange = [];
+  for (const n of names) {
+    const sh = shape.get(n);
+    if (!sh) { strange.push(n); continue; }
+    const have = live.get(n) || new Set();
+    if (![...have].every((c) => sh.all.has(c)) || ![...sh.base].every((c) => have.has(c))) strange.push(`${n} (cột khác GGO)`);
+  }
+  const out = { tables: names.length, users: 0, venues: 0, bookings: 0, hasData: false, strange, kind: 'empty' };
   const count = async (n) => { try { return Number((await conn.query(`SELECT COUNT(*) AS n FROM \`${database}\`.\`${n}\``))[0][0].n); } catch { return 0; } };
+  if (names.length === 0) return out;
+  if (strange.length) { out.kind = 'foreign'; return out; } // chưa đếm dòng nào của bảng lạ
   for (const k of CORE_TABLES) if (names.includes(k)) out[k] = await count(k);
   out.hasData = out.users > 0 || out.venues > 0 || out.bookings > 0;
-  if (names.length === 0) out.kind = 'empty';
-  else if (strange.length) out.kind = 'foreign';
-  else if (CORE_TABLES.every((k) => names.includes(k))) out.kind = 'ggo';
+  if (CORE_TABLES.every((k) => names.includes(k))) out.kind = 'ggo';
   else {
     let rows = 0;
     for (const n of names) rows += await count(n);
@@ -168,5 +193,5 @@ function applyEnvFile(env) {
 }
 
 module.exports = {
-  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, mysqlVersionJudgement, dbState, ggoTables, foreignMessage, makeAsker, say, bad, applyEnvFile,
+  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, mysqlVersionJudgement, dbState, ggoShape, foreignMessage, makeAsker, say, bad, applyEnvFile,
 };
