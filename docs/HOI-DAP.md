@@ -60,7 +60,7 @@ Bản prototype/bản tĩnh chạy không cần server hay MySQL, dùng dữ li�
 Mở: `js/mode.js`, `js/api.js` (hằng `MODE`), `src/app.js` (đoạn `/js/mode.js`).
 
 **15. Dữ liệu mẫu ở đâu ra, tài khoản demo là gì?**
-Lệnh `npm run db:seed` nạp sân, tài khoản và đơn mẫu vào MySQL. Mật khẩu của tài khoản mẫu là mật khẩu công khai, hiện ngay trên trang đăng nhập (chạy `npm start`), không phải bí mật.
+Lệnh `npm run setup` (lần đầu) hoặc `npm run db:reset` (nạp lại, xóa dữ liệu trên máy) nạp sân, tài khoản và đơn mẫu vào MySQL; bên trong chúng nạp mẫu bằng cùng đoạn mã với `npm run db:seed`. Mật khẩu của tài khoản mẫu là mật khẩu công khai, hiện ngay trên trang đăng nhập (chạy `npm start`), không phải bí mật.
 Mở: `scripts/db-seed.js`, `src/seed/`, `mock/users.json`.
 
 **16. Luật giữ chỗ 15 phút nằm ở đâu?**

@@ -84,11 +84,11 @@ Ví dụ **đặt sân**:
 
 ## 5. Chạy để cho thầy xem
 
-- Chạy thật có MySQL: `npm install`, tạo `.env` từ `.env.example`, `npm run db:init`, `npm run db:seed`, `npm start`, mở `http://localhost:3000`. (Các bước chi tiết và lệnh `npm run setup` / `npm run check`: xem `docs/CHAY-LOCAL.md`.)
+- Chạy thật có MySQL: `npm install`, `npm run setup` (tự tạo `.env`, database, bảng và dữ liệu mẫu), `npm run check` (kiểm từng mục), `npm start`, mở `http://localhost:3000`. Từng bước, cả Windows và Mac: xem `docs/CHAY-LOCAL.md`. Nạp lại dữ liệu mẫu (xóa dữ liệu trên máy): `npm run db:reset`.
 - **Không** dùng `npm run prototype` để demo dữ liệu vào MySQL (đó là bản giả trong trình duyệt).
 - Tài khoản mẫu và mật khẩu mẫu hiện ngay trên trang đăng nhập khi chạy `npm start`.
 - Đọc dòng vừa đổi trong MySQL Workbench: xem `docs/BAI-TAP-DUOT.md` bài (c).
 
 ## 6. Chỗ nối sang tài liệu khác (để người gộp khớp lại)
 
-`docs/CHAY-LOCAL.md` (cách cài và chạy), lệnh `npm run setup`, `npm run check`, lệnh nạp lại dữ liệu mẫu — đều của phần chạy Local; `docs/HOI-DAP.md`, `docs/BAI-TAP-DUOT.md`, `docs/KICH-BAN-DEMO.md` — cùng bộ tài liệu này.
+`docs/CHAY-LOCAL.md` (cách cài và chạy: `npm run setup`, `npm run check`, `npm run db:reset`) — phần chạy Local; `docs/KICH-BAN-DEMO.md` (kịch bản demo), `docs/BAI-TAP-DUOT.md` (tập các việc thầy bắt làm), `docs/HOI-DAP.md` — cùng bộ tài liệu này.
