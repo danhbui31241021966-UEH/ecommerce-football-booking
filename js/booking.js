@@ -3,6 +3,7 @@ import { api } from '/js/api.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
 import { $, countdown, decorate, esc, paymentBadge, policyStepsHtml, qrHtml, redirectToLogin, statusBadge } from '/js/ui/page.js';
 import { matchLabel, partsHtml } from '/js/ui/match.js';
+import { cheerIfNew } from '/js/ui/cheer.js';
 import { dayLabel, mmss, money, refundFor, REFUND_LABEL, STATUS_LABEL, secondsLeft, shortTs, timeOf, vnToMs, msToVn } from '/js/ui/format.js';
 
 const id = Number(new URLSearchParams(location.search).get('id'));
@@ -185,6 +186,7 @@ async function load() {
     [meta, b] = await Promise.all([api.meta(), api.booking(id)]);
     match = b.match && getUser()?.role === 'customer' ? await api.match(b.match.id).catch(() => null) : null;
     render();
+    cheerIfNew(b, meta.now, getUser()?.role);
   } catch (e) {
     $('root').innerHTML = `<div class="card empty"><div class="art" data-icon="info"></div><p><b style="color:var(--text)">${e.status === 404 ? 'Không tìm thấy lịch đặt' : 'Không tải được lịch đặt'}</b><br>${esc(e.message)}</p><a class="btn btn-lime" href="/my-bookings.html">Lịch đặt của tôi</a></div>`;
     decorate();

@@ -3583,3 +3583,77 @@ body:has(.booking-bar) { scroll-padding-bottom: 104px; }
   .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
   .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ---------- Hiệu ứng bóng đá nhẹ: chỉ transform/opacity, không đổi bố cục ---------- */
+/* Trái bóng lăn cạnh chữ "Đang tải…" (khung giữ chỗ của trang trong lúc chờ dữ liệu) */
+.loading {
+  display: flex;
+  align-items: center;
+}
+.loading::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: 40px; /* đường lăn của bóng nằm trong khoảng này, chữ không bị xô */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fff' stroke='%230d0e0b' stroke-width='1.6'/%3E%3Cpath d='M12 6.5l4.2 3-1.6 5H9.4l-1.6-5z' fill='%230d0e0b'/%3E%3Cpath d='M12 6.5V1.5M16.2 9.5l4.6-1.6M14.6 14.5l2.8 4.1M9.4 14.5l-2.8 4.1M7.8 9.5L3.2 7.9' stroke='%230d0e0b' stroke-width='1.4' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: ball-roll 1.1s ease-in-out infinite alternate;
+}
+@keyframes ball-roll {
+  from { transform: translateX(0) rotate(0); }
+  to { transform: translateX(36px) rotate(400deg); }
+}
+
+/* Hero trang chủ: sọc cỏ cắt ngang nhẹ trên lớp phủ tối của ảnh (một lớp nền tĩnh, không animation) */
+.hero-main::before {
+  background:
+    repeating-linear-gradient(90deg, rgb(163 230 53 / 0.04) 0 56px, rgb(163 230 53 / 0) 56px 112px),
+    rgb(13 14 11 / 0.66);
+}
+
+/* Nút chính: nhích lên và rung nhẹ một lần khi rê chuột. Chỉ với con trỏ thật, màn cảm ứng không có rê nên không bị dính */
+.btn { transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), transform 0.15s var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-lime:hover, .btn-primary:hover, .btn-dark:hover { animation: btn-nudge 0.4s var(--ease) forwards; }
+}
+@keyframes btn-nudge {
+  0% { transform: translateY(0) rotate(0); }
+  35% { transform: translateY(-2px) rotate(-1.2deg); }
+  70% { transform: translateY(-2px) rotate(1deg); }
+  100% { transform: translateY(-2px) rotate(0); }
+}
+
+/* "VÀO!" và pháo giấy khi vừa có sân (js/ui/cheer.js) */
+.cheer { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
+.cheer-word {
+  position: absolute; left: 50%; top: 40%;
+  padding: 0.1em 0.45em;
+  border-radius: var(--r-md);
+  background: var(--pitch-950); color: var(--lime-400);
+  font-family: var(--font-display); font-stretch: var(--stretch-cond); font-weight: 900; font-size: clamp(44px, 14vw, 104px); line-height: 1.05; letter-spacing: 0.02em;
+  transform: translate(-50%, -50%) scale(0.4); opacity: 0;
+  animation: cheer-word 1.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards;
+}
+@keyframes cheer-word {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  14% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  24% { transform: translate(-50%, -50%) scale(1); }
+  80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -62%) scale(1); opacity: 0; }
+}
+.cheer i {
+  position: absolute; left: 50%; top: 40%;
+  width: 9px; height: 14px; border-radius: 2px;
+  opacity: 0;
+  animation: cheer-piece 1.6s cubic-bezier(0.2, 0.7, 0.4, 1) var(--d) forwards;
+}
+@keyframes cheer-piece {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; }
+  45% { transform: translate3d(var(--dx), var(--up), 0) rotate(var(--mid)); opacity: 1; }
+  100% { transform: translate3d(var(--dx), var(--end), 0) rotate(var(--rot)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading::before { animation: none; transform: translateX(16px); }
+  .btn-lime:hover, .btn-primary:hover, .btn-dark:hover { animation: none; }
+  .cheer { display: none; }
+}
