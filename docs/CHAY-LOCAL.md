@@ -20,7 +20,7 @@ Ba lệnh dùng xuyên suốt (đều chạy trong terminal ở thư mục dự 
 ### Windows
 
 1. Mở VS Code, chọn **File > Open Folder** và mở thư mục dự án.
-2. Kiểm tra MySQL đang chạy: bấm `Win + R`, gõ `services.msc`, tìm **MySQL80**. Cột Status phải là **Running**. Nếu không: bấm chuột phải > **Start**.
+2. Kiểm tra MySQL đang chạy: bấm `Win + R`, gõ `services.msc`, tìm **MySQL80**. Cột Status phải là **Running**. Nếu không: bấm chuột phải > **Start**. Không thấy tên MySQL80? Gõ chữ `MySQL` để tìm: tên dịch vụ có thể là MySQL, MySQL84 hoặc MySQL91 tùy bản đã cài; dịch vụ nào có chữ MySQL thì bấm Start dịch vụ đó. (Dịch vụ tên MariaDB hoặc của XAMPP không dùng được.)
 3. Trong VS Code, mở terminal (**Terminal > New Terminal**, hoặc `Ctrl + ``) rồi gõ `npm run check`. Nếu có dòng `[LOI]`, làm theo "Cách sửa" ngay dưới dòng đó.
 4. Gõ `npm start`. Thấy dòng `GGO chạy tại http://localhost:3000` thì mở trình duyệt vào http://localhost:3000, đăng nhập `khach1@datsan.local` / `Matkhau@123`.
 
@@ -33,7 +33,7 @@ Ba lệnh dùng xuyên suốt (đều chạy trong terminal ở thư mục dự 
 
 Dừng web: bấm `Ctrl + C` trong terminal đang chạy.
 
-Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.local`, chủ sân `chusan1@datsan.local`, quản trị `admin@datsan.local`.
+Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.local`, chủ sân `chusan1@datsan.local`, quản trị `admin@datsan.local`. **Chỉ đúng ở bản Local trên máy bạn.** Web thật đang chạy trên mạng dùng tài khoản và mật khẩu khác; đừng thử các tài khoản này ở đó.
 
 ### Sửa nhanh
 
@@ -59,7 +59,7 @@ Cài theo thứ tự, chọn mặc định ("Next" hết) trừ chỗ có ghi ch
 |---|---|---|
 | Visual Studio Code | https://code.visualstudio.com | |
 | Node.js **LTS** (từ 20 trở lên) | https://nodejs.org | Chọn nút LTS. Windows: để nguyên mục "Add to PATH". |
-| MySQL **8** Community + MySQL Workbench | https://dev.mysql.com/downloads/installer/ (Windows), https://dev.mysql.com/downloads/mysql/ (Mac) | Chọn bản **8.x**. Khi cài hỏi mật khẩu cho tài khoản **root**: đặt một mật khẩu dễ nhớ và **ghi lại**, lát nữa dùng. Kiểu xác thực chọn mặc định ("Use Strong Password Encryption"). Windows: giữ tên dịch vụ **MySQL80** và bật "Start the MySQL Server at System Startup". |
+| MySQL Community + MySQL Workbench | https://dev.mysql.com/downloads/installer/ (Windows), https://dev.mysql.com/downloads/mysql/ (Mac) | Nên chọn **8.4 LTS** hoặc **8.0**. Bản **9.7** cũng đã chạy thử được. Bản khác chưa thử: `npm run setup`/`check` sẽ báo "chưa được thử" nhưng thường vẫn chạy. Bản 5.7 và **MariaDB** (kể cả của XAMPP) **không dùng được**.  Khi cài hỏi mật khẩu cho tài khoản **root**: đặt một mật khẩu dễ nhớ và **ghi lại**, lát nữa dùng. Kiểu xác thực chọn mặc định ("Use Strong Password Encryption"). Windows: giữ tên dịch vụ **MySQL80** và bật "Start the MySQL Server at System Startup". |
 | Git | https://git-scm.com (Mac: gõ `git --version` trong Terminal, máy tự đề nghị cài) | |
 
 [ẢNH: màn hình đặt mật khẩu root khi cài MySQL]
@@ -78,9 +78,11 @@ git --version
 Trong terminal của VS Code (hoặc PowerShell/Terminal), đi tới thư mục bạn muốn để dự án rồi:
 
 ```
-git clone <địa-chỉ-repo-của-nhóm> ggo
+git clone https://github.com/danhbui31241021966-UEH/ecommerce-football-booking.git ggo
 cd ggo
 ```
+
+Repo đang để **công khai** nên lệnh clone không hỏi đăng nhập. Chỉ khi cần **đẩy code lên** (`git push`) mới cần tài khoản GitHub đã được mời làm cộng tác viên: lúc `push`, Git sẽ mở cửa sổ đăng nhập GitHub (Windows: cửa sổ "Git Credential Manager"; Mac: cửa sổ trình duyệt hoặc hỏi tên và mã truy cập). Nếu báo `Permission denied` hoặc `403`/`Repository not found` khi push, bạn chưa được mời (hoặc chưa chấp nhận lời mời trong email GitHub): nhờ chủ repo mời lại.
 
 Rồi trong VS Code: **File > Open Folder** > chọn thư mục `ggo`, mở terminal mới (nó sẽ đứng sẵn trong thư mục dự án).
 
@@ -123,8 +125,11 @@ npm start
 
 `npm run check` phải ra 6 dòng `[OK]` và "Tất cả đạt". `npm start` in `GGO chạy tại http://localhost:3000`. Mở địa chỉ đó trong trình duyệt, đăng nhập `khach1@datsan.local` / `Matkhau@123`.
 
-[ẢNH: trang chủ GGO ở localhost:3000]
-[ẢNH: đăng nhập thành công, trang "Đơn của tôi"]
+Ảnh mẫu "đúng trông thế này" (chụp từ bản dựng đúng các bước trên):
+
+![Trang chủ khi chưa đăng nhập](anh-chay-local/01-trang-chu.png)
+
+![Sau khi đăng nhập khách: thanh trên có "Lịch đặt của tôi" và chữ cái tên bạn](anh-chay-local/02-sau-dang-nhap.png)
 
 Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầu tài liệu.
 
@@ -136,6 +141,8 @@ Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầ
 |---|---|
 | `Không nối được MySQL ... ECONNREFUSED` | MySQL chưa chạy. Windows: `services.msc` > MySQL80 > Start. Mac: System Settings > MySQL > Start. |
 | Cổng 3306 đang bận (cài MySQL báo lỗi, hoặc có hai MySQL) | Máy đã có một MySQL khác (XAMPP, MariaDB, bản cũ) đang giữ cổng 3306. Tắt cái cũ (XAMPP: bấm Stop ở MySQL), hoặc gỡ nó. Nếu muốn giữ cả hai, đổi cổng MySQL mới (ví dụ 3307) và khi `npm run setup` hỏi cổng thì gõ 3307. |
+| `Database "..." đang chứa dữ liệu không phải của GGO` | Tên database bạn gõ (hoặc trong `.env`) đã có bảng của môn học/dự án khác. Lệnh **không xóa gì** và dừng lại để bảo vệ dữ liệu đó. Dùng một tên chưa có, ví dụ `football_booking` (sửa `DB_NAME` trong `.env`, hoặc xóa `.env` rồi chạy lại `npm run setup`). `npm run db:reset` cũng từ chối database như vậy, dù bạn có gõ XOA. |
+| `Đây là MariaDB` | Máy đang nối vào MariaDB (thường là của XAMPP) chứ không phải MySQL. Tắt MySQL/MariaDB của XAMPP, hoặc đổi cổng MySQL mới của bạn sang 3307 và gõ 3307 khi `setup` hỏi cổng. |
 | `MySQL từ chối tài khoản "root"` | Sai mật khẩu. Đó là mật khẩu root đặt lúc cài MySQL, **không phải** mật khẩu đăng nhập Windows/Mac. Quên mật khẩu: cài lại MySQL hoặc đặt lại bằng MySQL Workbench. |
 | `node` không nhận ra (`'node' is not recognized`) | Node chưa cài hoặc chưa nằm trong PATH. Cài lại Node, **đóng hẳn VS Code rồi mở lại** (terminal cũ chưa biết có Node). |
 | Báo Node quá cũ (`npm run check` hoặc `setup` nói cần Node 20 trở lên) | Cài Node **LTS** mới từ nodejs.org, đóng và mở lại VS Code. |
@@ -151,6 +158,8 @@ Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầ
 
 ## Ghi chú kỹ thuật (cho người đọc code)
 
+- Phiên bản MySQL đã chạy thử đủ (cài, nạp mẫu, `npm start`, đăng nhập 3 vai): 8.0.46, 8.4.13, 9.7.4. Đặt trong `scripts/local/lib.js` (`TESTED_MYSQL`); thêm bản mới sau khi thử.
+- Nhận ra database của GGO bằng cấu trúc: mọi bảng phải nằm trong danh sách bảng của `db/schema.sql` (cộng `schema_migrations`). Có bảng lạ thì `setup`/`db:reset` dừng, không xóa bảng nào.
 - `npm run setup` và `npm run db:reset` dùng lại đúng `scripts/db-init.js` (`applySchema`: xóa mọi bảng, nạp `db/schema.sql`, ghi nhận migration) và `src/seed` (`resetDemo`). Riêng `npm run db:init` và `npm run db:seed` gọi trực tiếp **xóa dữ liệu không hỏi**; người mới nên dùng `setup`/`db:reset`.
 - Bản Local từ chối chạy nếu `DB_HOST` không phải máy này, tên database không hợp lệ hoặc là database hệ thống, hoặc `NODE_ENV=production`. Ba lệnh chỉ đọc `.env` của máy; không có đường nào tới database trên máy chủ thật. Không lệnh nào in mật khẩu ra màn hình.
 - Tuỳ chọn trong `.env` (thiếu = tắt): `MAIL_*`, `SEPAY_API_KEY`, `SAMPLE_REFRESH`. Công cụ demo `/api/dev/*` cần `ENABLE_DEV_ROUTES=true` (đặt trong `.env`, hoặc `ENABLE_DEV_ROUTES=true npm start` trên Mac).
