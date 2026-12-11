@@ -241,3 +241,13 @@ test('thông báo gắn đơn tới đúng người, không nhắc việc cho đ
     assert.deepEqual(left, [], `+${day} ngày: đơn confirmed quá ân hạn`);
   }
 });
+
+test('khởi tạo production thành công vào mọi ngày trong tuần: đám đông không chiếm ô chặn giờ mẫu', { timeout: 240000 }, async () => {
+  for (let k = 0; k < 7; k += 1) {
+    h.clock.setOffsetMinutes(0);
+    h.setNow(`${addDays(h.clock.today(), k)} 15:30:00`);
+    await assert.doesNotReject(() => resetDemo({ lived: true }), `ngày +${k}`);
+    const blocks = Number((await db.one('SELECT COUNT(*) AS n FROM blocks')).n);
+    assert.ok(blocks >= 2, `ngày +${k}: có ${blocks} chặn giờ mẫu`);
+  }
+});

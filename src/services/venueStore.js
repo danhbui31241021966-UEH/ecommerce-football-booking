@@ -40,6 +40,7 @@ function normalizeVenue(v, courts) {
     peakStart: hm(v.peakStart),
     peakEnd: hm(v.peakEnd),
     requiresApproval: !!v.requiresApproval,
+    allowPayAtVenue: !!v.allowPayAtVenue,
     lastMinutePercent: v.lastMinutePercent,
     mapsUrl: v.mapsUrl,
     imageUrl: v.imageUrl,

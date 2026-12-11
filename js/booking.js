@@ -1,8 +1,9 @@
 // Màn 5: chi tiết booking, QR chuyển khoản, hạn đồng ý, hủy kèm số tiền trả lại, lịch sử.
 import { api } from '/js/api.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
-import { $, countdown, decorate, esc, paymentBadge, policyStepsHtml, qrHtml, redirectToLogin, statusBadge } from '/js/ui/page.js';
+import { $, countdown, decorate, esc, paymentBadge, payMethodBadge, payStateBadges, policyStepsHtml, qrHtml, redirectToLogin, statusBadge } from '/js/ui/page.js';
 import { matchLabel, partsHtml } from '/js/ui/match.js';
+import { cheerIfNew } from '/js/ui/cheer.js';
 import { dayLabel, mmss, money, refundFor, REFUND_LABEL, STATUS_LABEL, secondsLeft, shortTs, timeOf, vnToMs, msToVn } from '/js/ui/format.js';
 
 const id = Number(new URLSearchParams(location.search).get('id'));
@@ -39,7 +40,7 @@ const at = (ts) => `${timeOf(ts)} ${dayLabel(ts.slice(0, 10))}`;
 const claimed = () => b.transfer?.status === 'claimed';
 const canCancel = () => !b.match && ['pending', 'confirmed'].includes(b.status) && secondsLeft(b.startAt, meta.now) > 0 && !claimed();
 
-const policyHtml = () => `<div class="policy">${policyStepsHtml(b.startAt, meta.now, b.paymentStatus === 'paid')}</div>`;
+const policyHtml = () => `<div class="policy">${policyStepsHtml(b.startAt, meta.now, b.paymentStatus === 'paid', b.payMethod === 'venue')}</div>`;
 
 function refundNote() {
   if (b.match) return '';
@@ -48,7 +49,7 @@ function refundNote() {
     return `<div class="refund-box"><b>${done ? 'Đã trả lại' : 'Chưa trả lại'}</b> · tiền bạn được nhận lại <b class="num">${money(b.refundAmount)}</b>. ${done ? 'Chủ sân đã chuyển lại tiền cho bạn.' : 'Sân đã sang đội khác, nhưng chủ sân chưa chuyển lại tiền cho bạn. Chuyển xong, chủ sân sẽ ghi nhận ở đây.'}${refundBankBox()}</div>`;
   }
   if (b.status !== 'cancelled' && b.status !== 'rejected' && b.status !== 'expired') return '';
-  if (b.paymentStatus !== 'paid') return `<div class="refund-box">Bạn chưa chuyển khoản nên không có tiền để trả lại.</div>`;
+  if (b.paymentStatus !== 'paid') return `<div class="refund-box">Bạn chưa ${b.payMethod === 'venue' ? 'trả tiền' : 'chuyển khoản'} nên không có tiền để trả lại.</div>`;
   return `<div class="refund-box"><b>${REFUND_LABEL[b.refundStatus] || ''}</b> · trả lại ${b.refundPercent}% = <b class="num">${money(b.refundAmount)}</b>. ${b.refundStatus === 'done' ? 'Chủ sân đã chuyển lại tiền cho bạn.' : 'Chủ sân sẽ chuyển lại tiền cho bạn.'}${refundBankBox()}</div>`;
 }
 
@@ -65,6 +66,7 @@ function transferBox() {
   const t = b.transfer;
   if (b.status === 'transferred') return `<div class="card card-pad stack"><h2 class="h3">Đã pass cho đội khác</h2><p class="muted" style="font-size:var(--fs-sm)">Sân này đã sang đội khác, không còn là của bạn. Tiền bạn được nhận lại do chủ sân chuyển, xem ở khung phía trên.</p></div>`;
   if (b.status !== 'confirmed') return '';
+  if (b.payMethod === 'venue') return `<div class="card card-pad stack"><h2 class="h3">Pass sân</h2><p class="muted" style="font-size:var(--fs-sm)">Sân đặt theo cách trả tại sân không pass được. Bận không đá được thì hủy trên trang này.</p></div>`;
   if (t && ['open', 'claimed'].includes(t.status)) {
     const lines = t.status === 'claimed'
       ? `<div class="notice warn" role="status"><div><b>Đã có đội nhận.</b> Đang chờ chủ sân xác nhận đã nhận tiền của đội đó (còn <span id="tr-cd"></span>). Lúc này sân vẫn là của bạn, nhưng bạn chưa hủy hay rút được.</div></div>`
@@ -101,10 +103,11 @@ function render() {
     <div class="booking-layout${hasQr ? ' has-side' : ''}" style="margin-top:var(--sp-3)">
       <div class="area-sum">
         <div class="card card-pad stack">
-          <div class="row"><h1 class="booking-code">${esc(b.code)}</h1><span class="spacer"></span>${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && b.expiresAt ? `<span class="badge badge-confirmed">Đang giữ sân · chuyển khoản trước ${timeOf(b.expiresAt)}</span>` : b.status === 'confirmed' && b.paymentStatus === 'unpaid' ? '<span class="badge badge-confirmed">Đã có sân · chưa chuyển khoản</span>' : b.status === 'confirmed' && b.paymentStatus === 'paid' ? '<span class="badge badge-confirmed">Đã có sân</span>' : statusBadge(b.status)}${paymentBadge(b.paymentStatus)}</div>
+          <div class="row"><h1 class="booking-code">${esc(b.code)}</h1><span class="spacer"></span>${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && b.expiresAt ? `<span class="badge badge-confirmed">Đang giữ sân · chuyển khoản trước ${timeOf(b.expiresAt)}</span>` : b.status === 'confirmed' && b.paymentStatus === 'unpaid' ? `<span class="badge badge-confirmed">${b.payMethod === 'venue' ? 'Đã có sân' : 'Đã có sân · chưa chuyển khoản'}</span>` : b.status === 'confirmed' && b.paymentStatus === 'paid' ? '<span class="badge badge-confirmed">Đã có sân</span>' : statusBadge(b.status)}${b.status === 'pending' || b.status === 'confirmed' ? payStateBadges(b) : b.payMethod === 'venue' ? payMethodBadge(b) : paymentBadge(b.paymentStatus)}</div>
           ${pending ? `<div class="notice warn" role="status"><div><span class="countdown" id="cd"></span></div></div>${pendingReason ? `<p class="muted" style="font-size:var(--fs-sm)">${esc(pendingReason)}</p>` : ''}` : ''}
           ${awaitingPay ? `<div class="notice warn" role="status"><div><span class="countdown" id="pay-cd"></span></div></div>` : ''}
-          ${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && !hasQr ? '<div class="notice">Đã có sân · chưa chuyển khoản. Sân này chưa có mã QR, hãy liên hệ chủ sân để biết cách chuyển khoản.</div>' : ''}
+          ${b.payMethod === 'venue' && (pending || (b.status === 'confirmed' && b.paymentStatus === 'unpaid')) ? `<div class="notice" role="status"><div><b>Trả tại sân.</b> Bạn trả <b class="num">${money(b.price)}</b> tiền mặt khi đến sân${pending ? ' (sau khi chủ sân đồng ý)' : ''}. Không cần chuyển khoản, không có mã QR.</div></div>` : ''}
+          ${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && !hasQr && b.payMethod !== 'venue' ? '<div class="notice">Đã có sân · chưa chuyển khoản. Sân này chưa có mã QR, hãy liên hệ chủ sân để biết cách chuyển khoản.</div>' : ''}
           ${b.status === 'confirmed' && b.paymentStatus === 'paid' ? `<div class="notice" role="status">${b.paidVia === 'bank' ? `Ngân hàng báo đã nhận tiền${SIM}. Hẹn gặp bạn trên sân.` : 'Chủ sân đã nhận tiền. Hẹn gặp bạn trên sân.'}</div>` : ''}
           <dl class="kv">
             <div><dt>Sân</dt><dd><a href="/product-detail.html?id=${b.venueId}">${esc(b.venueName)}</a> · ${esc(b.courtName)} (sân ${b.fieldType})</dd></div>
@@ -130,7 +133,7 @@ function render() {
         <div class="card card-pad">
           <h2 class="h3" style="margin-bottom:var(--sp-2)">Lịch sử trạng thái</h2>
           <ul class="history">${b.history
-            .map((h) => `<li><time>${shortTs(h.createdAt)}</time><span><b>${esc(ACTION[h.action] || h.action)}</b>${h.toStatus ? ` → ${esc(STATUS_TEXT(h.toStatus))}` : ''}<small>${esc(h.actorName || '')}${h.note ? ` · ${esc(h.note)}` : ''}</small></span></li>`)
+            .map((h) => `<li><time>${shortTs(h.createdAt)}</time><span><b>${esc(h.action === 'paid' && b.payMethod === 'venue' ? 'Ghi nhận đã nhận tiền mặt' : ACTION[h.action] || h.action)}</b>${h.toStatus ? ` → ${esc(STATUS_TEXT(h.toStatus))}` : ''}<small>${esc(h.actorName || '')}${h.note ? ` · ${esc(h.note)}` : ''}</small></span></li>`)
             .join('')}</ul>
         </div>
       </div>
@@ -156,8 +159,8 @@ function openCancel() {
   const tier = r.percent === 100 ? 'từ 24 giờ trở lên' : r.percent === 50 ? 'từ 12 đến dưới 24 giờ' : 'dưới 12 giờ';
   $('cancel-refund').innerHTML = `${paid
     ? `<p>${left} (${tier}) nên được trả lại <b>${r.percent}%</b>. Mốc này tính theo thời gian còn lại tới giờ đá, không tính từ lúc đặt.</p>
-    <p style="margin-top:6px">Bạn đã chuyển khoản ${money(b.price)}, tiền trả lại là <b class="num">${money(r.amount)}</b>.</p>`
-    : `<p><b>Hủy miễn phí.</b> Bạn chưa chuyển khoản nên không mất tiền.</p>`}
+    <p style="margin-top:6px">Bạn đã ${b.payMethod === 'venue' ? 'trả tiền mặt' : 'chuyển khoản'} ${money(b.price)}, tiền trả lại là <b class="num">${money(r.amount)}</b>.</p>`
+    : `<p><b>Hủy miễn phí.</b> Bạn chưa ${b.payMethod === 'venue' ? 'trả tiền' : 'chuyển khoản'} nên không mất tiền.</p>`}
     ${late ? '<p style="margin-top:6px">Hủy khi còn dưới 12 giờ bị tính là <b>hủy sát giờ</b>. Hủy sát giờ hoặc bùng sân 2 lần trong 60 ngày thì lần đặt sau phải chờ chủ sân đồng ý.</p>' : ''}`;
   $('cancel-bank').innerHTML = r.amount > 0 ? bankFields('cb', `Chủ sân sẽ chuyển ${money(r.amount)} vào tài khoản này, nên hãy nhập đúng. Bạn có thể sửa lại sau trên trang này.`) : '';
   $('cancel-error').hidden = true;
@@ -185,6 +188,7 @@ async function load() {
     [meta, b] = await Promise.all([api.meta(), api.booking(id)]);
     match = b.match && getUser()?.role === 'customer' ? await api.match(b.match.id).catch(() => null) : null;
     render();
+    cheerIfNew(b, meta.now, getUser()?.role);
   } catch (e) {
     $('root').innerHTML = `<div class="card empty"><div class="art" data-icon="info"></div><p><b style="color:var(--text)">${e.status === 404 ? 'Không tìm thấy lịch đặt' : 'Không tải được lịch đặt'}</b><br>${esc(e.message)}</p><a class="btn btn-lime" href="/my-bookings.html">Lịch đặt của tôi</a></div>`;
     decorate();

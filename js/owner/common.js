@@ -50,10 +50,12 @@ export const STATUS_LABEL = {
 };
 export const badge = (status, label = STATUS_LABEL[status]) => `<span class="badge badge-${status}">${esc(label)}</span>`;
 export const sourceBadge = (b) => (b.source === 'phone' ? '<span class="badge badge-phone">Đặt qua điện thoại</span>' : '');
+/** R19: đơn khách chọn trả tại sân (tiền mặt, không chuyển khoản). */
+export const payMethodBadge = (b) => (b.payMethod === 'venue' ? '<span class="badge badge-phone">Trả tại sân</span>' : '');
 export const payBadge = (b) =>
-  ['confirmed', 'completed', 'no_show'].includes(b.status) || b.paymentStatus === 'paid'
+  payMethodBadge(b) + (['confirmed', 'completed', 'no_show'].includes(b.status) || b.paymentStatus === 'paid'
     ? badge(b.paymentStatus, b.paymentStatus === 'paid' ? 'Đã nhận tiền' : 'Chưa nhận tiền') + (b.paidVia === 'bank' ? '<span class="badge badge-phone">Ngân hàng báo' + (api.proto ? ' (mô phỏng)' : '') + '</span>' : '')
-    : '';
+    : '');
 export const refundBadge = (b) =>
   b.refundStatus === 'pending'
     ? `<span class="badge badge-pending">Chờ trả lại tiền ${money(b.refundAmount)}</span>`
@@ -374,7 +376,9 @@ export async function runAction(kind, b) {
       const r = await dialog({
         title: 'Đồng ý lịch đặt?',
         confirm: 'Đồng ý',
-        body: `${who(b)}<p>Khách sẽ nhận thông báo và mã QR để chuyển ${money(b.price)} cho bạn.</p>`,
+        body: b.payMethod === 'venue'
+          ? `${who(b)}<p><b>Khách chọn Trả tại sân.</b> Khách trả ${money(b.price)} tiền mặt khi đến sân, không chuyển khoản, không có mã QR và không có hạn chuyển khoản. Đồng ý là giữ giờ này cho khách. Nhận tiền xong, bạn bấm “Đã nhận tiền”.</p>`
+          : `${who(b)}<p>Khách sẽ nhận thông báo và mã QR để chuyển ${money(b.price)} cho bạn.</p>`,
       });
       return r && call(() => api.owner.approve(b.id));
     }
@@ -400,7 +404,7 @@ export async function runAction(kind, b) {
       const r = await dialog({
         title: 'Ghi nhận đã nhận tiền',
         confirm: `Đã nhận ${money(b.price)}`,
-        body: `${who(b)}<p>Chỉ bấm khi tiền đã vào tài khoản của bạn. GGO không giữ tiền.</p>${noteField('Ghi chú (không bắt buộc)', 'Ví dụ: nhận lúc 18:40, nội dung ' + b.code)}`,
+        body: `${who(b)}<p>${b.payMethod === 'venue' ? 'Chỉ bấm khi bạn đã nhận tiền mặt của khách tại sân. GGO không giữ tiền.' : 'Chỉ bấm khi tiền đã vào tài khoản của bạn. GGO không giữ tiền.'}</p>${noteField('Ghi chú (không bắt buộc)', 'Ví dụ: nhận lúc 18:40, nội dung ' + b.code)}`,
       });
       return r && call(() => api.owner.markPaid(b.id, r.note.trim()));
     }

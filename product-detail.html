@@ -26,7 +26,7 @@
   <div id="app-header"></div>
   <main class="page">
     <div class="container" id="venue-root">
-      <p class="muted">Đang tải…</p>
+      <p class="muted loading">Đang tải…</p>
     </div>
   </main>
 
@@ -51,6 +51,11 @@
         <div id="dlg-sale-row"><dt>Giảm giờ chót</dt><dd class="num" id="dlg-sale" style="color:var(--sale-text)"></dd></div>
         <div class="total"><dt>Tổng</dt><dd class="num" id="dlg-total"></dd></div>
       </dl>
+      <fieldset class="choice-list" id="dlg-pay" hidden style="border:0;padding:0;margin:0">
+        <legend class="filter-label" style="margin-bottom:8px">Cách trả tiền</legend>
+        <label><input type="radio" name="payMethod" value="transfer" checked><span><b>Chuyển khoản</b><small>Chuyển bằng mã QR của sân.</small></span></label>
+        <label><input type="radio" name="payMethod" value="venue"><span><b>Trả tại sân</b><small>Trả tiền mặt khi đến sân, không cần chuyển khoản. Chủ sân cần đồng ý trước.</small></span></label>
+      </fieldset>
       <div class="notice warn" id="dlg-approval" hidden></div>
       <div class="notice" id="dlg-auto" hidden></div>
       <div>

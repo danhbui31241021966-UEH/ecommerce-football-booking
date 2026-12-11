@@ -24,6 +24,7 @@ function toVenue(v, extra = {}) {
     closeTime: v.closeTime,
     slotMinutes: v.slotMinutes,
     requiresApproval: v.requiresApproval,
+    allowPayAtVenue: v.allowPayAtVenue === true,
     lastMinutePercent: v.lastMinutePercent,
     vietQr: !!(v.bank.bin && v.bank.account),
     fieldTypes: [...new Set(courts.map((c) => c.fieldType))].sort(),

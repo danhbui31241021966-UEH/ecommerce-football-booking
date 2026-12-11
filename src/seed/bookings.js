@@ -175,6 +175,7 @@ async function seedBookings(tx, job = null, opts = {}) {
           const key = `${today}|${court.id}|${date}|${start}`;
           if (rand01(`fill|${key}`) >= Math.min(p, 0.92)) continue;
           if (claimed.has(`${court.id} ${date} ${start}:00`)) continue; // ô đã có lịch mẫu
+          if (!job && (seeds.blocks || []).some((x) => x.courtId === court.id && addDays(today, x.day) === date && start >= x.start && start < x.end)) continue; // ô chặn giờ mẫu (dựng sau đám đông, chỉ lúc khởi tạo; tác vụ làm mới đã đọc chặn giờ thật từ slot_claims)
           let ci = who.pick(`who|${key}`);
           while (taken.has(`${venue.id}|${ci}|${date} ${start}`)) ci = (ci + 1) % who.ids.length;
           taken.add(`${venue.id}|${ci}|${date} ${start}`);

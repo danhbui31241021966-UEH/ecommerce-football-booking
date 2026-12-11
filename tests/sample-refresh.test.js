@@ -161,3 +161,34 @@ test('người thật giành ô giữa lúc job đang dựng: job không hỏng 
   const again = await refreshSamples();
   assert.equal(again.crowd + again.matches + again.requests + again.transfers + again.collisions, 0, 'lượt sau không làm lại phần đã xong');
 });
+
+test('đơn Trả tại sân của khách mẫu ở sân mẫu: qua giờ đá không nằm mãi "đã có sân chưa nhận tiền", được ghi đã nhận tại sân rồi đã đá', async () => {
+  h.setNow(`${h.clock.today()} 03:00:00`);
+  await resetDemo();
+  const app = await h.startApp();
+  try {
+    const day = addDays(h.clock.today(), 1);
+    const login = async (identifier) => { const a = app.agent(); assert.equal((await a.post('/api/auth/login', { identifier, password: 'Matkhau@123' })).status, 200); return a; };
+    const customer = await login('khach1@datsan.local');
+    const sched = (await customer.get(`/api/venues/1/schedule?date=${day}`)).body;
+    const free = sched.courts.flatMap((c) => c.slots.filter((s) => s.status === 'available').map((s) => ({ courtId: c.id, start: s.start }))).find((s) => s.start >= '19:00' && s.start <= '21:00');
+    assert.ok(free, 'sân 1 còn giờ trống ngày mai');
+    const made = await customer.post('/api/bookings', { courtId: free.courtId, date: day, start: free.start, payMethod: 'venue' });
+    assert.equal(made.status, 201, made.text);
+    assert.equal((await (await login('chusan1@datsan.local')).post(`/api/owner/bookings/${made.body.id}/approve`)).status, 200);
+    assert.equal((await db.one('SELECT status, payment_status, expires_at FROM bookings WHERE id = ?', [made.body.id])).paymentStatus, 'unpaid');
+    // Sau giờ kết thúc: tác vụ ghi đã nhận tại sân, đơn vẫn "đã có sân" trong ân hạn điểm danh.
+    h.setNow(`${day} 23:30:00`);
+    await refreshSamples();
+    let row = await db.one('SELECT status, payment_status, paid_via FROM bookings WHERE id = ?', [made.body.id]);
+    assert.deepEqual([row.status, row.paymentStatus, row.paidVia], ['confirmed', 'paid', 'owner']);
+    assert.equal((await db.one("SELECT note FROM booking_history WHERE booking_id = ? AND action = 'paid'", [made.body.id])).note, 'Đã nhận tại sân');
+    // Qua ân hạn: ghi đã đá, không bao giờ "bùng sân".
+    h.setNow(`${addDays(day, 1)} 14:00:00`);
+    await refreshSamples();
+    row = await db.one('SELECT status FROM bookings WHERE id = ?', [made.body.id]);
+    assert.equal(row.status, 'completed');
+  } finally {
+    await app.close();
+  }
+});

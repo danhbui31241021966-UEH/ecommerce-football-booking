@@ -29,6 +29,10 @@ export const isCustomer = () => getUser()?.role === 'customer';
 
 export const statusBadge = (s) => `<span class="badge badge-${s}">${STATUS_LABEL[s] || s}</span>`;
 export const paymentBadge = (p) => `<span class="badge badge-${p}">${PAYMENT_LABEL[p] || p}</span>`;
+/** Nhãn cách trả tiền của đơn (R19): chỉ có với đơn trả tại sân; đơn chuyển khoản không có nhãn. */
+export const payMethodBadge = (b) => (b.payMethod === 'venue' ? '<span class="badge badge-phone">Trả tại sân</span>' : '');
+/** Tình trạng tiền cạnh nhãn: đơn trả tại sân chưa nhận tiền thì nhãn "Trả tại sân" đã đủ nghĩa, không thêm "Chưa thanh toán". */
+export const payStateBadges = (b) => payMethodBadge(b) + (b.payMethod === 'venue' && b.paymentStatus !== 'paid' ? '' : paymentBadge(b.paymentStatus));
 export const modeTag = (requiresApproval) =>
   requiresApproval
     ? '<span class="tag-mode approval" data-icon="hourglass">Chủ sân duyệt</span>'
@@ -68,14 +72,14 @@ export function countdown(el, seconds, text, onEnd) {
 }
 
 /** Chính sách hủy theo mốc giờ còn hiệu lực tại nowTs; mốc đã qua không hiện, thay bằng dòng "hiện tại trả lại bao nhiêu". */
-export function policyStepsHtml(startAt, nowTs, paid = true) {
+export function policyStepsHtml(startAt, nowTs, paid = true, atVenue = false) {
   const d = cancelDeadlines(startAt);
   const at = (ts) => `${ts.slice(11, 16)} ${dayLabel(ts.slice(0, 10))}`;
   const now = vnToMs(nowTs);
   const { percent } = refundFor({ startAt, price: 0, paid: false }, nowTs);
   if (!paid) {
     const late = vnToMs(d.half) <= now;
-    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: bạn chưa chuyển khoản nên không mất tiền (đã chuyển khoản rồi mới hủy thì tiền được trả lại theo mốc giờ của sân).</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
+    return `<p class="muted" style="font-size:var(--fs-sm);margin-bottom:8px"><b>Hủy miễn phí</b>: ${atVenue ? 'bạn chưa trả tiền nên không mất tiền.' : 'bạn chưa chuyển khoản nên không mất tiền (đã chuyển khoản rồi mới hủy thì tiền được trả lại theo mốc giờ của sân).'}</p><div class="step"><b>Uy tín</b><span>${late ? 'hủy bây giờ (còn dưới 12 giờ) bị tính là hủy sát giờ' : `hủy sau <b>${at(d.half)}</b> (dưới 12 giờ trước giờ đá) bị tính là hủy sát giờ`}</span></div>`;
   }
   const steps = [];
   if (vnToMs(d.full) > now) steps.push(`<div class="step"><b>100%</b><span>nếu hủy trước <b>${at(d.full)}</b></span></div>`);

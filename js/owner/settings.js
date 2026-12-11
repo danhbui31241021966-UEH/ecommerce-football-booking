@@ -69,11 +69,14 @@ function render() {
           ${field('Cao điểm từ', `<select class="select" id="peakStart" name="peakStart">${hourOpts(v.peakStart, 0)}</select>`, { id: 'peakStart' })}
           ${field('Cao điểm đến', `<select class="select" id="peakEnd" name="peakEnd">${hourOpts(v.peakEnd, 1)}</select>`, { id: 'peakEnd', hint: 'Giờ trong khung này tính giá cao điểm.' })}
         </div>`, { saveLabel: 'Lưu giờ mở cửa' })}
-    ${group('mode', 'Cách nhận đặt sân', `${v.requiresApproval ? 'Bạn duyệt từng đơn' : 'Xác nhận ngay'} · giảm giờ chót ${v.lastMinutePercent}%`, `
+    ${group('mode', 'Cách nhận đặt sân', `${v.requiresApproval ? 'Bạn duyệt từng đơn' : 'Xác nhận ngay'} · ${v.allowPayAtVenue ? 'có Trả tại sân' : 'chỉ chuyển khoản'} · giảm giờ chót ${v.lastMinutePercent}%`, `
           <fieldset class="mode-pick" style="border:0;padding:0;margin:0"><legend class="sr-only">Chế độ xác nhận</legend>
             <label><input type="radio" name="requiresApproval" value="0" ${v.requiresApproval ? '' : 'checked'}><b>Xác nhận ngay</b><span>Khách đặt được xác nhận ngay. Khách đã bùng hoặc hủy sát giờ ${meta.reliabilityMaxViolations} lần trong ${meta.reliabilityWindowDays} ngày thì vẫn phải chờ bạn đồng ý.</span></label>
             <label><input type="radio" name="requiresApproval" value="1" ${v.requiresApproval ? 'checked' : ''}><b>Chủ sân duyệt</b><span>Khách đặt xong, bạn có ${meta.holdMinutes} phút để đồng ý. Quá hạn thì giờ tự mở lại cho người khác.</span></label>
           </fieldset>
+          <div class="choice-list">
+            <label><input type="checkbox" name="allowPayAtVenue" ${v.allowPayAtVenue ? 'checked' : ''}><span><b>Cho khách chọn “Trả tại sân”</b><small>Khách trả tiền mặt khi đến sân. Đơn chọn cách này luôn chờ bạn đồng ý, kể cả khi sân để Xác nhận ngay. Đồng ý xong khách không phải chuyển khoản, bạn bấm “Đã nhận tiền” khi thu tiền. Tắt đi thì các đơn đã đặt vẫn giữ nguyên, chỉ không nhận thêm đơn Trả tại sân mới.</small></span></label>
+          </div>
           ${field(`Giảm giá giờ chót (giờ sắp đá trong ${meta.lastMinuteHours} giờ tới)`, `<div class="input-suffix"><input class="input" id="lastMinutePercent" name="lastMinutePercent" type="number" inputmode="numeric" min="0" max="90" value="${v.lastMinutePercent}"><span>%</span></div>`, { id: 'lastMinutePercent', hint: 'Giờ còn trống sát giờ đá được giảm giá để dễ có khách. Để 0 là không giảm.' })}
         `, { saveLabel: 'Lưu cách nhận đặt' })}
     ${group('rules', 'Nội quy và chính sách hủy', v.rules ? 'Đã có nội quy' : 'Chưa có nội quy', `
@@ -172,7 +175,7 @@ function venueBody(f) {
   const body = {
     name: v.name, district: v.district, address: v.address, phone: v.phone || '', amenities: v.amenities || [], description: v.description || '',
     openTime: v.openTime, closeTime: v.closeTime, slotMinutes: v.slotMinutes, peakStart: v.peakStart, peakEnd: v.peakEnd,
-    requiresApproval: !!v.requiresApproval, lastMinutePercent: v.lastMinutePercent, rules: v.rules || '',
+    requiresApproval: !!v.requiresApproval, allowPayAtVenue: !!v.allowPayAtVenue, lastMinutePercent: v.lastMinutePercent, rules: v.rules || '',
     ...(v.bankLocked ? {} : { bankBin: bank.bin || '', bankAccount: bank.account || '', bankAccountName: bank.accountName || '' }), // tài khoản demo dùng chung: server từ chối mọi yêu cầu có trường này
   };
   const el = f.elements;
@@ -180,7 +183,7 @@ function venueBody(f) {
   const by = {
     info: () => Object.assign(body, { name: val('name'), district: val('district'), address: val('address'), phone: val('phone'), amenities: val('amenities').split(',').map((x) => x.trim()).filter(Boolean), description: val('description') }),
     hours: () => Object.assign(body, { openTime: el.openTime.value, closeTime: el.closeTime.value, slotMinutes: Number(el.slotMinutes.value), peakStart: el.peakStart.value, peakEnd: el.peakEnd.value }),
-    mode: () => Object.assign(body, { requiresApproval: el.requiresApproval.value === '1', lastMinutePercent: Number(el.lastMinutePercent.value) }),
+    mode: () => Object.assign(body, { requiresApproval: el.requiresApproval.value === '1', allowPayAtVenue: el.allowPayAtVenue.checked, lastMinutePercent: Number(el.lastMinutePercent.value) }),
     rules: () => Object.assign(body, { rules: val('rules') }),
     bank: () => Object.assign(body, { bankBin: el.bankBin.value, bankAccount: val('bankAccount'), bankAccountName: val('bankAccountName') }),
   };

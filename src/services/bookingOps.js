@@ -114,10 +114,14 @@ async function approveBooking(user, id) {
     if (b.expiresAt && vnToMs(b.expiresAt) <= clock.nowMs()) throw conflict('Lịch đặt đã quá hạn giữ chỗ');
     // Hạn chuyển khoản tính từ lúc duyệt, không phải lúc đặt (R3).
     const v = await tx.one('SELECT bank_bin, bank_account FROM venues WHERE id = ?', [b.venueId]);
-    const payBy = payByFor({ source: b.source, startAt: b.startAt, hasQr: !!(v.bankBin && v.bankAccount) });
+    // R19: đơn trả tại sân không có hạn chuyển khoản (như lịch điện thoại): tiền mặt, chủ sân bấm "Đã nhận tiền" khi nhận.
+    const atVenue = b.payMethod === 'venue';
+    const payBy = atVenue ? null : payByFor({ source: b.source, startAt: b.startAt, hasQr: !!(v.bankBin && v.bankAccount) });
     await setStatus(tx, id, 'confirmed', { expires_at: payBy });
-    await addHistory(tx, id, 'approve', { from: 'pending', to: 'confirmed', actor: actorOf(user) });
-    await notify(tx, b.userId, `Chủ sân đã đồng ý lịch đặt ${b.code}. Hãy chuyển khoản bằng mã QR${payBy ? ` trước ${payBy.slice(11, 16)}, quá giờ đơn tự hết hạn` : ''}.`, { bookingId: id, link: link(id) });
+    await addHistory(tx, id, 'approve', { from: 'pending', to: 'confirmed', actor: actorOf(user), note: atVenue ? 'Trả tại sân (tiền mặt), không có hạn chuyển khoản' : '' });
+    await notify(tx, b.userId, atVenue
+      ? `Chủ sân đã đồng ý lịch đặt ${b.code}. Bạn trả ${money(b.price)} tiền mặt tại sân, không cần chuyển khoản.`
+      : `Chủ sân đã đồng ý lịch đặt ${b.code}. Hãy chuyển khoản bằng mã QR${payBy ? ` trước ${payBy.slice(11, 16)}, quá giờ đơn tự hết hạn` : ''}.`, { bookingId: id, link: link(id) });
     if (payBy) mailNotice(tx, b, 'booking_held', { deadline: payBy.slice(11, 16) }); else mailNotice(tx, b, 'booking_held');
   });
 }
@@ -147,7 +151,7 @@ async function applyPaid(tx, b, { actor = null, via = 'owner', note = '' } = {})
   if (b.paymentStatus === 'paid') throw conflict('Lịch đặt đã được ghi nhận chuyển khoản');
   const now = clock.now();
   await tx.query('UPDATE bookings SET payment_status = \'paid\', paid_at = ?, paid_via = ?, expires_at = NULL, updated_at = ? WHERE id = ?', [now, via, now, b.id]);
-  await addHistory(tx, b.id, via === 'bank' ? 'bank_paid' : 'paid', { actor: via === 'bank' ? { id: null, role: 'bank' } : actor, note: typeof note === 'string' ? note : '' });
+  await addHistory(tx, b.id, via === 'bank' ? 'bank_paid' : 'paid', { actor: via === 'bank' ? { id: null, role: 'bank' } : actor, note: (typeof note === 'string' && note) || (b.payMethod === 'venue' ? 'Tiền mặt tại sân' : '') });
   await notify(
     tx,
     b.userId,

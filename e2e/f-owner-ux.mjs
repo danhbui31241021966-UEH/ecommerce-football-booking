@@ -12,6 +12,9 @@ const click = async (sel, opt) => { clicks++; await p.click(sel, opt); };
 const task = async (name, fn) => { clicks = 0; const r = await fn(); table.push([name, clicks]); return `${clicks} lần bấm${typeof r === 'string' ? ' · ' + r : ''}`; };
 const dupCodes = () => p.evaluate(() => { const seen = new Map(); document.querySelectorAll('#content li').forEach((li, i) => { new Set(li.innerText.match(/SN\d{5}/g) || []).forEach((c) => seen.set(c, [...(seen.get(c) || []), i])); }); return [...seen].filter(([, v]) => v.length > 1).map(([c]) => c); });
 const reset = async () => { await p.goto(U + '/'); await p.evaluate(async () => { sessionStorage.clear(); const { api } = await import('/js/api.js'); await api.proto.resetDemo(); }); };
+// Chờ tới khi điều kiện về dữ liệu đúng (tối đa 30 s) thay vì ngủ một khoảng cố định: qua đường hầm tới VPS phản hồi có lúc chậm hàng giây.
+// Hết hạn mà điều kiện vẫn sai thì trả giá trị cuối để `must` báo đỏ như cũ.
+const settle = async (read, ok, ms = 30000) => { const end = Date.now() + ms; let v = await read(); while (!ok(v) && Date.now() < end) { await p.waitForTimeout(250); v = await read(); } return v; };
 const text = async (sel = '#content') => (await p.locator(sel).innerText()).replace(/\s+/g, ' ');
 const gotoToday = async () => { await p.goto(U + '/owner'); await p.waitForSelector('#add-booking'); await p.waitForSelector('#content .panel'); };
 const ownerBookings = async (q = '{venueId:1}') => (await attempt(`a=>a.owner.bookings(${q})`)).r;
@@ -102,8 +105,7 @@ await step(p, 'ownux', '04-approve', async () => {
     await click('#h-tasks >> xpath=ancestor::section >> button:has-text("Đồng ý")'); await p.waitForSelector('dialog[open]');
     await click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   });
-  await p.waitForTimeout(400);
-  const pend = (await ownerBookings()).filter((x) => x.status === 'pending'); must(pend.length === 0, 'đơn vẫn chờ'); return k;
+  const pend = await settle(async () => (await ownerBookings()).filter((x) => x.status === 'pending'), (l) => l.length === 0); must(pend.length === 0, 'đơn vẫn chờ'); return k;
 }, { shot: false });
 
 await step(p, 'ownux', '05-reject', async () => {
@@ -112,7 +114,7 @@ await step(p, 'ownux', '05-reject', async () => {
     await click('#h-tasks >> xpath=ancestor::section >> button:has-text("Từ chối")'); await p.waitForSelector('dialog[open] textarea');
     await p.fill('dialog[open] textarea', 'Sân bảo trì giờ này'); await click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   });
-  await p.waitForTimeout(400); must((await ownerBookings()).filter((x) => x.status === 'rejected').length >= 1, 'chưa từ chối'); return k;
+  const rej = await settle(async () => (await ownerBookings()).filter((x) => x.status === 'rejected'), (l) => l.length >= 1); must(rej.length >= 1, 'chưa từ chối'); return k;
 }, { shot: false });
 
 await step(p, 'ownux', '06-record-payment', async () => {
@@ -121,8 +123,7 @@ await step(p, 'ownux', '06-record-payment', async () => {
     await click('#h-today >> xpath=ancestor::section >> li.bk:has-text("Chị Lan") button:has-text("Đã nhận tiền")'); await p.waitForSelector('dialog[open]');
     await click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   });
-  await p.waitForTimeout(400);
-  const lan = (await ownerBookings()).find((x) => x.customerName === 'Chị Lan (Zalo)'); must(lan.paymentStatus === 'paid', 'chưa ghi nhận tiền'); return k;
+  const lan = await settle(async () => (await ownerBookings()).find((x) => x.customerName === 'Chị Lan (Zalo)'), (x) => x?.paymentStatus === 'paid'); must(lan.paymentStatus === 'paid', 'chưa ghi nhận tiền'); return k;
 }, { shot: false });
 
 // Từ đây dùng giờ chuẩn: hôm nay là ngày chưa có lịch qua giờ.
@@ -150,8 +151,7 @@ await step(p, 'ownux', '08-add-phone-booking', async () => {
     clicks++; await p.selectOption('#pb-start', FREE[1]); await p.waitForTimeout(200);
     await click('dialog[open] [data-save]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   });
-  await p.waitForTimeout(400);
-  must((await ownerBookings()).some((x) => x.customerName === 'Chú Bảy' && x.source === 'phone'), 'chưa có lịch'); must(/Chú Bảy/.test(await text()), 'Hôm nay chưa hiện lịch mới'); return k;
+  must(await settle(async () => (await ownerBookings()).some((x) => x.customerName === 'Chú Bảy' && x.source === 'phone'), Boolean), 'chưa có lịch'); must(await settle(async () => /Chú Bảy/.test(await text()), Boolean, 10000), 'Hôm nay chưa hiện lịch mới'); return k;
 }, { shot: false });
 
 // Việc của kèo và pass: dựng bằng API rồi chủ sân xử lý trên giao diện.
@@ -204,7 +204,7 @@ await step(p, 'ownux', '11-settle-match-result', async () => {
     await click(`[data-mt-settle="${M.id}"]`); await p.waitForSelector('dialog[open] input[name=winner]');
     await click('dialog[open] input[value=draw]'); await click('dialog[open] button[type=submit]'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   });
-  await p.waitForTimeout(400); const m = (await attempt(`a=>a.match(${M.id})`)).r; must(m.result.status === 'settled' && m.result.settledBy === 'owner', 'chưa chốt'); return k;
+  const m = await settle(async () => (await attempt(`a=>a.match(${M.id})`)).r, (x) => x?.result?.status === 'settled'); must(m.result.status === 'settled' && m.result.settledBy === 'owner', 'chưa chốt'); return k;
 }, { shot: false });
 
 await step(p, 'ownux', '12-schedule-one-court-at-a-time-and-names-readable', async () => {
@@ -238,7 +238,7 @@ await step(p, 'ownux', '13-list-view-and-money-wording', async () => {
 await step(p, 'ownux', '14-old-links-keep-params', async () => {
   await reset(); await loginAs(p, OWNER);
   const code = (await ownerBookings()).find((x) => x.status === 'pending').code; const d = dayPlus((await mockNow(p)).slice(0, 10), 1);
-  const open = async (path, sel) => { const r = await p.goto(U + path); must(r.ok(), path + ' ' + r.status()); await p.waitForSelector(sel, { timeout: 8000 }); };
+  const open = async (path, sel) => { const r = await p.goto(U + path); must(r.ok(), path + ' ' + r.status()); await p.waitForSelector(sel, { timeout: 30000 }); };
   await open('/owner', '#h-tasks'); await open(`/owner-schedule?date=${d}`, '.sched-grid .sc');
   must((await p.locator('.day-chip[aria-pressed=true] .dnum').innerText()) === d.slice(8), '?date không giữ');
   await open(`/owner-bookings?q=${code}`, '.bk'); must((await p.inputValue('#text')) === code && await p.locator('.bk-list > .bk').count() === 1, '?q không giữ');

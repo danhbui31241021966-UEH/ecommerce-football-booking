@@ -24,7 +24,7 @@ function vietQr(bank, amount, content) {
 
 /** R8: chỉ hiện mã QR khi đã có sân và chưa chuyển khoản; lịch gọi điện thu tiền ngoài web. */
 function paymentQr(b) {
-  if (b.source === 'phone' || b.status !== 'confirmed' || b.paymentStatus !== 'unpaid') return null;
+  if (b.source === 'phone' || b.payMethod === 'venue' || b.status !== 'confirmed' || b.paymentStatus !== 'unpaid') return null; // tiền mặt tại sân (R19) cũng không có QR
   return vietQr({ bin: b.bankBin, account: b.bankAccount, accountName: b.bankAccountName }, b.price, b.code);
 }
 

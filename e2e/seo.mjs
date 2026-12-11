@@ -12,8 +12,13 @@ let fail=0; const bad=(m)=>{fail++;console.log('FAIL',m)};
 for(const n of all) if(!pub.includes(n)&&n!=='product-detail'&&n!=='league'&&!noindex.includes(n)) bad('unclassified page '+n);
 const D='https://ggo.srv1741374.hstgr.cloud'; const staticTitles=new Map(); const staticRows=[]; const titles=new Map(); const rows=[];
 const imgOk=new Map();
-async function info(url){ await p.goto(B+url,{waitUntil:'domcontentloaded'}); await p.waitForTimeout(1200);
-  return p.evaluate(()=>{const m=(a,k)=>document.head.querySelector(`meta[${a}="${k}"]`)?.content||null;return {lang:document.documentElement.lang,title:document.title,desc:m('name','description'),robots:m('name','robots'),canon:document.head.querySelector('link[rel=canonical]')?.href||null,og:Object.fromEntries(['og:title','og:description','og:image','og:url','og:type','og:locale'].map(k=>[k,m('property',k)])),final:location.pathname}}); }
+// Không chờ theo giờ cố định: qua đường hầm tới VPS một trang sân có lúc tải mất 4-11 s. Chờ tới khi trang HẾT gọi mạng; với trang sân
+// còn chờ tiêu đề đổi khỏi bản chung của trang tĩnh (hết hạn 30 s thì đọc cái đang có, nên trang không bao giờ đặt tiêu đề vẫn đỏ).
+const readHead=()=>{const m=(a,k)=>document.head.querySelector(`meta[${a}="${k}"]`)?.content||null;return {lang:document.documentElement.lang,title:document.title,desc:m('name','description'),robots:m('name','robots'),canon:document.head.querySelector('link[rel=canonical]')?.href||null,og:Object.fromEntries(['og:title','og:description','og:image','og:url','og:type','og:locale'].map(k=>[k,m('property',k)])),final:location.pathname}};
+async function info(url,notTitle){ await p.goto(B+url,{waitUntil:'domcontentloaded'});
+  await p.waitForLoadState('networkidle',{timeout:30000}).catch(()=>{});
+  if(notTitle) await p.waitForFunction(t=>document.title!==t,notTitle,{timeout:30000}).catch(()=>{});
+  for(let i=0;;i++){ try{ return await p.evaluate(readHead); }catch(e){ if(i>=3||!/Execution context was destroyed/.test(e.message)) throw e; await p.waitForLoadState('networkidle',{timeout:30000}).catch(()=>{}); } } }
 const decode=(t)=>t.replace(/&amp;/g,'&');
 for(const n of all){ const html=await (await fetch(B+(n==='index'?'/':'/'+n))).text();
   const head=html.slice(0,html.indexOf('</head>'));
@@ -52,8 +57,8 @@ for(const [u,n] of imgOk){ const path=new URL(u).pathname; const r=await fetch(B
 console.log('STATIC HEAD (từ HTML tải về)\n'+staticRows.join('\n'));
 // venue pages: title có tên sân và quận
 const ids=await p.evaluate(async()=>{const {api}=await import('/js/api.js');const L=(await api.venues({})).venues; const out=[]; for(const v of L){ const d=await api.venue(v.id); out.push({id:v.id,name:v.name,district:v.district,real:!!(d.venue||d).dataSource}); } return out;});
-let vOk=0;const vt=new Set();
-for(const v of ids){ const r=await info('/product-detail?id='+v.id); const okT=r.title.includes(v.name)&&r.title.includes(v.district); if(!okT) bad('venue '+v.id+' title '+r.title); if(vt.has(r.title)) bad('venue dup title '+v.id); vt.add(r.title);
+let vOk=0;const vt=new Set(); const genericVenueTitle=(await (await fetch(B+'/product-detail')).text()).match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g,'&');
+for(const v of ids){ const r=await info('/product-detail?id='+v.id,genericVenueTitle); const okT=r.title.includes(v.name)&&r.title.includes(v.district); if(!okT) bad('venue '+v.id+' title '+r.title); if(vt.has(r.title)) bad('venue dup title '+v.id); vt.add(r.title);
   if(!(r.desc||'').includes(v.name)) bad('venue '+v.id+' desc'); if(r.canon!=='https://ggo.srv1741374.hstgr.cloud/product-detail.html?id='+v.id) bad('venue canon '+r.canon); if(!r.og['og:title']?.includes(v.name)||!r.og['og:url']?.endsWith('id='+v.id)) bad('venue og '+v.id); if(v.real){ if(r.robots) bad('real venue '+v.id+' robots '+r.robots); } else if(!/noindex/.test(r.robots||'')) bad('demo venue '+v.id+' missing noindex'); if(okT) vOk++; if(v.id===12) console.log('venue 12:',r.title,'|',r.desc); }
 console.log('venue pages ok',vOk,'/',ids.length);
 // robots + sitemap

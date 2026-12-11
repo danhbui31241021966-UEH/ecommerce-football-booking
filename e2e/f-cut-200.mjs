@@ -45,18 +45,20 @@ await step(p, 'cut200', '00-setup', async () => {
     });
   }
   if (REAL) {
-    // Sau khi dựng lại demo: mỗi sân của chủ sân có tối đa ~125 đơn và mỗi khách ~106, chưa ai chạm 200. Cho một khách đặt rồi hủy
-    // bằng API thật cho tới khi cả sân đó và khách đó vượt 200 (đơn đã hủy vẫn là đơn trong danh sách).
+    // Số đơn mẫu thay theo ngày nạp và theo bản dựng, nên không giả định trước: đo sân nhiều đơn nhất của chủ sân và số đơn hiện có của khách,
+    // rồi cho khách đặt rồi hủy bằng API thật đúng số vòng để cả sân đó và khách đó vượt LIMIT (đơn đã hủy vẫn là đơn trong danh sách).
     const day = dayPlus((await mockNow(p)).slice(0, 10), 1);
     const top = await scanOwner();
     await loginAs(p, 'khachnen01@datsan.local');
     const before = (await pageInfo('a=>a.myBookings()')).page.total;
-    for (let i = 0; i < 100; i++) {
+    const rounds = Math.max(LIMIT + 1 - top.total, LIMIT + 1 - before, 0);
+    must(rounds <= 400, `cần ${rounds} vòng đặt-rồi-hủy để vượt ${LIMIT} đơn (sân cao nhất ${top.total}, khách ${before}): dữ liệu mẫu bất thường`);
+    for (let i = 0; i < rounds; i++) {
       const slot = await pickAny(p, top.venueId, day, '06:00'); must(slot, 'hết giờ trống để tạo đơn');
       const r = await p.evaluate(async ([c, d, st]) => { const { api } = await import('/js/api.js'); try { const x = await api.createBooking({ courtId: c, date: d, start: st }); await api.cancelBooking(x.id || x.booking?.id, 'thử'); return 'ok'; } catch (e) { return 'err ' + e.status + ' ' + e.message; } }, [slot.court, day, slot.start]);
       must(r === 'ok', `tạo đơn qua API thật bị chặn sau ${i} vòng: ${r}`);
     }
-    return `backend: khachnen01 ${before} → ${(await pageInfo('a=>a.myBookings()')).page.total} đơn (đặt rồi hủy 100 lần ở sân ${top.venueId})`;
+    return `backend: sân ${top.venueId} có ${top.total} đơn, khachnen01 ${before} → ${(await pageInfo('a=>a.myBookings()')).page.total} đơn (đặt rồi hủy ${rounds} lần)`;
   }
   return 'mock: thêm 260 đơn quá khứ';
 }, { shot: false });
