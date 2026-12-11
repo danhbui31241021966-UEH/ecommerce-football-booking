@@ -108,7 +108,7 @@ Lệnh hỏi lần lượt (bấm Enter để lấy giá trị trong ngoặc):
 - **Mật khẩu root** (bước 1; gõ sẽ không hiện chữ, đó là bình thường)
 - Tên database (`football_booking`): lệnh tự tạo nếu chưa có
 
-Rồi nó tự tạo tệp `.env` (kèm khóa phiên ngẫu nhiên), tạo bảng, nạp dữ liệu mẫu. **Kiểm tra:** cuối cùng có dòng `Xong: 18 tài khoản, 40 sân, 1616 lịch đặt mẫu` và phần "Bước tiếp theo". Mất vài giây trên máy thật.
+Rồi nó tự tạo tệp `.env` (kèm khóa phiên ngẫu nhiên), tạo bảng, nạp dữ liệu mẫu. **Kiểm tra:** cuối cùng có dòng dạng `Xong: <số> tài khoản, <số> sân, <số> lịch đặt mẫu` (các số do máy đếm lại trong database; lịch đặt mẫu dựng theo ngày nên số này có thể khác giữa các lần và các máy, không phải lỗi) và phần "Bước tiếp theo". `npm run check` sẽ in đúng các số đó. Mất vài giây trên máy thật.
 
 [ẢNH: kết quả `npm run setup` thành công]
 

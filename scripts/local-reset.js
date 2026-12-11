@@ -40,9 +40,10 @@ async function main() {
     const { pool } = require('../src/db');
     say('Đang xóa và nạp lại (vài giây)...');
     await applySchema(conn);
-    const r = await resetDemo();
+    await resetDemo();
     await pool.end();
-    say(`Xong: ${r.core.users} tài khoản, ${r.core.venues} sân, ${r.bookings.templates + r.bookings.crowd} lịch đặt mẫu. Mật khẩu mọi tài khoản demo: Matkhau@123`);
+    const now = await L.dbState(conn, s.database); // đếm lại trong chính database để khớp với npm run check
+    say(`Xong: ${now.users} tài khoản, ${now.venues} sân, ${now.bookings} lịch đặt mẫu. Mật khẩu mọi tài khoản demo: Matkhau@123`);
     return 0;
   } finally { await conn.end(); }
 }
