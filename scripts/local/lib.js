@@ -75,75 +75,45 @@ async function connect(s, { withDb = true, multi = false } = {}) {
   });
 }
 
-const SKIP_FIRST = new Set(['PRIMARY', 'UNIQUE', 'KEY', 'INDEX', 'CONSTRAINT', 'FOREIGN', 'CHECK', 'FULLTEXT', 'DROP', 'SET', 'CREATE', 'ENGINE', 'OR', 'AND']);
-
-/**
- * Hình dạng bảng của GGO, đọc từ db/schema.sql: với mỗi bảng, `all` là mọi cột hiện hành, `base` là các cột có từ trước các bước nâng cấp
- * (cột mà db/migrations/*.sql nhắc tới bị loại). Bảng của GGO phải có gần đủ `base` (thiếu tối đa 2 cột hoặc 20%); cột thừa được chấp nhận (người dùng tự thêm cột khi tập):
- * DB GGO cũ thiếu bước nâng cấp vẫn khớp, còn bảng trùng tên của dự án khác (thiếu các cột gốc) thì không.
- */
-function ggoShape() {
-  const sql = fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
-  const dir = path.join(ROOT, 'db', 'migrations');
-  const migrated = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').toLowerCase();
-  const shape = new Map([['schema_migrations', { all: new Set(['name', 'applied_at']), base: new Set(['name', 'applied_at']) }]]);
-  for (const m of sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?\s*\(([\s\S]*?)\n\)\s*ENGINE/gi)) {
-    const all = new Set();
-    for (const line of m[2].split('\n')) {
-      const c = line.match(/^\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s+\S/);
-      if (c && !SKIP_FIRST.has(c[1].toUpperCase())) all.add(c[1].toLowerCase());
-    }
-    const base = new Set([...all].filter((c) => !new RegExp(`\\b${c}\\b`).test(migrated)));
-    shape.set(m[1].toLowerCase(), { all, base });
-  }
-  return shape;
-}
 const CORE_TABLES = ['users', 'venues', 'bookings'];
 
 /**
- * Phân loại database (nhận kết nối không cần chọn sẵn database), chỉ bằng cấu trúc:
+ * Phân loại database (nhận kết nối không cần chọn sẵn database). Chỉ ghi vào database khi chắc do GGO dựng, theo dấu do chính đường khởi tạo của dự án để lại,
+ * không theo hình dạng bảng (hình dạng bảng là thứ người dùng được dạy sửa):
  *  - empty: chưa có bảng nào (hoặc chưa có database);
- *  - ggo: MỌI bảng đều đúng hình dạng bảng GGO (xem ggoShape), đủ ba bảng lõi, hoặc dựng dở không có dòng nào: chắc chắn do GGO dựng, an toàn để nâng cấp/dựng lại;
- *  - foreign: có bảng lạ, bảng trùng tên nhưng khác cấu trúc, hoặc bảng dựng dở đang chứa dữ liệu: KHÔNG ghi gì vào, không xóa bảng nào.
+ *  - ggo: có bảng schema_migrations chứa ít nhất một tên bước nâng cấp của repo (applySchema ghi các tên này khi dựng), hoặc mọi bảng đều chưa có dòng nào (dựng dở, không có gì để mất);
+ *  - foreign: còn lại. Không ghi gì vào, không xóa bảng nào.
  */
 async function dbState(conn, database) {
   const [t] = await conn.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'", [database]);
-  const names = t.map((r) => String(r.name).toLowerCase());
-  const [cols] = await conn.query('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = ?', [database]);
-  const live = new Map();
-  for (const r of cols) { const k = String(r.t).toLowerCase(); if (!live.has(k)) live.set(k, new Set()); live.get(k).add(String(r.c).toLowerCase()); }
-  const shape = ggoShape();
-  const strange = [];
-  for (const n of names) {
-    const sh = shape.get(n);
-    if (!sh) { strange.push(n); continue; }
-    const have = live.get(n) || new Set();
-    // Cột thừa (người dùng tự thêm khi tập) và cột thiếu vài cái (đã sửa schema.sql thêm cột nhưng database chưa có) đều không làm database thành lạ;
-    // bảng của dự án khác thì thiếu gần hết cột gốc.
-    const missing = [...sh.base].filter((c) => !have.has(c)).length;
-    if (missing > Math.max(2, Math.floor(sh.base.size * 0.2))) strange.push(`${n} (không có đủ cột của GGO)`);
-  }
-  const out = { tables: names.length, users: 0, venues: 0, bookings: 0, hasData: false, strange, kind: 'empty' };
-  const count = async (n) => { try { return Number((await conn.query(`SELECT COUNT(*) AS n FROM \`${database}\`.\`${n}\``))[0][0].n); } catch { return 0; } };
+  const names = t.map((r) => String(r.name));
+  const out = { tables: names.length, users: 0, venues: 0, bookings: 0, hasData: false, strange: [], kind: 'empty' };
   if (names.length === 0) return out;
-  if (strange.length) { out.kind = 'foreign'; return out; } // chưa đếm dòng nào của bảng lạ
-  for (const k of CORE_TABLES) if (names.includes(k)) out[k] = await count(k);
-  out.hasData = out.users > 0 || out.venues > 0 || out.bookings > 0;
-  if (CORE_TABLES.every((k) => names.includes(k))) out.kind = 'ggo';
-  else {
-    let rows = 0;
-    for (const n of names) rows += await count(n);
-    out.kind = rows === 0 ? 'ggo' : 'foreign';
+  const q = (n) => `\`${database}\`.\`${n}\``;
+  const count = async (n) => { try { return Number((await conn.query(`SELECT COUNT(*) AS n FROM ${q(n)}`))[0][0].n); } catch { return 0; } };
+  let marked = false;
+  if (names.some((n) => n.toLowerCase() === 'schema_migrations')) {
+    try {
+      const known = new Set(require('../../src/migrations').listMigrations());
+      const [rows] = await conn.query(`SELECT name FROM ${q('schema_migrations')}`);
+      marked = rows.some((r) => known.has(String(r.name)));
+    } catch { marked = false; } // bảng cùng tên của dự án khác (không có cột name) thì không phải dấu của GGO
   }
+  let rows = 0;
+  if (!marked) { for (const n of names) rows += await count(n); }
+  if (!marked && rows > 0) { out.kind = 'foreign'; out.strange = names; return out; }
+  out.kind = 'ggo';
+  for (const k of CORE_TABLES) if (names.map((n) => n.toLowerCase()).includes(k)) out[k] = await count(k);
+  out.hasData = out.users > 0 || out.venues > 0 || out.bookings > 0;
   return out;
 }
 
-/** Câu báo cho database có bảng lạ: dừng, không xóa gì. */
+/** Câu báo cho database không nhận ra là của GGO: dừng, không ghi gì, không xóa gì. */
 function foreignMessage(database, st) {
-  const list = st.strange.length ? st.strange.slice(0, 5).join(', ') + (st.strange.length > 5 ? ', ...' : '') : 'bảng dựng dở có dữ liệu';
+  const list = st.strange.slice(0, 5).join(', ') + (st.strange.length > 5 ? ', ...' : '');
   return {
-    what: `Database "${database}" đang chứa dữ liệu không phải của GGO (${list})`,
-    fix: 'Không xóa gì cả. Chọn một tên database khác chưa dùng, ví dụ football_booking: sửa DB_NAME trong .env (hoặc xóa .env rồi chạy lại npm run setup và gõ tên mới). Lệnh sẽ tự tạo database mới.',
+    what: `Database "${database}" đang có dữ liệu mà GGO không nhận ra là do GGO dựng (bảng: ${list})`,
+    fix: 'Không xóa gì cả. Chọn một tên database khác chưa dùng, ví dụ football_booking: sửa DB_NAME trong .env (hoặc xóa .env rồi chạy lại npm run setup và gõ tên mới). Lệnh sẽ tự tạo database mới. Nếu đây đúng là database GGO cũ của bạn (dựng trước khi có bảng schema_migrations), cũng đổi sang tên mới, hoặc chạy db:init rồi db:seed bằng tay nếu chấp nhận xóa nó.',
   };
 }
 
@@ -196,5 +166,5 @@ function applyEnvFile(env) {
 }
 
 module.exports = {
-  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, mysqlVersionJudgement, dbState, ggoShape, foreignMessage, makeAsker, say, bad, applyEnvFile,
+  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, mysqlVersionJudgement, dbState, foreignMessage, makeAsker, say, bad, applyEnvFile,
 };
