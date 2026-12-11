@@ -100,7 +100,7 @@ Chạy lại câu SELECT ở 4a: dòng khóa giờ **không còn**. Chạy lại
 
 **Nói:** "Đây là cùng một database mà web đang dùng, em mở bằng công cụ riêng để chứng minh dữ liệu thật sự nằm trong MySQL."
 **Bấm:**
-- Mở **MySQL Workbench**. Trong màn hình chính bấm ô kết nối (thường tên **Local instance MySQL80** hoặc **Local instance MySQL**; nếu chưa có: bấm dấu **+** cạnh "MySQL Connections", Hostname `127.0.0.1`, Port `3306`, Username `root`, bấm **OK**).
+- Mở **MySQL Workbench**. Trong màn hình chính bấm ô kết nối (thường tên bắt đầu bằng **Local instance MySQL**, kèm số phiên bản tùy bản đã cài; nếu chưa có: bấm dấu **+** cạnh "MySQL Connections", Hostname `127.0.0.1`, Port `3306`, Username `root`, bấm **OK**).
 - Nhập mật khẩu root (cái bạn đặt lúc cài MySQL, cũng nằm trong `.env`, dòng `DB_PASSWORD`; đừng mở `.env` trước mặt thầy vì có mật khẩu).
 - Bấm biểu tượng **tờ giấy có chữ SQL** (New SQL tab), dán câu SQL, bấm biểu tượng **tia chớp ⚡** (hoặc `Ctrl+Enter`; Mac `Cmd+Enter`). Kết quả hiện ở bảng dưới.
 - Chỉ dùng câu `SELECT` như trên. Các câu SQL chỉ đọc, an toàn.

@@ -20,7 +20,7 @@ Ba lệnh dùng xuyên suốt (đều chạy trong terminal ở thư mục dự 
 ### Windows
 
 1. Mở VS Code, chọn **File > Open Folder** và mở thư mục dự án.
-2. Kiểm tra MySQL đang chạy: bấm `Win + R`, gõ `services.msc`, tìm **MySQL80**. Cột Status phải là **Running**. Nếu không: bấm chuột phải > **Start**. Không thấy tên MySQL80? Gõ chữ `MySQL` để tìm: tên dịch vụ có thể là MySQL, MySQL84 hoặc MySQL91 tùy bản đã cài; dịch vụ nào có chữ MySQL thì bấm Start dịch vụ đó. (Dịch vụ tên MariaDB hoặc của XAMPP không dùng được.)
+2. Kiểm tra MySQL đang chạy: bấm `Win + R`, gõ `services.msc`, tìm dịch vụ có tên **bắt đầu bằng chữ MySQL** (tên chính xác phụ thuộc bản đã cài, thường kèm số phiên bản, ví dụ MySQL80 cho bản 8.0; tác giả chưa kiểm tên từng bản trên Windows thật). Cột Status phải là **Running**. Nếu không: bấm chuột phải > **Start**. Có nhiều dịch vụ có chữ MySQL thì chọn cái bạn vừa cài và bấm Start. (Dịch vụ tên MariaDB hoặc của XAMPP không dùng được.)
 3. Trong VS Code, mở terminal (**Terminal > New Terminal**, hoặc `Ctrl + ``) rồi gõ `npm run check`. Nếu có dòng `[LOI]`, làm theo "Cách sửa" ngay dưới dòng đó.
 4. Gõ `npm start`. Thấy dòng `GGO chạy tại http://localhost:3000` thì mở trình duyệt vào http://localhost:3000, đăng nhập `khach1@datsan.local` / `Matkhau@123`.
 
@@ -59,7 +59,7 @@ Cài theo thứ tự, chọn mặc định ("Next" hết) trừ chỗ có ghi ch
 |---|---|---|
 | Visual Studio Code | https://code.visualstudio.com | |
 | Node.js **LTS** (từ 20 trở lên) | https://nodejs.org | Chọn nút LTS. Windows: để nguyên mục "Add to PATH". |
-| MySQL Community + MySQL Workbench | https://dev.mysql.com/downloads/installer/ (Windows), https://dev.mysql.com/downloads/mysql/ (Mac) | Nên chọn **8.4 LTS** hoặc **8.0**. Bản **9.7** cũng đã chạy thử được. Bản khác chưa thử: `npm run setup`/`check` sẽ báo "chưa được thử" nhưng thường vẫn chạy. Bản 5.7 và **MariaDB** (kể cả của XAMPP) **không dùng được**.  Khi cài hỏi mật khẩu cho tài khoản **root**: đặt một mật khẩu dễ nhớ và **ghi lại**, lát nữa dùng. Kiểu xác thực chọn mặc định ("Use Strong Password Encryption"). Windows: giữ tên dịch vụ **MySQL80** và bật "Start the MySQL Server at System Startup". |
+| MySQL Community + MySQL Workbench | https://dev.mysql.com/downloads/installer/ (Windows), https://dev.mysql.com/downloads/mysql/ (Mac) | Nên chọn **8.4 LTS** hoặc **8.0**. Bản **9.7** cũng đã chạy thử được. Bản khác chưa thử: `npm run setup`/`check` sẽ báo "chưa được thử" nhưng thường vẫn chạy. Bản 5.7 và **MariaDB** (kể cả của XAMPP) **không dùng được**.  Khi cài hỏi mật khẩu cho tài khoản **root**: đặt một mật khẩu dễ nhớ và **ghi lại**, lát nữa dùng. Kiểu xác thực chọn mặc định ("Use Strong Password Encryption"). Windows: **giữ nguyên tên dịch vụ** mà trình cài đề nghị (đừng sửa), **ghi lại tên đó** để tìm trong `services.msc`, và bật "Start the MySQL Server at System Startup". |
 | Git | https://git-scm.com (Mac: gõ `git --version` trong Terminal, máy tự đề nghị cài) | |
 
 [ẢNH SẼ BỔ SUNG: màn hình đặt mật khẩu root khi cài MySQL]
@@ -71,7 +71,7 @@ node -v
 git --version
 ```
 
-`node -v` phải ra `v20` trở lên. Riêng MySQL: Windows xem `services.msc` có **MySQL80** đang Running; Mac xem System Settings > MySQL.
+`node -v` phải ra `v20` trở lên. Riêng MySQL: Windows xem `services.msc` có dịch vụ tên bắt đầu bằng MySQL (tên đã ghi lúc cài) đang Running; Mac xem System Settings > MySQL.
 
 ### Bước 2. Lấy code về
 
@@ -141,7 +141,7 @@ Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầ
 
 | Dấu hiệu | Nguyên nhân và cách sửa |
 |---|---|
-| `Không nối được MySQL ... ECONNREFUSED` | MySQL chưa chạy. Windows: `services.msc` > MySQL80 > Start. Mac: System Settings > MySQL > Start. |
+| `Không nối được MySQL ... ECONNREFUSED` | MySQL chưa chạy. Windows: `services.msc` > dịch vụ có tên bắt đầu bằng MySQL (tên ghi lúc cài) > Start. Mac: System Settings > MySQL > Start. |
 | Cổng 3306 đang bận (cài MySQL báo lỗi, hoặc có hai MySQL) | Máy đã có một MySQL khác (XAMPP, MariaDB, bản cũ) đang giữ cổng 3306. Tắt cái cũ (XAMPP: bấm Stop ở MySQL), hoặc gỡ nó. Nếu muốn giữ cả hai, đổi cổng MySQL mới (ví dụ 3307) và khi `npm run setup` hỏi cổng thì gõ 3307. |
 | `Database "..." đang có bảng mà GGO không nhận ra là do GGO dựng` | Tên database bạn gõ (hoặc trong `.env`) đã có bảng của môn học/dự án khác. Lệnh **không xóa gì** và dừng lại để bảo vệ dữ liệu đó. Dùng một tên chưa có, ví dụ `football_booking` (sửa `DB_NAME` trong `.env`, hoặc xóa `.env` rồi chạy lại `npm run setup`). `npm run db:reset` cũng từ chối database như vậy, dù bạn có gõ XOA. |
 | `Đây là MariaDB` | Máy đang nối vào MariaDB (thường là của XAMPP) chứ không phải MySQL. Tắt MySQL/MariaDB của XAMPP, hoặc đổi cổng MySQL mới của bạn sang 3307 và gõ 3307 khi `setup` hỏi cổng. |

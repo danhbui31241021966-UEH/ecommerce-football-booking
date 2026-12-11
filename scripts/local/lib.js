@@ -54,7 +54,7 @@ function explainMysql(err, s) {
   const where = `${s.host}:${s.port}`;
   const c = err.code || '';
   if (['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENOTFOUND', 'ECONNRESET'].includes(c)) {
-    return { what: `Không nối được MySQL ở ${where}`, fix: 'MySQL chưa bật hoặc đang nghe cổng khác. Windows: bấm Win+R, gõ services.msc, tìm "MySQL80", bấm chuột phải rồi Start. Mac: System Settings > MySQL > Start MySQL Server. Nếu MySQL dùng cổng khác 3306, sửa DB_PORT trong .env.' };
+    return { what: `Không nối được MySQL ở ${where}`, fix: 'MySQL chưa bật hoặc đang nghe cổng khác. Windows: bấm Win+R, gõ services.msc, tìm dịch vụ có tên bắt đầu bằng "MySQL" (tên chính xác tùy bản đã cài, thường kèm số phiên bản), bấm chuột phải rồi Start. Mac: System Settings > MySQL > Start MySQL Server. Nếu MySQL dùng cổng khác 3306, sửa DB_PORT trong .env.' };
   }
   if (c === 'ER_ACCESS_DENIED_ERROR' || c === 'ER_ACCESS_DENIED_NO_PASSWORD_ERROR') {
     return { what: `MySQL từ chối tài khoản "${s.user}" (sai tên hoặc sai mật khẩu)`, fix: 'Mật khẩu là mật khẩu root bạn đặt lúc cài MySQL (không phải mật khẩu đăng nhập Windows/Mac). Sửa DB_USER, DB_PASSWORD trong .env, hoặc xóa .env rồi chạy lại npm run setup để nhập lại.' };
