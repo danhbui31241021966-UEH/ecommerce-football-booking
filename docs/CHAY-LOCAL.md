@@ -127,9 +127,9 @@ npm start
 
 Ảnh mẫu "đúng trông thế này" (chụp từ bản dựng đúng các bước trên):
 
-![Trang chủ khi chưa đăng nhập](anh-chay-local/01-trang-chu.png)
+![Trang chủ khi chưa đăng nhập](anh-chay-local/01-trang-chu.jpg)
 
-![Sau khi đăng nhập khách: thanh trên có "Lịch đặt của tôi" và chữ cái tên bạn](anh-chay-local/02-sau-dang-nhap.png)
+![Sau khi đăng nhập khách: thanh trên có "Lịch đặt của tôi" và chữ cái tên bạn](anh-chay-local/02-sau-dang-nhap.jpg)
 
 Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầu tài liệu.
 
@@ -159,7 +159,7 @@ Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầ
 ## Ghi chú kỹ thuật (cho người đọc code)
 
 - Phiên bản MySQL đã chạy thử đủ (cài, nạp mẫu, `npm start`, đăng nhập 3 vai): 8.0.46, 8.4.13, 9.7.4. Đặt trong `scripts/local/lib.js` (`TESTED_MYSQL`); thêm bản mới sau khi thử.
-- Nhận ra database của GGO bằng cấu trúc: mọi bảng phải nằm trong danh sách bảng của `db/schema.sql` (cộng `schema_migrations`). Có bảng lạ thì `setup`/`db:reset` dừng, không xóa bảng nào.
+- Nhận ra database của GGO bằng cấu trúc, không bằng tên: mọi bảng phải đúng hình dạng bảng trong `db/schema.sql` (có đủ các cột gốc, không có cột lạ; cột do `db/migrations` thêm có thể còn thiếu để nâng cấp được DB cũ). Có bảng lạ, hoặc bảng trùng tên nhưng khác cột (ví dụ `users` của dự án khác), thì `setup`/`db:reset` dừng, không ghi gì và không xóa bảng nào.
 - `npm run setup` và `npm run db:reset` dùng lại đúng `scripts/db-init.js` (`applySchema`: xóa mọi bảng, nạp `db/schema.sql`, ghi nhận migration) và `src/seed` (`resetDemo`). Riêng `npm run db:init` và `npm run db:seed` gọi trực tiếp **xóa dữ liệu không hỏi**; người mới nên dùng `setup`/`db:reset`.
 - Bản Local từ chối chạy nếu `DB_HOST` không phải máy này, tên database không hợp lệ hoặc là database hệ thống, hoặc `NODE_ENV=production`. Ba lệnh chỉ đọc `.env` của máy; không có đường nào tới database trên máy chủ thật. Không lệnh nào in mật khẩu ra màn hình.
 - Tuỳ chọn trong `.env` (thiếu = tắt): `MAIL_*`, `SEPAY_API_KEY`, `SAMPLE_REFRESH`. Công cụ demo `/api/dev/*` cần `ENABLE_DEV_ROUTES=true` (đặt trong `.env`, hoặc `ENABLE_DEV_ROUTES=true npm start` trên Mac).
