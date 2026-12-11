@@ -79,8 +79,8 @@ const SKIP_FIRST = new Set(['PRIMARY', 'UNIQUE', 'KEY', 'INDEX', 'CONSTRAINT', '
 
 /**
  * Hình dạng bảng của GGO, đọc từ db/schema.sql: với mỗi bảng, `all` là mọi cột hiện hành, `base` là các cột có từ trước các bước nâng cấp
- * (cột mà db/migrations/*.sql nhắc tới bị loại). Bảng của GGO phải có đủ `base` và không có cột nào ngoài `all`:
- * DB GGO cũ thiếu bước nâng cấp vẫn khớp, còn bảng trùng tên của dự án khác thì không.
+ * (cột mà db/migrations/*.sql nhắc tới bị loại). Bảng của GGO phải có đủ `base`; cột thừa được chấp nhận (người dùng tự thêm cột khi tập):
+ * DB GGO cũ thiếu bước nâng cấp vẫn khớp, còn bảng trùng tên của dự án khác (thiếu các cột gốc) thì không.
  */
 function ggoShape() {
   const sql = fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
@@ -118,7 +118,7 @@ async function dbState(conn, database) {
     const sh = shape.get(n);
     if (!sh) { strange.push(n); continue; }
     const have = live.get(n) || new Set();
-    if (![...have].every((c) => sh.all.has(c)) || ![...sh.base].every((c) => have.has(c))) strange.push(`${n} (cột khác GGO)`);
+    if (![...sh.base].every((c) => have.has(c))) strange.push(`${n} (không có đủ cột của GGO)`); // cột thừa là của người dùng tự thêm (bài tập), không làm database thành lạ
   }
   const out = { tables: names.length, users: 0, venues: 0, bookings: 0, hasData: false, strange, kind: 'empty' };
   const count = async (n) => { try { return Number((await conn.query(`SELECT COUNT(*) AS n FROM \`${database}\`.\`${n}\``))[0][0].n); } catch { return 0; } };
