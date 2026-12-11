@@ -29,11 +29,11 @@ async function seedCore(tx) {
   for (const v of venues) {
     await tx.query(
       `INSERT INTO venues (id, owner_id, name, district, address, phone, description, rules, amenities, open_time, close_time,
-         slot_minutes, peak_start, peak_end, requires_approval, last_minute_percent, maps_url, image_url, image_is_illustrative,
+         slot_minutes, peak_start, peak_end, requires_approval, allow_pay_at_venue, last_minute_percent, maps_url, image_url, image_is_illustrative,
          image_credit, data_source, bank_bin, bank_account, bank_account_name, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [v.id, v.ownerId, v.name, v.district, v.address, v.phone || '', v.description || '', v.rules || '', JSON.stringify(v.amenities || []),
-        v.openTime, v.closeTime, v.slotMinutes, v.peakStart || null, v.peakEnd || null, v.requiresApproval ? 1 : 0, v.lastMinutePercent || 0,
+        v.openTime, v.closeTime, v.slotMinutes, v.peakStart || null, v.peakEnd || null, v.requiresApproval ? 1 : 0, v.allowPayAtVenue ? 1 : 0, v.lastMinutePercent || 0,
         v.mapsUrl || '', v.imageUrl, v.imageIsIllustrative === true ? 1 : 0, v.imageCredit ? JSON.stringify(v.imageCredit) : null,
         v.dataSource ? JSON.stringify(v.dataSource) : null, v.bank?.bin || '', v.bank?.account || '', v.bank?.accountName || '',
         v.isActive ? 1 : 0, now, now],

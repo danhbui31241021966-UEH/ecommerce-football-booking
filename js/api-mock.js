@@ -8,7 +8,7 @@ import {
 } from './ui/format.js';
 
 // Đổi phiên bản khi dữ liệu mẫu đổi theo cách người đang dùng phải nhận ngay (vd tài khoản nhận tiền của sân, link liên hệ của giải): trình duyệt dựng lại demo.
-const STORE_KEY = 'sannhanh.mock.v19';
+const STORE_KEY = 'sannhanh.mock.v20';
 const STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'expired', 'completed', 'no_show', 'transferred', 'matching'];
 
 let S = null; // trạng thái hiện tại (đồng bộ với localStorage)
@@ -506,6 +506,7 @@ function toVenue(v, extra = {}) {
     closeTime: v.closeTime,
     slotMinutes: v.slotMinutes,
     requiresApproval: v.requiresApproval,
+    allowPayAtVenue: v.allowPayAtVenue === true,
     lastMinutePercent: v.lastMinutePercent,
     vietQr: !!(v.bank && v.bank.bin && v.bank.account),
     fieldTypes: [...new Set(courts.map((c) => c.fieldType))].sort(),
@@ -551,6 +552,7 @@ function toBooking(b, { admin = false } = {}) {
     basePrice: b.basePrice,
     discountPercent: b.discountPercent,
     paymentStatus: b.paymentStatus,
+    payMethod: b.payMethod || 'transfer',
     refundStatus: b.refundStatus,
     refundPercent: b.refundPercent,
     refundAmount: b.refundAmount,
@@ -606,7 +608,7 @@ function payByFor(b, venue) {
   return msToVn(Math.min(nowMs() + meta().payHoldMinutes * 60000, vnToMs(b.startAt)));
 }
 function paymentQr(b, venue) {
-  if (b.walkIn) return null; // tiền của khách gọi điện nhận ngoài web
+  if (b.walkIn || b.payMethod === 'venue') return null; // tiền của khách gọi điện và tiền mặt tại sân (R19) nhận ngoài web
   if (b.status !== 'confirmed' || b.paymentStatus !== 'unpaid') return null; // R8
   return qrOf(venue, b.price, b.code);
 }
@@ -816,13 +818,16 @@ function checkDate(date) {
 
 function createBooking(ctx) {
   const user = need(ctx, 'customer');
-  const { courtId, date, start, note = '', idempotencyKey } = ctx.body || {};
+  const { courtId, date, start, note = '', idempotencyKey, payMethod: payMethodIn } = ctx.body || {};
+  req(payMethodIn == null || ['transfer', 'venue'].includes(payMethodIn), 'Cách trả tiền không hợp lệ');
+  const payMethod = payMethodIn ?? 'transfer';
   if (idempotencyKey) {
     const dup = S.bookings.find((b) => b.userId === user.id && b.idempotencyKey === idempotencyKey);
     if (dup) return toBooking(dup);
   }
   const [venue, court] = courtOf(courtId);
   if (!venue || !court || !court.isActive || !venue.isActive) fail(404, 'Không tìm thấy sân');
+  if (payMethod === 'venue' && !venue.allowPayAtVenue) fail(409, 'Sân này không nhận trả tại sân, bạn chọn chuyển khoản nhé');
   checkDate(date);
   req(slotGrid(venue).includes(start), 'Giờ bắt đầu không khớp lịch của sân');
   const today = dateOf(now());
@@ -834,13 +839,14 @@ function createBooking(ctx) {
   if (slot.status === 'offered' && !slot.offeredToYou) fail(409, 'Giờ này đang giữ cho người đã đăng ký chờ');
   if (teamModeAt(court, start)) fail(409, 'Giờ này chỉ nhận ghép kèo: hãy mở kèo hoặc vào một kèo có sẵn');
 
-  return toBooking(insertBooking(user, venue, court, date, start, slot, { note, idempotencyKey }));
+  return toBooking(insertBooking(user, venue, court, date, start, slot, { note, idempotencyKey, payMethod }));
 }
 
 /** Tạo lịch đặt theo luồng đặt chung (R3 chế độ nhận, R6 giá chốt, R10 uy tín). extra: { price, offerId, logNote } cho đặt từ báo giá (R14). */
 function insertBooking(user, venue, court, date, start, slot, extra = {}) {
   const rel = reliabilityOf(user.id);
-  const needsApproval = venue.requiresApproval || rel.restricted; // R3, R10
+  const payAtVenue = extra.payMethod === 'venue';
+  const needsApproval = venue.requiresApproval || rel.restricted || payAtVenue; // R3, R10, R19: đơn trả tại sân luôn chờ chủ sân
   const b = {
     id: nextId('booking'),
     code: '',
@@ -856,6 +862,7 @@ function insertBooking(user, venue, court, date, start, slot, extra = {}) {
     discountPercent: extra.price == null ? slot.discountPercent : 0,
     offerId: extra.offerId || null,
     paymentStatus: 'unpaid',
+    payMethod: payAtVenue ? 'venue' : 'transfer',
     refundStatus: 'none',
     refundPercent: 0,
     refundAmount: 0,
@@ -873,10 +880,10 @@ function insertBooking(user, venue, court, date, start, slot, extra = {}) {
   S.bookings.push(b);
   // Người đặt được giữ quyền thì lượt chờ coi như đã hoàn tất.
   S.waitlist = S.waitlist.filter((w) => !(w.userId === user.id && w.courtId === court.id && w.date === date && w.start === start));
-  addLog(b, 'create', null, b.status, user, extra.logNote || (rel.restricted && !venue.requiresApproval ? 'Chờ chủ sân đồng ý do uy tín của khách' : ''));
+  addLog(b, 'create', null, b.status, user, extra.logNote || (payAtVenue ? 'Khách chọn trả tại sân (tiền mặt), chờ chủ sân đồng ý' : rel.restricted && !venue.requiresApproval ? 'Chờ chủ sân đồng ý do uy tín của khách' : ''));
   if (needsApproval) {
-    notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}) và đang chờ bạn đồng ý, còn ${meta().holdMinutes} phút.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
-    notify(user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)}. Chủ sân có ${meta().holdMinutes} phút để đồng ý.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
+    notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}) và đang chờ bạn đồng ý, còn ${meta().holdMinutes} phút.${payAtVenue ? ' Khách chọn trả tại sân (tiền mặt), không chuyển khoản.' : ''}`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
+    notify(user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)}. Chủ sân có ${meta().holdMinutes} phút để đồng ý.${payAtVenue ? ' Bạn sẽ trả tiền mặt tại sân.' : ''}`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   } else {
     // Sân tự xác nhận: chủ sân không phải duyệt nhưng vẫn cần biết có đơn mới (chỉ thông báo trong web, không mail).
     if (venue.ownerId !== user.id) notify(venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(b.startAt)} (mã ${b.code}). Đơn đã tự xác nhận, đang chờ khách chuyển khoản.`, { bookingId: b.id, link: `/owner-bookings.html?id=${b.id}` });
@@ -1023,10 +1030,11 @@ function doApprove(b, actor) {
   if (b.status !== 'pending') fail(409, 'Chỉ đồng ý được lịch đặt đang chờ chủ sân đồng ý');
   if (b.expiresAt && vnToMs(b.expiresAt) <= nowMs()) fail(409, 'Lịch đặt đã quá hạn giữ chỗ');
   b.status = 'confirmed';
-  b.expiresAt = payByFor(b, courtOf(b.courtId)[0]); // hạn chuyển khoản tính từ lúc duyệt (R3)
-  addLog(b, 'approve', 'pending', 'confirmed', actor);
+  const atVenue = b.payMethod === 'venue';
+  b.expiresAt = atVenue ? null : payByFor(b, courtOf(b.courtId)[0]); // hạn chuyển khoản tính từ lúc duyệt (R3); trả tại sân thì không có hạn (R19)
+  addLog(b, 'approve', 'pending', 'confirmed', actor, atVenue ? 'Trả tại sân (tiền mặt), không có hạn chuyển khoản' : '');
   mailHeld(b);
-  notify(b.userId, `Chủ sân đã đồng ý lịch đặt ${b.code}. Hãy chuyển khoản${b.expiresAt ? ` bằng mã QR trước ${b.expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
+  notify(b.userId, atVenue ? `Chủ sân đã đồng ý lịch đặt ${b.code}. Bạn trả ${vnd(b.price)} tiền mặt tại sân, không cần chuyển khoản.` : `Chủ sân đã đồng ý lịch đặt ${b.code}. Hãy chuyển khoản${b.expiresAt ? ` bằng mã QR trước ${b.expiresAt.slice(11, 16)}, quá giờ đơn tự hết hạn` : ' theo hướng dẫn của chủ sân'}.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   save();
 }
 function doReject(b, actor, reason) {
@@ -1216,6 +1224,7 @@ function offerTransfer(ctx) {
   if (b.userId !== user.id) fail(404, 'Không tìm thấy lịch đặt');
   if (b.matchId) fail(409, 'Sân ghép kèo không pass được');
   if (b.status !== 'confirmed') fail(409, 'Chỉ pass được sân đã đặt xong');
+  if (b.payMethod === 'venue') fail(409, 'Sân đặt theo cách trả tại sân không pass được');
   if (b.paymentStatus !== 'paid') fail(409, 'Chỉ pass được sân đã chuyển khoản (tiền bạn được nhận lại lấy từ tiền đội nhận trả)');
   if (activeTransfer(b)) fail(409, 'Lịch đặt này đang được đăng pass');
   const closesMs = vnToMs(b.startAt) - meta().transferCloseMinutes * 60000;
@@ -2770,6 +2779,10 @@ function applyVenue(v, b) {
   if (b.amenities !== undefined) v.amenities = Array.isArray(b.amenities) ? b.amenities : String(b.amenities).split(',').map((s) => s.trim()).filter(Boolean);
   if (b.slotMinutes !== undefined) v.slotMinutes = Number(b.slotMinutes);
   if (b.requiresApproval !== undefined) v.requiresApproval = !!b.requiresApproval;
+  if (b.allowPayAtVenue !== undefined) {
+    req(typeof b.allowPayAtVenue === 'boolean', 'allowPayAtVenue phải là true hoặc false');
+    v.allowPayAtVenue = b.allowPayAtVenue;
+  }
   if (b.isActive !== undefined) v.isActive = !!b.isActive;
   if (b.lastMinutePercent !== undefined) {
     const p = Number(b.lastMinutePercent);
@@ -2810,7 +2823,7 @@ route('POST', '/api/owner/venues', (c) => {
   const u = need(c, 'owner');
   // Sân mẫu đánh số có chỗ trống (tới 42) mà bộ đếm bắt đầu từ 0: lấy số sau sân lớn nhất, nếu không sân mới trùng id sân mẫu.
   S.ids.venue = Math.max(S.ids.venue || 0, ...S.venues.map((x) => x.id));
-  const v = { id: nextId('venue'), ownerId: u.id, name: '', district: '', address: '', phone: '', imageUrl: null, amenities: [], openTime: '06:00', closeTime: '22:00', slotMinutes: 60, requiresApproval: false, lastMinutePercent: 0, peakStart: null, peakEnd: null, isActive: true, description: '', rules: '', cancelPolicy: 'Hủy trước 24 giờ trả lại 100%, từ 12 đến dưới 24 giờ trả lại 50%, dưới 12 giờ không trả lại.', mapsUrl: '', bank: { bin: '', account: '', accountName: '' }, courts: [] };
+  const v = { id: nextId('venue'), ownerId: u.id, name: '', district: '', address: '', phone: '', imageUrl: null, amenities: [], openTime: '06:00', closeTime: '22:00', slotMinutes: 60, requiresApproval: false, allowPayAtVenue: false, lastMinutePercent: 0, peakStart: null, peakEnd: null, isActive: true, description: '', rules: '', cancelPolicy: 'Hủy trước 24 giờ trả lại 100%, từ 12 đến dưới 24 giờ trả lại 50%, dưới 12 giờ không trả lại.', mapsUrl: '', bank: { bin: '', account: '', accountName: '' }, courts: [] };
   applyVenue(v, c.body || {});
   S.venues.push(v);
   save();

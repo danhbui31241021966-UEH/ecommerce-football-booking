@@ -108,6 +108,7 @@ async function createTransfer(user, bookingId, askPrice) {
     if (!booking) throw notFound('Không tìm thấy lịch đặt');
     if (booking.matchId) throw conflict('Sân ghép kèo không pass được');
     if (booking.status !== 'confirmed') throw conflict('Chỉ pass được sân đã đặt xong');
+    if (booking.payMethod === 'venue') throw conflict('Sân đặt theo cách trả tại sân không pass được');
     if (booking.paymentStatus !== 'paid') throw conflict('Chỉ pass được sân đã chuyển khoản (tiền bạn được nhận lại lấy từ tiền đội nhận trả)');
     const active = await tx.one("SELECT id FROM transfers WHERE booking_id = ? AND status IN ('open', 'claimed')", [booking.id]);
     if (active) throw conflict('Lịch đặt này đang được đăng pass');

@@ -73,6 +73,7 @@ CREATE TABLE venues (
   peak_start            TIME NULL,
   peak_end              TIME NULL,
   requires_approval     TINYINT(1) NOT NULL DEFAULT 0,      -- R3: 0 = đặt là chốt, 1 = chủ sân duyệt
+  allow_pay_at_venue    TINYINT(1) NOT NULL DEFAULT 0,      -- R19: 1 = khách được chọn trả tiền mặt tại sân (đơn đó luôn chờ chủ sân duyệt)
   last_minute_percent   TINYINT UNSIGNED NOT NULL DEFAULT 0, -- R6: 0 = tắt
   maps_url              VARCHAR(1000) NOT NULL DEFAULT '',
   image_url             VARCHAR(500) NOT NULL DEFAULT '/images/pitch-1.svg',
@@ -133,6 +134,7 @@ CREATE TABLE bookings (
   match_id                 INT UNSIGNED NULL,
   transfer_from_booking_id INT UNSIGNED NULL,
   payment_status           ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+  pay_method               ENUM('transfer','venue') NOT NULL DEFAULT 'transfer', -- R19: cách khách chọn trả lúc đặt, không đổi sau đó; venue = tiền mặt tại sân
   paid_at                  DATETIME NULL,
   paid_via                 ENUM('bank','owner') NULL,
   refund_status            ENUM('none','pending','done') NOT NULL DEFAULT 'none',

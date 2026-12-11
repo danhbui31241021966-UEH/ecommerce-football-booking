@@ -17,6 +17,7 @@ const { notify, addHistory, shortTs } = require('./notify');
 const { mailNotice } = require('./bookingMail');
 const { bankName } = require('../lib/bank');
 
+const PAY_METHODS = ['transfer', 'venue'];
 const bookingCode = (id) => `SN${String(id).padStart(5, '0')}`;
 
 /** Tóm tắt trận của booking ghép kèo (null nếu không phải). Chủ sân/admin thấy thêm các khoản trả lại từng đội. */
@@ -48,6 +49,7 @@ function toBooking(b, { admin = false } = {}) {
     basePrice: b.basePrice,
     discountPercent: b.discountPercent,
     paymentStatus: b.paymentStatus,
+    payMethod: b.payMethod,
     refundStatus: b.refundStatus,
     refundPercent: b.refundPercent,
     refundAmount: b.refundAmount,
@@ -104,6 +106,9 @@ async function createBooking(user, body = {}, opts = {}) {
   const { date, start } = body;
   const note = String(body.note || '').slice(0, 300);
   const key = body.idempotencyKey == null || body.idempotencyKey === '' ? null : String(body.idempotencyKey).slice(0, 64);
+  // payMethod: chỉ hai giá trị; vắng mặt là chuyển khoản. Giá trị lạ bị từ chối chứ không đoán.
+  if (body.payMethod != null && !PAY_METHODS.includes(body.payMethod)) throw badRequest('Cách trả tiền không hợp lệ');
+  const payMethod = body.payMethod ?? 'transfer';
   if (!Number.isInteger(courtId) || courtId < 1) throw badRequest('Thiếu sân cần đặt');
   if (!isDate(date)) throw badRequest('Ngày không hợp lệ');
   if (!isHm(start)) throw badRequest('Giờ không hợp lệ');
@@ -117,6 +122,7 @@ async function createBooking(user, body = {}, opts = {}) {
   const found = await loadCourt(courtId);
   if (!found) throw notFound('Không tìm thấy sân');
   const { venue, court } = found;
+  if (payMethod === 'venue' && !venue.allowPayAtVenue) throw conflict('Sân này không nhận trả tại sân, bạn chọn chuyển khoản nhé');
   if (!slotGrid(venue).includes(start)) throw badRequest('Giờ bắt đầu không khớp lịch của sân');
   const today = clock.today();
   if (date < today || date > addDays(today, RULES.bookingWindowDays - 1)) {
@@ -138,7 +144,9 @@ async function createBooking(user, body = {}, opts = {}) {
 
   const now = clock.now();
   const rel = await reliabilityOf(db, user.id);
-  const pending = venue.requiresApproval || rel.restricted; // R3, R10: khách uy tín thấp luôn phải chờ chủ sân đồng ý
+  // R3, R10, R19: khách uy tín thấp, và mọi đơn chọn trả tại sân (kể cả ở sân tự xác nhận), luôn phải chờ chủ sân đồng ý.
+  const payAtVenue = payMethod === 'venue';
+  const pending = venue.requiresApproval || rel.restricted || payAtVenue;
   const status = pending ? 'pending' : 'confirmed';
   // expires_at là hạn của bước đang chờ: chủ sân đồng ý (pending) hoặc khách chuyển khoản (confirmed, R3).
   const expiresAt = pending
@@ -148,10 +156,10 @@ async function createBooking(user, body = {}, opts = {}) {
     const id = await withTransaction(async (tx) => {
       const r = await tx.query(
         `INSERT INTO bookings (code, user_id, venue_id, court_id, start_at, end_at, status, source, expires_at,
-           price, base_price, discount_percent, offer_id, customer_note, rules_snapshot, policy_snapshot, idempotency_key, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'web', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           price, base_price, discount_percent, offer_id, customer_note, rules_snapshot, policy_snapshot, idempotency_key, pay_method, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'web', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [`T${crypto.randomBytes(8).toString('hex')}`, user.id, venue.id, court.id, `${date} ${start}:00`, slotEndAt(venue, date, start),
-          status, expiresAt, opts.offer ? opts.offer.price : slot.price, slot.basePrice, opts.offer ? 0 : slot.discountPercent, opts.offer?.id ?? null, note, venue.rules, CANCEL_POLICY_TEXT, key, now, now],
+          status, expiresAt, opts.offer ? opts.offer.price : slot.price, slot.basePrice, opts.offer ? 0 : slot.discountPercent, opts.offer?.id ?? null, note, venue.rules, CANCEL_POLICY_TEXT, key, payMethod, now, now],
       );
       await tx.query('UPDATE bookings SET code = ? WHERE id = ?', [bookingCode(r.insertId), r.insertId]);
       if (isHolding(status)) await claimForBooking(tx, { id: r.insertId, courtId: court.id, startAt: `${date} ${start}:00` });
@@ -160,12 +168,12 @@ async function createBooking(user, body = {}, opts = {}) {
       const code = bookingCode(r.insertId);
       await addHistory(tx, r.insertId, 'create', {
         to: status, actor: { id: user.id, role: 'customer' }, at: now,
-        note: rel.restricted && !venue.requiresApproval ? 'Chờ chủ sân đồng ý do uy tín của khách' : '',
+        note: payAtVenue ? 'Khách chọn trả tại sân (tiền mặt), chờ chủ sân đồng ý' : rel.restricted && !venue.requiresApproval ? 'Chờ chủ sân đồng ý do uy tín của khách' : '',
       });
       const startAt = `${date} ${start}:00`;
       if (pending) {
-        await notify(tx, venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}) và đang chờ bạn đồng ý, còn ${RULES.holdMinutes} phút.`, { bookingId: r.insertId, link: `/owner-bookings.html?id=${r.insertId}` });
-        await notify(tx, user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)}. Chủ sân có ${RULES.holdMinutes} phút để đồng ý.`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
+        await notify(tx, venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}) và đang chờ bạn đồng ý, còn ${RULES.holdMinutes} phút.${payAtVenue ? ' Khách chọn trả tại sân (tiền mặt), không chuyển khoản.' : ''}`, { bookingId: r.insertId, link: `/owner-bookings.html?id=${r.insertId}` });
+        await notify(tx, user.id, `Bạn đã đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)}. Chủ sân có ${RULES.holdMinutes} phút để đồng ý.${payAtVenue ? ' Bạn sẽ trả tiền mặt tại sân.' : ''}`, { bookingId: r.insertId, link: `/booking.html?id=${r.insertId}` });
       } else {
         // Sân tự xác nhận: chủ sân không phải duyệt nhưng vẫn cần biết có đơn mới. Chỉ thông báo trong web; không gửi mail cho chủ sân.
         if (venue.ownerId !== user.id) await notify(tx, venue.ownerId, `${user.fullName} vừa đặt ${court.name} tại ${venue.name} lúc ${shortTs(startAt)} (mã ${code}). Đơn đã tự xác nhận, đang chờ khách chuyển khoản.`, { bookingId: r.insertId, link: `/owner-bookings.html?id=${r.insertId}` });

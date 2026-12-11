@@ -20,6 +20,12 @@ function hmOrNull(value) {
   return value;
 }
 
+/** Cờ bật/tắt phải là đúng true hoặc false; chuỗi hay số lạ bị từ chối chứ không đoán. */
+function flag(value, name) {
+  if (typeof value !== 'boolean') throw badRequest(`${name} phải là true hoặc false`);
+  return value;
+}
+
 function number(value, name, max = 10000000) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 0 || n > max) throw badRequest(`${name} không hợp lệ`);
@@ -77,10 +83,10 @@ router.post('/venues', async (req, res) => {
   const result = await db.query(
     `INSERT INTO venues (
        owner_id, name, district, address, phone, description, rules, amenities,
-       open_time, close_time, slot_minutes, peak_start, peak_end, requires_approval,
+       open_time, close_time, slot_minutes, peak_start, peak_end, requires_approval, allow_pay_at_venue,
        last_minute_percent, maps_url, bank_bin, bank_account, bank_account_name,
        created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       req.user.id,
       String(p.name).trim(),
@@ -96,6 +102,7 @@ router.post('/venues', async (req, res) => {
       hmOrNull(p.peakStart),
       hmOrNull(p.peakEnd),
       p.requiresApproval ? 1 : 0,
+      flag(p.allowPayAtVenue ?? false, 'allowPayAtVenue') ? 1 : 0,
       number(p.lastMinutePercent ?? 0, 'lastMinutePercent', 100),
       mapsUrl(p.mapsUrl),
       String(p.bankBin || ''),
@@ -125,6 +132,7 @@ router.put('/venues/:id', async (req, res) => {
     peakStart: ['peak_start', p.peakStart],
     peakEnd: ['peak_end', p.peakEnd],
     requiresApproval: ['requires_approval', p.requiresApproval],
+    allowPayAtVenue: ['allow_pay_at_venue', p.allowPayAtVenue],
     lastMinutePercent: ['last_minute_percent', p.lastMinutePercent],
     mapsUrl: ['maps_url', p.mapsUrl === undefined ? undefined : mapsUrl(p.mapsUrl)],
     bankBin: ['bank_bin', p.bankBin],
@@ -144,6 +152,7 @@ router.put('/venues/:id', async (req, res) => {
     if (key === 'slotMinutes') normalized = number(value, key, 180);
     if (key === 'lastMinutePercent') normalized = number(value, key, 100);
     if (['requiresApproval', 'isActive'].includes(key)) normalized = value ? 1 : 0;
+    if (key === 'allowPayAtVenue') normalized = flag(value, key) ? 1 : 0;
     sets.push(`${column} = ?`);
     values.push(normalized);
   }
