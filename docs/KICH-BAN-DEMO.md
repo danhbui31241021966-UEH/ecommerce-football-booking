@@ -144,34 +144,38 @@ git ls-remote --heads origin "tap-*"
 
 Thầy bảo **"giờ pull về và xử lý xung đột"**: các lệnh nằm ở mục e4 và e5 của `docs/BAI-TAP-DUOT.md` (đã tập ở nhà; mở file đó ra làm theo, không cần nhớ). Thầy bảo **"mở Pull Request"**: mục "Pull Request tập" cùng file, mở từ `tap-an` vào `main`, không bấm gộp.
 
-**Nếu thầy bảo push thẳng `main`:** mặc định bạn vẫn demo trên nhánh `tap-an`, và nói một câu lễ phép: "Nhóm em quy ước làm trên nhánh riêng rồi mới đưa vào `main` để không ảnh hưởng bản chung, nên em demo trên nhánh `tap-an` ạ." Nếu thầy vẫn muốn thấy push `main`: **làm theo thầy**, nhưng chỉ với một thay đổi nhỏ có thể hoàn tác (chính thay đổi đổi màu bạn vừa commit). Yên tâm: theo người giữ việc triển khai của nhóm, `main` không tự đưa lên web thật nên push `main` không làm web thật đổi.
+**Nếu thầy bảo push thẳng `main`:** mặc định bạn vẫn demo trên nhánh `tap-an`, và nói một câu lễ phép: "Nhóm em quy ước làm trên nhánh riêng rồi mới đưa vào `main` để không ảnh hưởng bản chung, nên em demo trên nhánh `tap-an` ạ." Nếu thầy vẫn muốn thấy push `main`: **làm theo thầy**, nhưng chỉ với một thay đổi nhỏ có thể hoàn tác (đổi một dòng màu). Yên tâm: theo người giữ việc triển khai của nhóm, `main` không tự đưa lên web thật nên push `main` không làm web thật đổi.
 
-Đang đứng ở nhánh `tap-an` (đã commit đổi màu ở trên), gõ từng lệnh:
+Cách làm dùng **một đường duy nhất**, dù nhánh `tap-an` của bạn đang có một commit hay nhiều (kể cả sau khi thầy bảo pull và xử lý xung đột, có commit gộp): tạo một commit đổi màu **mới, nhỏ, ngay trên `main`**, không chép gì từ `tap-an`. Trước hết `git status --short` phải **không in gì** (còn sửa dở thì `git commit` hoặc `git checkout -- css/app.css`; đang giữa lúc xử lý xung đột chưa xong thì làm xong đã). Rồi gõ từng lệnh:
 
 ```
-git log --oneline main..tap-an
 git switch main
 git pull origin main
-git cherry-pick tap-an
+```
+Mở `css/app.css`, dòng 14, đổi `--lime-400: #d9f23d;` thành `--lime-400: #ff7a1a;`, lưu, rồi:
+
+```
+git status --short
+git commit -am "Demo: doi mau nhan"
 git push origin main
 ```
-- Lệnh 1 chỉ được hiện **một dòng** (commit đổi màu của bạn). Hiện nhiều dòng hay không dòng nào thì dừng, đừng cherry-pick; nói thật với thầy và demo tiếp trên `tap-an`.
-- `git pull origin main` bắt buộc, vì `main` trên máy có thể cũ hơn GitHub (bạn khác đã push). Bỏ bước này thì push bị từ chối: `! [rejected] main -> main (fetch first)`. Gặp dòng đó: chạy `git pull origin main` rồi push lại.
-- `git cherry-pick tap-an` chép đúng commit đổi màu sang `main`, không gộp cả nhánh. Kết quả có dòng `1 file changed`. Nếu báo `CONFLICT`: gõ `git cherry-pick --abort` rồi nói thật với thầy, demo tiếp trên `tap-an`.
+- `git pull origin main` bắt buộc, vì `main` trên máy có thể cũ hơn GitHub (bạn khác đã push). Bỏ bước này thì push bị từ chối: `! [rejected] main -> main (fetch first)`. Gặp dòng đó (kể cả khi có bạn push chen vào giữa chừng): chạy `git pull origin main` rồi push lại.
+- `git status --short` chỉ được hiện đúng một dòng ` M css/app.css`; thêm tệp khác thì dừng, và chỉ `git add css/app.css` rồi `git commit` thay cho `-am`.
 - Push xong in dòng kiểu `abc1234..def5678  main -> main`.
-- Báo `Permission denied`, `403`, hoặc tương tự (chưa là cộng tác viên, hoặc GitHub chặn): nói thật "máy em chưa được cấp quyền push `main`" và dùng đường dự phòng bên dưới. Người viết chưa thử trên GitHub thật nên không biết chắc chữ báo lỗi.
+- Dòng 14 không giống như trên (ai đó đã sửa) thì đổi mã màu ở dòng đó thành `#ff7a1a` là đủ: cần một thay đổi nhỏ nhìn thấy được, không cần đúng chữ.
+- Báo `Permission denied`, `403`, hoặc tương tự (chưa là cộng tác viên, hoặc GitHub chặn): quay lại `git switch tap-an`, nói thật "máy em chưa được cấp quyền push `main`" và dùng đường dự phòng bên dưới. Người viết chưa thử trên GitHub thật nên không biết chắc chữ báo lỗi.
 
-**Ngay sau demo, trả `main` về như cũ** (không để thay đổi demo nằm lại trên nhánh chung). Ghi lại mã commit trước khi hoàn tác:
+**Ngay sau demo, trả `main` về như cũ** (không để thay đổi demo nằm lại trên nhánh chung). Mã commit đổi màu là chuỗi đầu dòng có chữ `Demo: doi mau nhan` trong `git log --oneline -3`:
 
 ```
 git log --oneline -3
-git revert --no-edit <mã commit đổi màu, ở dòng trên cùng>
+git revert --no-edit <mã commit Demo: doi mau nhan>
 git push origin main
 ```
-- `<mã commit …>` là chuỗi chữ-số ở đầu dòng trên cùng, ví dụ `da20d17`. Không dùng `HEAD` nếu có bạn khác vừa push chen vào.
+- `<mã commit …>` là chuỗi chữ-số ở đầu dòng đó, ví dụ `6d4cc82`. Không dùng `HEAD` nếu có bạn khác vừa push chen vào.
 - `git revert` tạo thêm **một commit mới** làm ngược lại; không xóa lịch sử, nên `main` sẽ có hai commit thừa (đổi màu rồi hoàn tác). Đó là bình thường: "như cũ" nghĩa là nội dung tệp trở lại như trước, không phải lịch sử sạch.
-- Nếu `git revert` báo `is a merge but no -m option was given`, tức là commit đó là một lần gộp (merge) chứ không phải commit thường (chỉ xảy ra nếu lúc demo bạn gộp bằng `git merge` thay vì `cherry-pick`): dùng `git revert --no-edit -m 1 <mã>`.
-- Kiểm `main` đã về như cũ: `git diff <mã commit ngay trước commit đổi màu> HEAD` **không in gì**, và dòng 14 của `css/app.css` lại là `#d9f23d`. Rồi `git fetch` và `git status -sb`: dòng đầu là `## main...origin/main` không kèm chữ ahead hay behind.
+- Nếu `git revert` báo `is a merge but no -m option was given`, tức là commit đó là một lần gộp (merge) chứ không phải commit thường (chỉ xảy ra nếu bạn lỡ gõ `git merge` thay vì làm đúng các bước trên): dùng `git revert --no-edit -m 1 <mã>`.
+- Kiểm `main` đã về như cũ: `git diff <mã commit đổi màu>~1 HEAD` (dấu ~1 là commit ngay trước nó) **không in gì**, và dòng 14 của `css/app.css` lại là `#d9f23d`. Rồi `git fetch` và `git status -sb`: dòng đầu là `## main...origin/main` không kèm chữ ahead hay behind.
 - Rồi dọn nhánh `tap-an` như mục "Hoàn tác tất cả" bên dưới.
 
 **Đường dự phòng (mất mạng, hoặc báo `Permission denied` / `403` / `Repository not found`):** nói thật "máy em chưa được cấp quyền (hoặc đang mất mạng), em demo trên kho thử có cùng lệnh", rồi dựng kho thử và đẩy vào đó: `git init --bare ../ggo-push-thu.git`, `git remote add thu ../ggo-push-thu.git`, `git push -u thu tap-an` (thư mục ggo-push-thu.git sẽ nằm cạnh dự án). Từ đó mọi lệnh y hệt, chỉ đổi `origin` thành `thu` (chi tiết ở mục "Đường dự phòng" của bài (e)). Kho thử không có trang Pull Request.
