@@ -48,6 +48,7 @@ await step(p, 'payvenue', '02-customer-order-pending-no-transfer', async () => {
   must(/chờ chủ sân đồng ý/i.test(t), 'sân Xác nhận ngay mà đơn Trả tại sân không chờ chủ sân đồng ý: ' + t.slice(0, 300));
   must((await p.locator('.qr-card').count()) === 0, 'đơn Trả tại sân không được có mã QR');
   must(!/chuyển khoản trước/i.test(t), 'đơn Trả tại sân không có hạn chuyển khoản');
+  await p.waitForTimeout(900); must((await p.locator('[data-cheer]').count()) === 0, 'đơn còn chờ chủ sân mà đã ăn mừng VÀO!');
   await noOverflow('trang đơn');
   return `${CODE} chờ duyệt, nhãn Trả tại sân, không QR`;
 }, { full: true });
@@ -75,10 +76,15 @@ await step(p, 'payvenue', '03-owner-sees-cash-at-approval', async () => {
 await step(p, 'payvenue', '04-customer-after-approval-cash-no-qr', async () => {
   await loginAs(p, CUSTOMER);
   await p.goto(`${U}/booking?id=${ID}`); await settle('.booking-code');
+  // Chủ sân vừa đồng ý: lần đầu khách mở trang đơn thì ăn mừng VÀO! (theo trạng thái confirmed); tải lại thì không bắn lại.
+  await p.waitForSelector('[data-cheer]', { timeout: 4000 });
+  await p.screenshot({ path: `e2e/out/payvenue-vao-${W}.png` });
   const t = await text('#root');
   must(/Đã có sân/.test(t) && /Trả tại sân/.test(t) && /tiền mặt/.test(t), 'đơn đã duyệt thiếu nhãn/nhắc tiền mặt: ' + t.slice(0, 300));
   must((await p.locator('.qr-card').count()) === 0 && !/chuyển khoản trước/i.test(t) && (await p.locator('#pay-cd').count()) === 0, 'đơn Trả tại sân sau duyệt có QR hoặc đếm ngược chuyển khoản');
   await noOverflow('trang đơn sau duyệt');
+  await p.reload(); await settle('.booking-code'); await p.waitForTimeout(900);
+  must((await p.locator('[data-cheer]').count()) === 0, 'tải lại trang đơn bắn lại VÀO!');
   await p.goto(`${U}/my-bookings`); await settle('.booking-item');
   const card = (await p.locator('.booking-item', { hasText: CODE }).first().innerText()).replace(/\s+/g, ' ');
   must(/Trả tại sân/.test(card) && !/Xem mã QR chuyển khoản/.test(card), 'danh sách đơn của khách: ' + card);
