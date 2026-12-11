@@ -208,7 +208,7 @@ Máy phải về trạng thái sạch để `git pull` và `npm run setup`/`chec
 3. `npm run db:reset` (gõ `XOA`): dựng lại database từ schema.sql đã trả về nguyên bản, nên cột `parking_note` biến mất và bảng ghi nhận migration về đúng.
 4. Kiểm: `git status` sạch, `npm run check` đạt hết.
 
-Nếu bạn chỉ làm bước 2 (quên bước 3): `npm run check`/`setup` vẫn đạt (cột thừa trong database của bạn được chấp nhận), nhưng cột còn nằm lại, nên vẫn nên chạy bước 3 cho sạch.
+Nếu bạn chỉ làm bước 2 (quên bước 3): `npm run check`/`setup` vẫn đạt (database của bạn vẫn được nhận vì có dấu do chính đường khởi tạo ghi lại, không so hình dạng bảng), nhưng cột còn nằm lại, nên vẫn nên chạy bước 3 cho sạch. `npm run db:reset` cũng chạy được, kể cả khi bạn thêm vài cột trong `db/schema.sql` rồi mới reset.
 
 Câu hỏi thầy có thể hỏi và trả lời: *"Vì sao phải có tệp migration mà không chỉ sửa schema.sql?"* → Vì schema.sql chỉ chạy khi dựng database mới (nó xóa bảng cũ). Database đang có dữ liệu thật phải được nâng cấp bằng migration (chỉ thêm cột, không xóa dòng nào); web thật cũng nâng cấp theo cách này.
 
