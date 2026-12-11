@@ -22,7 +22,7 @@ Thời gian là ước tính của người viết, chưa có bạn nào bấm g
    git config --global user.name "Tên của bạn"
    git config --global user.email "email-cua-ban@example.com"
    ```
-4. **Không bài nào yêu cầu push vào nhánh chính (`main`)**. Mọi bài tập ở trên một nhánh riêng và/hoặc kho thử cục bộ. Làm xong thì hoàn tác.
+4. **Không bài nào yêu cầu push vào nhánh chính (`main`)**. Mọi bài tập ở trên một nhánh riêng. Riêng bài (e) push nhánh `tap-<tên>` lên GitHub thật và cần được mời làm cộng tác viên **trước hôm thi** (danh sách kiểm ở đầu bài (e)). Làm xong thì hoàn tác.
 5. Dữ liệu trên máy là dữ liệu mẫu: lỡ làm hỏng thì `npm run db:reset` (gõ `XOA`) nạp lại. Lệnh này xóa hết dữ liệu trên máy bạn nên chỉ dùng khi chấp nhận mất.
 6. Sau mỗi bài sửa file phía server (thư mục `src/`), tắt web (`Ctrl+C` trong terminal đang chạy) rồi `npm start` lại. Sửa file giao diện (thư mục `js/`, tệp `.html`, `.css`) thì chỉ cần tải lại trang bằng `Ctrl+Shift+R` (Mac: `Cmd+Shift+R`).
 
@@ -272,7 +272,34 @@ Tự tìm thêm (cùng cách): nút **Đặt sân** của khách → `js/venue.j
 
 ## Bài (e): Git: nhánh, commit, push, pull, xung đột
 
-Dùng **kho thử cục bộ** (một thư mục Git trống nằm cạnh dự án), không cần quyền gì, không đụng nhánh chính hay repo chung. Phần đẩy lên GitHub thật và PR ở mục cuối.
+Bài này tập đúng việc thầy có thể bảo: "push lên GitHub, pull về, xử lý xung đột". Cách của nhóm:
+
+- **Đường chính:** mỗi bạn push **một nhánh tập riêng** `tap-<tên>` lên repo GitHub thật của nhóm (remote tên `origin`, có sẵn khi bạn clone theo hướng dẫn chạy local). **Không ai push `main`**, kể cả khi tập.
+- **Đường dự phòng:** một kho trần nằm cạnh dự án (thư mục ggo-push-thu.git, remote tên `thu`), dùng khi mất mạng hoặc máy chưa được cấp quyền. Mọi lệnh bên dưới giống hệt, chỉ đổi chữ `origin` thành `thu` (cách dựng ở mục "Đường dự phòng" cuối bài).
+
+Quy ước tên: thay `an` trong `tap-an` bằng tên của bạn, viết thường, không dấu, không khoảng trắng (ví dụ `tap-binh`). Nhánh thứ hai dùng ở e4 và e5 là `tap-an-b`. Hai bạn cùng tên thì bạn đến sau thêm chữ cái đầu của họ (`tap-an-n`). Trước khi push, xem ai đã dùng tên chưa:
+
+```
+git ls-remote --heads origin "tap-*"
+```
+Mỗi dòng in ra là một nhánh tập đang có trên GitHub. Không thấy tên của bạn là dùng được.
+
+### Trước hôm thi: để chắc chắn push được (mỗi bạn tự đánh dấu)
+
+Push lên GitHub chỉ chạy khi bạn **được mời làm cộng tác viên**, đã nhận lời mời và máy bạn đã đăng nhập GitHub. Không có đủ ba thứ này, lúc thầy gọi sẽ báo lỗi quyền (xem "Đường dự phòng"). Hiện repo mới có ba người được mời (thanhdat09cpr, danhbui31241021966-UEH, thanhphong-36), nên **các bạn còn lại phải được mời trước**. Làm theo thứ tự:
+
+- [ ] 1. Gửi tên tài khoản GitHub của bạn cho Danh (danhbui31241021966-UEH, chủ repo) và nhờ Danh mời làm cộng tác viên (trên trang repo của GitHub, mục Settings, phần Collaborators; giao diện có thể đổi chữ chút ít).
+- [ ] 2. Nhận lời mời: GitHub gửi email và hiện thông báo trên trang github.com; mở lời mời và bấm chấp nhận. Chưa chấp nhận thì push vẫn bị từ chối.
+- [ ] 3. Máy bạn đã clone repo theo `docs/CHAY-LOCAL.md` (địa chỉ ở đó). Nếu clone lúc chưa có quyền, vẫn dùng được: origin đã đúng.
+- [ ] 4. Push thử một nhánh tập (e1 đến e3 bên dưới). Lần push đầu máy hỏi đăng nhập GitHub:
+  - Máy cài Git thường thấy hiện **cửa sổ trình duyệt** hoặc cửa sổ nhỏ đề nghị đăng nhập GitHub (Windows thường như vậy). Đăng nhập bằng tài khoản đã được mời, cho phép.
+  - Nếu terminal hỏi tên đăng nhập và mật khẩu: GitHub **không nhận mật khẩu tài khoản** ở đây, nhập sẽ báo sai. Dừng lại, đi tiếp bằng đường dự phòng và báo người phụ trách; đừng thử mãi.
+  - Người viết chưa kiểm được các cửa sổ này (không có tài khoản để thử), nên hình dạng thật có thể khác một chút.
+- [ ] 5. Thấy dòng nhánh của bạn khi gõ `git ls-remote --heads origin "tap-*"`: đã push được.
+- [ ] 6. Mở thử một Pull Request tập (mục "Pull Request tập" bên dưới), không gộp, rồi đóng.
+- [ ] 7. Dọn nhánh tập (mục "Hoàn tác bài (e)").
+
+Chưa tick được ô 2 hoặc 4 trước hôm thi: báo người phụ trách, và chuẩn bị đường dự phòng (đã đủ để cho thầy xem Git chạy).
 
 Một lần, để `git pull` chạy đúng cách trong bài này:
 
@@ -284,10 +311,10 @@ git config pull.rebase false
 
 ```
 git branch --show-current
-git switch -c tap-demo
+git switch -c tap-an
 git branch
 ```
-Dòng đầu cho biết bạn đang ở nhánh nào (nhớ tên). Nhánh mới `tap-demo` hiện với dấu `*`.
+Dòng đầu cho biết bạn đang ở nhánh nào (nhớ tên). Nhánh mới `tap-an` hiện với dấu `*`.
 
 ### e2. Sửa, xem, commit
 
@@ -302,51 +329,49 @@ git log --oneline -3
 ```
 `git status --short` chỉ hiện một dòng ` M css/app.css`. `git diff` hiện dòng cũ (bắt đầu bằng `-`) và dòng mới (`+`). `git log` hiện commit mới trên cùng.
 
-### e3. Push lên kho thử
+### e3. Push lên GitHub
 
 ```
-git init --bare ../ggo-push-thu.git
-git remote add thu ../ggo-push-thu.git
-git push -u thu tap-demo
-git ls-remote thu
+git push -u origin tap-an
+git ls-remote --heads origin "tap-*"
 ```
-`git ls-remote thu` hiện một dòng có chữ refs/heads/tap-demo: nhánh đã lên kho thử.
+Lần đầu có thể hiện cửa sổ đăng nhập (xem ô 4 ở danh sách trên). **Kết quả mong đợi:** Git in `* [new branch]      tap-an -> tap-an` và dòng `branch 'tap-an' set up to track 'origin/tap-an'`; lệnh thứ hai in một dòng có chữ refs/heads/tap-an.
+
+Gõ nhầm `git push origin main` là việc **không bao giờ được làm**: luôn có tên nhánh `tap-...` sau chữ `origin`.
 
 ### e4. Pull: bạn cùng nhóm đẩy thêm, bạn kéo về
 
-Giả lập "bạn B" bằng một thư mục thứ hai (lệnh `git clone` có thể in cảnh báo `remote HEAD refers to nonexistent ref`: bình thường, vì kho thử mới chỉ có nhánh `tap-demo`):
+Ở nhà không có bạn thứ hai, nên bạn tự đóng vai "bạn B" bằng một nhánh thứ hai. Đang ở nhánh `tap-an`:
 
 ```
-git clone ../ggo-push-thu.git ../ggo-ban-b
-cd ../ggo-ban-b
-git switch tap-demo
+git switch -c tap-an-b
 ```
-Trong thư mục ggo-ban-b, mở `css/app.css`, dòng 15 (`--lime-300: #e6f77a;`), đổi mã màu thành #ffd199, lưu, rồi:
+Mở `css/app.css`, dòng 15 (`--lime-300: #e6f77a;`), đổi mã màu thành #ffd199, lưu, rồi:
 
 ```
-git add css/app.css
-git commit -m "Ban B doi mau nhat"
-git push origin tap-demo
-cd ../ggo
-```
-(Dòng cuối: quay về thư mục dự án của bạn; thay `ggo` bằng tên thư mục thật của dự án.) Giờ ở thư mục dự án:
-
-```
-git pull thu tap-demo
+git commit -am "Ban B doi mau nhat"
+git push -u origin tap-an-b
+git switch tap-an
+git pull origin tap-an-b
 git log --oneline -3
 ```
-**Kết quả mong đợi:** chữ Fast-forward (hoặc Updating ...), `css/app.css` đổi 1 dòng; `git log` có commit "Ban B doi mau nhat" ở trên cùng. Mở `css/app.css` thấy dòng 15 đã đổi.
+**Kết quả mong đợi:** chữ Fast-forward, tệp css/app.css đổi 1 dòng; `git log` có commit "Ban B doi mau nhat" ở trên cùng. Mở `css/app.css` thấy dòng 15 đã đổi. (Lệnh `git commit -am` gộp `add` và `commit` cho các tệp đã có sẵn trong Git; ở bài này chỉ có đúng một tệp bị sửa.)
 
 ### e5. Xung đột (hai người sửa cùng một dòng)
 
-Ở thư mục dự án (bạn A), đổi dòng 14 thành `--lime-400: #ff4d4d;`, rồi `git add css/app.css` và `git commit -m "A doi mau do"` (chưa push).
-
-Sang thư mục bạn B: `cd ../ggo-ban-b`, `git pull origin tap-demo`, rồi đổi **cũng dòng 14** thành `--lime-400: #2f80ed;`, `git add css/app.css`, `git commit -m "B doi mau xanh"`, `git push origin tap-demo`, rồi `cd ../ggo`.
-
-Bạn A kéo về:
+Đang ở nhánh `tap-an` (vai bạn A): đổi dòng 14 thành `--lime-400: #ff4d4d;`, lưu, rồi:
 
 ```
-git pull thu tap-demo
+git commit -am "A doi mau do"
+git switch tap-an-b
+```
+Ở nhánh `tap-an-b` (vai bạn B): đổi **cũng dòng 14**, nhưng thành `--lime-400: #2f80ed;`, lưu, rồi:
+
+```
+git commit -am "B doi mau xanh"
+git push origin tap-an-b
+git switch tap-an
+git pull origin tap-an-b
 ```
 **Kết quả mong đợi:** `CONFLICT (content): Merge conflict in css/app.css` và `Automatic merge failed; fix conflicts and then commit the result.` Không phải hỏng: Git không biết giữ màu nào nên hỏi bạn.
 
@@ -360,29 +385,65 @@ Giải quyết:
      --lime-400: #2f80ed;
    >>>>>>> <mã commit>
    ```
-   Phần giữa `<<<<<<< HEAD` và `=======` là **của bạn** (Current), phần dưới là **từ kho** (Incoming, của bạn B). Trong VS Code có nút nhỏ phía trên: **Accept Current Change** (giữ của bạn), **Accept Incoming Change** (giữ của B), **Accept Both Changes**. Bấm **Accept Incoming Change** (hoặc tự xóa các dòng `<<<<<<<`, `=======`, `>>>>>>>` và giữ đúng một dòng màu).
+   Phần giữa `<<<<<<< HEAD` và `=======` là **của bạn** (Current), phần dưới là **từ nhánh kéo về** (Incoming, của bạn B). Trong VS Code có nút nhỏ phía trên: **Accept Current Change** (giữ của bạn), **Accept Incoming Change** (giữ của B), **Accept Both Changes**. Bấm **Accept Incoming Change** (hoặc tự xóa các dòng `<<<<<<<`, `=======`, `>>>>>>>` và giữ đúng một dòng màu).
 2. Lưu tệp. Kiểm tra không còn dấu `<<<<<<<` nào trong tệp.
 3. ```
    git add css/app.css
    git commit -m "Gop mau: giu mau cua B"
-   git push thu tap-demo
+   git push origin tap-an
    ```
 **Kết quả mong đợi:** `git status` sạch; `git log --oneline -5` có commit gộp. Muốn hủy giữa chừng, trước khi commit: `git merge --abort` (về trạng thái trước lúc pull).
 
+Khi nhóm có hai người thật, cách làm y hệt, chỉ khác: mỗi người ở máy mình, cùng một nhánh `tap-...` (hoặc người này kéo nhánh của người kia). Xung đột xảy ra đúng như trên.
+
+### Pull Request tập (không gộp)
+
+Pull Request (PR) là yêu cầu "xin gộp nhánh này vào nhánh kia" để người khác xem trước. Tập một PR thật từ `tap-an` vào `main`, **chỉ để xem và đóng, tuyệt đối không bấm gộp**. Các bước dưới đây người viết chưa kiểm được trên GitHub thật; chữ trên nút có thể khác một chút, hãy tìm nút có nghĩa tương đương:
+
+1. Mở trang repo trên github.com (địa chỉ ở `docs/CHAY-LOCAL.md`). Sau khi vừa push, GitHub thường hiện dải vàng gợi ý mở PR cho nhánh vừa push (có nút kiểu "Compare & pull request"); bấm vào đó. Không thấy thì vào thẻ **Pull requests** rồi bấm nút tạo mới (kiểu "New pull request").
+2. Chọn đúng hai đầu: nhánh nhận (base) là `main`, nhánh của bạn (compare) là `tap-an`. Nếu hai đầu đang ngược hoặc sai tên nhánh thì sửa lại trước khi tạo.
+3. Đặt tiêu đề, ví dụ `Tap: doi mau nhan`, rồi bấm nút tạo (kiểu "Create pull request"). Trang PR hiện danh sách commit và phần thay đổi `css/app.css`.
+4. **Không bấm nút gộp** (kiểu "Merge pull request"), kể cả khi nó sáng và có vẻ bình thường. PR gộp vào `main` là sửa nhánh chung của cả nhóm, và gộp không hoàn tác gọn được.
+5. Xem xong, kéo xuống cuối trang PR và bấm nút đóng (kiểu "Close pull request"). PR đã đóng vẫn còn trong danh sách để thầy xem nếu hỏi.
+
+Thấy chữ kiểu "This branch has conflicts that must be resolved" trên PR: đó là PR của bạn xung đột với `main` (không phải lỗi máy bạn). Với PR tập, cứ đóng.
+
+Muốn tập xung đột **ngay trên PR** mà vẫn không đụng `main`: mở một PR thứ hai từ `tap-an-b` vào `tap-an` sau khi làm e5 nhưng chưa pull (lúc hai nhánh đang sửa cùng dòng). Chưa kiểm được trên GitHub thật, nên đây chỉ là gợi ý thêm, không bắt buộc. Bài e5 ở trên đã đủ cho phần xung đột.
+
+### Đường dự phòng: mất mạng, hoặc chưa có quyền
+
+Lỗi hay gặp khi thiếu quyền: `Permission denied`, `403`, hoặc `Repository not found` lúc push. Mất mạng: `Could not resolve host`. Cả hai cách đều chuyển sang kho trần cạnh dự án:
+
+```
+git init --bare ../ggo-push-thu.git
+git remote add thu ../ggo-push-thu.git
+git push -u thu tap-an
+git ls-remote thu
+```
+`git ls-remote thu` hiện dòng có chữ refs/heads/tap-an. Từ đó làm e4 và e5 y hệt, thay `origin` bằng `thu` trong mọi lệnh (ví dụ `git pull thu tap-an-b`). Với thầy, nói thật: "máy em chưa được cấp quyền (hoặc đang mất mạng), em demo trên kho thử có cùng lệnh". Kho trần không có trang PR, nên phần Pull Request bỏ qua.
+
 ### Hoàn tác bài (e)
 
-Ở thư mục dự án:
+1. **Đóng PR tập** (nếu đã mở) trên GitHub, như bước 5 ở trên.
+2. **Xóa nhánh trên GitHub:**
+   ```
+   git push origin --delete tap-an tap-an-b
+   git ls-remote --heads origin "tap-*"
+   ```
+   Lệnh thứ hai không còn dòng nào của bạn là xong. (Sau khi đóng PR, trang PR cũng có thể hiện nút xóa nhánh; dùng được thay cho lệnh này.) Chưa push `tap-an-b` thì GitHub báo không có nhánh đó; bỏ qua cũng được.
+3. **Xóa nhánh trên máy.** Quay về nhánh đang đứng trước bài này rồi xóa. Nhánh tập có commit nên Git chỉ xóa được khi bạn ép bằng `-D`:
+   ```
+   git switch main
+   git branch -D tap-an tap-an-b
+   ```
+   (Nếu trước bài bạn không đứng ở `main`, thay `main` bằng nhánh đó; `git branch --show-current` ở e1 đã cho biết.)
+4. **Nếu đã dùng đường dự phòng:**
+   ```
+   git remote remove thu
+   ```
+   rồi xóa thư mục ggo-push-thu.git cạnh dự án (Explorer/Finder; Mac: `rm -rf ../ggo-push-thu.git`; Windows PowerShell: `Remove-Item -Recurse -Force ..\ggo-push-thu.git`).
 
-```
-git switch -
-git branch -D tap-demo
-git remote remove thu
-```
-Rồi xóa hai thư mục bên cạnh dự án: ggo-ban-b và ggo-push-thu.git (Explorer/Finder; hoặc Mac: `rm -rf ../ggo-ban-b ../ggo-push-thu.git`; Windows PowerShell: `Remove-Item -Recurse -Force ..\ggo-ban-b, ..\ggo-push-thu.git`). `git switch -` đưa bạn về nhánh đang đứng trước bài này. Kiểm: `git status` sạch, `git branch` không còn nhánh tap-demo, `css/app.css` dòng 14 lại là `#d9f23d`.
-
-### Phần chờ chốt: đẩy lên GitHub thật và Pull Request
-
-Mục này **chưa viết**: cần quyết định của người phụ trách về việc nhóm có tập push một nhánh tập lên repo GitHub chung hay không (và tên nhánh). Quy tắc chắc chắn từ giờ: **không ai push thẳng vào `main`**; mọi thay đổi lên repo chung đi qua nhánh riêng và Pull Request.
+Kiểm: `git status` sạch, `git branch` không còn nhánh tap-..., tệp css/app.css dòng 14 lại là `#d9f23d` và dòng 15 là `#e6f77a`.
 
 ---
 

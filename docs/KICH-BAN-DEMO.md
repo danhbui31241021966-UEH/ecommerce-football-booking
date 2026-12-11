@@ -115,39 +115,34 @@ Làm bằng font: dòng 50 (`css/app.css:50`), thêm chữ Georgia và dấu ph�
 
 ## 6. Commit rồi push (không đụng nhánh chính)
 
-**Nói:** "Em làm trên một nhánh riêng để không ảnh hưởng nhánh chính, rồi commit và push lên một kho thử."
-Em không push thay đổi màu lên repo chung, để repo chung không bị rác. Kho thử là một thư mục Git trống nằm cạnh dự án, không cần tài khoản hay quyền gì.
+**Nói:** "Em làm trên một nhánh riêng tên `tap-` cộng tên em để không ảnh hưởng nhánh chính, rồi commit và push nhánh đó lên GitHub."
 
-**Bấm** (trong terminal ở VS Code, đang đứng trong thư mục dự án, đã sửa `css/app.css` ở bước 5):
+Điều kiện: bạn đã được mời làm cộng tác viên, đã nhận lời mời và đã push thử nhánh tập một lần trước hôm thi (danh sách kiểm ở đầu bài (e) trong `docs/BAI-TAP-DUOT.md`). Chưa làm thì xem "Đường dự phòng" cuối bước này.
+
+**Bấm** (terminal ở VS Code, đang đứng trong thư mục dự án, đã sửa `css/app.css` ở bước 5; thay `an` bằng tên của bạn, viết thường, không dấu):
 
 ```
-git switch -c tap-demo
+git switch -c tap-an
 git status --short
 git add css/app.css
 git commit -m "Tap demo: doi mau nhan"
-git init --bare ../ggo-push-thu.git
-git remote add thu ../ggo-push-thu.git
-git push thu tap-demo
-git ls-remote thu
+git push -u origin tap-an
+git ls-remote --heads origin "tap-*"
 ```
 
-- `git switch -c tap-demo` tạo nhánh mới tên `tap-demo` (không bao giờ là nhánh chính).
 - `git status --short` chỉ được hiện đúng một dòng `M css/app.css`. Nếu hiện thêm tệp khác thì **dừng**, chỉ `git add` đúng tệp `css/app.css`.
-- `git ls-remote thu` in ra một dòng có chữ refs/heads/tap-demo: nhánh đã lên kho thử.
-- Windows: các lệnh trên chạy được cả trong PowerShell và Git Bash. Đường dẫn bắt đầu bằng hai dấu chấm nghĩa là thư mục ggo-push-thu.git nằm cạnh thư mục dự án.
+- Dòng cuối in ra một dòng có chữ refs/heads/tap-an: nhánh đã lên GitHub.
+- Sau chữ `origin` luôn là một tên `tap-...`, **không bao giờ `main`**.
 
-Nếu thầy bảo "push lên GitHub thật": chỉ push nhánh riêng, **không bao giờ nhánh chính**: `git push origin tap-demo` (cần đã được mời làm cộng tác viên của repo, và Git sẽ mở cửa sổ đăng nhập GitHub). Sau đó xóa nhánh trên GitHub nếu không cần. Không có quyền thì nói thật là máy này chưa được cấp quyền, và cho thầy xem kho thử.
+Thầy bảo **"giờ pull về và xử lý xung đột"**: các lệnh nằm ở mục e4 và e5 của `docs/BAI-TAP-DUOT.md` (đã tập ở nhà; mở file đó ra làm theo, không cần nhớ). Thầy bảo **"mở Pull Request"**: mục "Pull Request tập" cùng file, mở từ `tap-an` vào `main`, không bấm gộp.
 
-**Hoàn tác tất cả (làm ngay sau demo):**
+**Nếu thầy bảo push thẳng `main`:** "Nhánh chính là bản chung cả nhóm đang dựa vào, nên nhóm quy ước không ai push thẳng. Mọi thay đổi đi qua nhánh riêng và Pull Request để người khác xem trước khi gộp. Em xin demo trên nhánh `tap-an`; nếu thầy muốn đổi quy ước thì em cần hỏi trưởng nhóm." Không tự push `main` dù thầy nhắc lại; nói với thầy rằng quyết định đó nằm ở nhóm.
 
-```
-git switch -
-git branch -D tap-demo
-git remote remove thu
-```
+**Đường dự phòng (mất mạng, hoặc báo `Permission denied` / `403` / `Repository not found`):** nói thật "máy em chưa được cấp quyền (hoặc đang mất mạng), em demo trên kho thử có cùng lệnh", rồi dựng kho thử và đẩy vào đó: `git init --bare ../ggo-push-thu.git`, `git remote add thu ../ggo-push-thu.git`, `git push -u thu tap-an` (thư mục ggo-push-thu.git sẽ nằm cạnh dự án). Từ đó mọi lệnh y hệt, chỉ đổi `origin` thành `thu` (chi tiết ở mục "Đường dự phòng" của bài (e)). Kho thử không có trang Pull Request.
 
-- `git switch -` quay về nhánh bạn đang đứng trước đó, `css/app.css` trở về màu cũ (kiểm: dòng 14 lại là `#d9f23d`).
-- Xóa thư mục ggo-push-thu.git bên cạnh dự án (Explorer/Finder; trên Mac cũng có thể gõ `rm -rf ../ggo-push-thu.git`).
+**Hoàn tác tất cả (làm ngay sau demo):** dọn nhánh tập đúng như mục "Hoàn tác bài (e)" của `docs/BAI-TAP-DUOT.md` (đóng PR nếu có, xóa nhánh `tap-an` trên GitHub, xóa nhánh trên máy, nếu có dùng kho thử thì gỡ remote `thu` và xóa thư mục `ggo-push-thu.git`). Hai thứ nữa:
+
+- `css/app.css` trở về màu cũ khi bạn `git switch main` rồi xóa nhánh (kiểm: dòng 14 lại là `#d9f23d`).
 - Nếu đã đổi màu mà chưa commit: `git checkout -- css/app.css` đưa tệp về như cũ.
 - Dữ liệu demo (khóa giờ đã xóa, mô tả sân vừa sửa): chạy `npm run db:reset` (gõ `XOA`) để trả dữ liệu về ban đầu.
 
