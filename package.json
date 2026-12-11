@@ -7,6 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "setup": "node scripts/local-setup.js",
+    "check": "node scripts/local-check.js",
+    "db:reset": "node scripts/local-reset.js",
     "prototype": "node scripts/prototype-server.js",
     "db:init": "node scripts/db-init.js",
     "db:seed": "node scripts/db-seed.js",
