@@ -77,11 +77,19 @@ async function connect(s, { withDb = true, multi = false } = {}) {
 
 const CORE_TABLES = ['users', 'venues', 'bookings'];
 
+/** Tên bảng của GGO, đọc từ CREATE TABLE trong db/schema.sql (cộng schema_migrations). Chỉ so tên, không so cột. */
+function ggoTableNames() {
+  const sql = fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
+  const names = new Set(['schema_migrations']);
+  for (const m of sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?/gi)) names.add(m[1].toLowerCase());
+  return names;
+}
+
 /**
  * Phân loại database (nhận kết nối không cần chọn sẵn database). Chỉ ghi vào database khi chắc do GGO dựng, theo dấu do chính đường khởi tạo của dự án để lại,
  * không theo hình dạng bảng (hình dạng bảng là thứ người dùng được dạy sửa):
  *  - empty: chưa có bảng nào (hoặc chưa có database);
- *  - ggo: có bảng schema_migrations chứa ít nhất một tên bước nâng cấp của repo (applySchema ghi các tên này khi dựng), hoặc mọi bảng đều chưa có dòng nào (dựng dở, không có gì để mất);
+ *  - ggo: có bảng schema_migrations chứa ít nhất một tên bước nâng cấp của repo (applySchema ghi các tên này khi dựng), hoặc mọi bảng đều chưa có dòng nào VÀ mọi tên bảng đều là tên bảng của GGO (dựng dở, không có gì để mất; bảng lạ dù rỗng vẫn là đồ của người khác);
  *  - foreign: còn lại. Không ghi gì vào, không xóa bảng nào.
  */
 async function dbState(conn, database) {
@@ -101,7 +109,11 @@ async function dbState(conn, database) {
   }
   let rows = 0;
   if (!marked) { for (const n of names) rows += await count(n); }
-  if (!marked && rows > 0) { out.kind = 'foreign'; out.strange = names; return out; }
+  if (!marked) {
+    const known = ggoTableNames();
+    const strange = names.filter((n) => !known.has(n.toLowerCase()));
+    if (rows > 0 || strange.length) { out.kind = 'foreign'; out.strange = strange.length ? strange : names; return out; }
+  }
   out.kind = 'ggo';
   for (const k of CORE_TABLES) if (names.map((n) => n.toLowerCase()).includes(k)) out[k] = await count(k);
   out.hasData = out.users > 0 || out.venues > 0 || out.bookings > 0;
@@ -112,7 +124,7 @@ async function dbState(conn, database) {
 function foreignMessage(database, st) {
   const list = st.strange.slice(0, 5).join(', ') + (st.strange.length > 5 ? ', ...' : '');
   return {
-    what: `Database "${database}" đang có dữ liệu mà GGO không nhận ra là do GGO dựng (bảng: ${list})`,
+    what: `Database "${database}" đang có bảng mà GGO không nhận ra là do GGO dựng (bảng: ${list})`,
     fix: 'Không xóa gì cả. Chọn một tên database khác chưa dùng, ví dụ football_booking: sửa DB_NAME trong .env (hoặc xóa .env rồi chạy lại npm run setup và gõ tên mới). Lệnh sẽ tự tạo database mới. Nếu đây đúng là database GGO cũ của bạn (dựng trước khi có bảng schema_migrations), cũng đổi sang tên mới, hoặc chạy db:init rồi db:seed bằng tay nếu chấp nhận xóa nó.',
   };
 }
