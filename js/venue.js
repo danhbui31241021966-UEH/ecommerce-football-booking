@@ -320,18 +320,36 @@ function openConfirm() {
   if (!s) return;
   if (!user) return loginToBook();
   const court = courtById(picked.courtId);
-  const restricted = reliability?.restricted;
-  const needsApproval = venue.requiresApproval || restricted;
   $('dlg-venue').textContent = `${venue.name} · ${court.name} (sân ${court.fieldType})`;
   $('dlg-time').textContent = `${s.start}–${s.end}, ${dayLabel(date)}`;
   $('dlg-orig-row').hidden = $('dlg-sale-row').hidden = !s.discountPercent;
   $('dlg-orig').textContent = money(s.basePrice);
   $('dlg-sale').textContent = `-${money(s.basePrice - s.price)} (${s.discountPercent}%)`;
   $('dlg-total').textContent = money(s.price);
+  $('dlg-pay').hidden = !venue.allowPayAtVenue;
+  document.querySelector('#dlg-pay input[value="transfer"]').checked = true; // mỗi lần mở hộp bắt đầu từ chuyển khoản
+  paintConfirm();
+  $('dlg-error').hidden = true;
+  $('do-book').disabled = false;
+  $('confirm-dialog').showModal();
+}
+
+/** Cách khách đang chọn: 'venue' chỉ khi sân bật trả tại sân và ô "Trả tại sân" đang chọn. */
+const chosenPayMethod = () => (venue.allowPayAtVenue && document.querySelector('#dlg-pay input[value="venue"]')?.checked ? 'venue' : 'transfer');
+
+// Lời nhắc và nút đặt của hộp xác nhận, vẽ lại mỗi khi khách đổi cách trả tiền.
+function paintConfirm() {
+  const s = picked && findSlot(picked.courtId, picked.start);
+  if (!s) return;
+  const restricted = reliability?.restricted;
+  const atVenue = chosenPayMethod() === 'venue';
+  const needsApproval = venue.requiresApproval || restricted || atVenue;
   $('dlg-approval').hidden = !needsApproval;
   $('dlg-auto').hidden = needsApproval;
   const payMin = meta.payHoldMinutes;
-  if (needsApproval) {
+  if (atVenue) {
+    $('dlg-approval').textContent = `Chủ sân cần đồng ý trước: chủ sân có ${meta.holdMinutes} phút để trả lời, quá hạn thì giờ tự mở lại. Bạn trả ${money(s.price)} tiền mặt khi đến sân, không cần chuyển khoản.`;
+  } else if (needsApproval) {
     // Hạn chuyển khoản chỉ có khi sân có VietQR; sân chưa có QR thì khách hỏi chủ sân cách chuyển.
     const payTail = venue.vietQr ? ` Sau khi chủ sân đồng ý, bạn có ${payMin} phút để chuyển khoản.` : '';
     $('dlg-approval').textContent = (restricted && !venue.requiresApproval
@@ -342,11 +360,8 @@ function openConfirm() {
       ? `Sân được giữ ${payMin} phút để bạn chuyển khoản. Quá hạn thì giờ này trống lại.`
       : 'Sân được giữ cho bạn. Sân này chưa có mã QR, bạn liên hệ chủ sân để biết cách chuyển khoản.';
   }
-  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now, false); // lúc đặt chưa chuyển khoản: cùng câu với trang đơn chưa trả tiền
-  $('dlg-error').hidden = true;
+  $('dlg-policy').innerHTML = policyStepsHtml(`${date} ${s.start}:00`, meta.now, false, atVenue); // lúc đặt chưa trả tiền: cùng câu với trang đơn chưa trả tiền
   $('do-book').textContent = `${needsApproval ? 'Gửi yêu cầu' : 'Đặt sân'} · ${money(s.price)}`;
-  $('do-book').disabled = false;
-  $('confirm-dialog').showModal();
 }
 
 // Một khóa chống trùng cho mỗi giờ đang đặt, giữ qua các lần bấm lại khi mất mạng: yêu cầu trước có thể đã tạo đơn mà phản hồi không về,
@@ -358,9 +373,11 @@ async function submitBooking() {
   const btn = $('do-book');
   btn.disabled = true;
   const slotKey = `${picked.courtId}|${date}|${picked.start}`;
-  if (attempt?.slotKey !== slotKey) attempt = { slotKey, key: crypto.randomUUID() };
+  // Đổi cách trả tiền là một yêu cầu khác: không dùng lại khóa của lần bấm trước (server sẽ trả lại đơn cũ theo khóa).
+  const attemptKey = `${slotKey}|${chosenPayMethod()}`;
+  if (attempt?.slotKey !== attemptKey) attempt = { slotKey: attemptKey, key: crypto.randomUUID() };
   try {
-    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim(), idempotencyKey: attempt.key });
+    const b = await api.createBooking({ courtId: picked.courtId, date, start: picked.start, note: $('note').value.trim(), idempotencyKey: attempt.key, ...(chosenPayMethod() === 'venue' ? { payMethod: 'venue' } : {}) });
     GgoCart.removeCart({ venueId, courtId: picked.courtId, date, start: picked.start });
     location.href = `/booking.html?id=${b.id}`;
   } catch (e) {
@@ -428,6 +445,7 @@ function wire() {
     toast(added ? 'Đã thêm giờ này vào giỏ sân.' : 'Giờ này đã có trong giỏ sân.', { error: !added });
   });
   $('do-book').addEventListener('click', submitBooking);
+  $('dlg-pay').addEventListener('change', paintConfirm);
   $('confirm-dialog').querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $('confirm-dialog').close()));
 }
 
