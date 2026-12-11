@@ -21,7 +21,7 @@ const venueLink = (w) => `/product-detail.html?id=${w.venueId}&date=${w.startAt.
 function bookingCard(b) {
   const pending = b.status === 'pending';
   const awaitingPay = b.status === 'confirmed' && b.paymentStatus === 'unpaid' && !!b.expiresAt;
-  const confirmedLabel = b.status !== 'confirmed' ? null : b.paymentStatus === 'paid' ? 'Đã có sân' : b.payMethod === 'venue' ? 'Đã có sân · trả tại sân' : awaitingPay ? `Đang giữ sân · chuyển khoản trước ${timeOf(b.expiresAt)}` : 'Đã có sân · chưa chuyển khoản';
+  const confirmedLabel = b.status !== 'confirmed' ? null : b.paymentStatus === 'paid' ? 'Đã có sân' : b.payMethod === 'venue' ? 'Đã có sân' : awaitingPay ? `Đang giữ sân · chuyển khoản trước ${timeOf(b.expiresAt)}` : 'Đã có sân · chưa chuyển khoản';
   return `<article class="card booking-item">
     <div class="top"><div><div class="when">${timeOf(b.startAt)}–${timeOf(b.endAt)} · ${dayLabel(b.startAt.slice(0, 10))}</div>
       <div class="where">${esc(b.venueName)} · ${esc(b.courtName)} (sân ${b.fieldType}) · <b class="num">${money(b.price)}</b></div></div>
