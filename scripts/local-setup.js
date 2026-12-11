@@ -103,7 +103,9 @@ async function main() {
     const conn = await L.connect(s, { multi: true });
     try {
       const [[v]] = await conn.query('SELECT VERSION() AS v');
-      if (Number(String(v.v).split('.')[0]) < 8) { bad(`MySQL ${v.v} quá cũ (cần 8.0 trở lên)`, 'Cài MySQL 8 Community Server từ https://dev.mysql.com/downloads/mysql/ .'); return 1; }
+      const j = L.mysqlVersionJudgement(v.v);
+      if (j.fail) { bad(j.fail.what, j.fail.fix); return 1; }
+      if (j.note) say(`Lưu ý: ${j.note}`);
       const st = await L.dbState(conn, s.database);
       if (st.kind === 'foreign') { const f = L.foreignMessage(s.database, st); bad(f.what, f.fix); return 1; }
       if (st.hasData) {

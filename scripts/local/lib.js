@@ -119,6 +119,20 @@ function foreignMessage(database, st) {
   };
 }
 
+/** Các dòng MySQL đã chạy thử đủ cả cài đặt, nạp mẫu và đăng nhập (8.0.46, 8.4.13, 9.7.4). Bản khác: báo rõ là chưa thử. */
+const TESTED_MYSQL = ['8.0', '8.4', '9.7'];
+const MYSQL_URL = 'https://dev.mysql.com/downloads/mysql/';
+
+/** Trả { fail: {what, fix} } nếu chắc chắn không dùng được, { note } nếu chưa thử, {} nếu đã thử chạy tốt. */
+function mysqlVersionJudgement(version) {
+  const v = String(version);
+  if (/mariadb/i.test(v)) return { fail: { what: `Đây là MariaDB (${v}), không phải MySQL`, fix: `GGO cần MySQL 8 (MariaDB, kể cả bản đi kèm XAMPP, không chạy được). Cài MySQL 8.4 Community Server từ ${MYSQL_URL} và dùng cổng khác nếu XAMPP đang giữ 3306.` } };
+  const [major, minor] = v.split('.').map(Number);
+  if (!(major >= 8)) return { fail: { what: `MySQL ${v} quá cũ (cần 8.0 trở lên)`, fix: `Cài MySQL 8.4 Community Server từ ${MYSQL_URL} .` } };
+  if (TESTED_MYSQL.includes(`${major}.${minor}`)) return {};
+  return { note: `MySQL ${v} chưa được thử với GGO (đã chạy tốt: ${TESTED_MYSQL.join(', ')}). Thường vẫn chạy; nếu gặp lỗi lạ, cài MySQL 8.4 theo hướng dẫn.` };
+}
+
 /** Hỏi từng dòng; dùng được cả khi gõ tay (ẩn mật khẩu) lẫn khi đầu vào là ống (dùng để thử tự động). */
 function makeAsker() {
   let muted = false;
@@ -154,5 +168,5 @@ function applyEnvFile(env) {
 }
 
 module.exports = {
-  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, dbState, ggoTables, foreignMessage, makeAsker, say, bad, applyEnvFile,
+  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, mysqlVersionJudgement, dbState, ggoTables, foreignMessage, makeAsker, say, bad, applyEnvFile,
 };

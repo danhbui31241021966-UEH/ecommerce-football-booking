@@ -60,8 +60,9 @@ async function main() {
     try {
       conn = await L.connect(s);
       const [[v]] = await conn.query('SELECT VERSION() AS v');
-      if (Number(String(v.v).split('.')[0]) < 8) no(`MySQL ${v.v} quá cũ (cần 8.0 trở lên)`, 'Cài MySQL 8 Community Server từ https://dev.mysql.com/downloads/mysql/ .');
-      else ok(`Nối được MySQL ${v.v} (database "${s.database}")`);
+      const j = L.mysqlVersionJudgement(v.v);
+      if (j.fail) no(j.fail.what, j.fail.fix);
+      else ok(`Nối được MySQL ${v.v} (database "${s.database}")${j.note ? '\n      Lưu ý: ' + j.note : ''}`);
     } catch (err) {
       const e = L.explainMysql(err, s);
       no(e.what, e.fix);
