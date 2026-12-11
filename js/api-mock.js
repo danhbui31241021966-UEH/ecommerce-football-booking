@@ -1056,7 +1056,7 @@ function doPaid(b, actor, note, via = 'owner') {
   b.paymentStatus = 'paid';
   b.expiresAt = null;
   b.paidVia = via;
-  addLog(b, via === 'bank' ? 'bank_paid' : 'paid', null, null, actor, note || '');
+  addLog(b, via === 'bank' ? 'bank_paid' : 'paid', null, null, actor, note || (b.payMethod === 'venue' ? 'Tiền mặt tại sân' : ''));
   notify(b.userId, via === 'bank' ? `Ngân hàng báo đã nhận tiền của lịch đặt ${b.code} (mô phỏng). Đơn của bạn đã ghi nhận chuyển khoản.` : `Chủ sân đã nhận tiền của lịch đặt ${b.code}.`, { bookingId: b.id, link: `/booking.html?id=${b.id}` });
   mailBooking('booking_paid', b);
   save();

@@ -117,6 +117,8 @@ test('chủ sân bấm "Đã nhận tiền": paid, paidVia owner; ghi nhận đ�
   assert.equal(b.paidVia, 'owner');
   assert.equal(b.payMethod, 'venue');
   assert.equal((await o.post(`/api/owner/bookings/${r.body.id}/paid`, {})).status, 409);
+  // Nhật ký (admin cũng đọc) mang dấu tiền mặt để không bị đọc như một khoản chuyển khoản.
+  assert.equal((await h.db.one("SELECT note FROM booking_history WHERE booking_id = ? AND action = 'paid'", [r.body.id])).note, 'Tiền mặt tại sân');
 
   const later = await book(v.courtIds[1], { payMethod: 'venue' });
   await o.post(`/api/owner/bookings/${later.r.body.id}/approve`);

@@ -151,7 +151,7 @@ async function applyPaid(tx, b, { actor = null, via = 'owner', note = '' } = {})
   if (b.paymentStatus === 'paid') throw conflict('Lịch đặt đã được ghi nhận chuyển khoản');
   const now = clock.now();
   await tx.query('UPDATE bookings SET payment_status = \'paid\', paid_at = ?, paid_via = ?, expires_at = NULL, updated_at = ? WHERE id = ?', [now, via, now, b.id]);
-  await addHistory(tx, b.id, via === 'bank' ? 'bank_paid' : 'paid', { actor: via === 'bank' ? { id: null, role: 'bank' } : actor, note: typeof note === 'string' ? note : '' });
+  await addHistory(tx, b.id, via === 'bank' ? 'bank_paid' : 'paid', { actor: via === 'bank' ? { id: null, role: 'bank' } : actor, note: (typeof note === 'string' && note) || (b.payMethod === 'venue' ? 'Tiền mặt tại sân' : '') });
   await notify(
     tx,
     b.userId,
