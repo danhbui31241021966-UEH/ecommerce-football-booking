@@ -1,0 +1,165 @@
+# Kịch bản demo 5–7 phút khi thầy gọi
+
+Cho bạn không chuyên kỹ thuật. Mỗi bước có **Nói:** (đọc to được) và **Bấm:** (làm gì trên máy). Không cần nhớ gì ngoài tài liệu này.
+Đọc kỹ một lần và tập một lần trước hôm demo; lần đầu tập mất khoảng 15 phút, về sau chạy trôi trong 5–7 phút.
+
+Kịch bản chỉ dùng **bản chạy thật `npm start` với MySQL** (không dùng `npm run prototype`, đó là bản dữ liệu giả không có MySQL). Tài khoản dưới đây chỉ đúng ở bản Local trên máy bạn.
+
+Cái được chọn để demo: màn **Lịch sân** của chủ sân (`owner-schedule.html`).
+- **Thêm** = chặn một giờ (ví dụ bảo trì sân): thêm một dòng vào bảng `blocks`.
+- **Xóa** = bỏ chặn giờ đó: xóa hẳn dòng khỏi bảng `blocks` (xóa thật, đúng nghĩa).
+- **Sửa** = đổi phần "Giới thiệu" của sân ở màn **Cài đặt sân** (`owner-settings.html`): cập nhật cột `description` của bảng `venues`.
+
+Vì sao chọn: màn này làm được ở **mọi ngày giờ** (dùng ngày mai, nên lúc khuya hết giờ hôm nay vẫn được; web tự mở ngày mai khi hôm nay đã hết giờ), không đụng tiền, không gửi mail, không phụ thuộc mã đơn hay giờ cụ thể trong dữ liệu mẫu, và mỗi thao tác thấy ngay một dòng đổi trong MySQL.
+
+## Chuẩn bị tối hôm trước
+
+1. Cắm sạc, tắt chế độ ngủ. Nối mạng cũng được nhưng demo **không cần mạng**.
+2. Mở VS Code ở thư mục dự án, mở terminal, chạy `npm run check`: phải ra 6 dòng `[OK]`. Có dòng `[LOI]` thì làm theo "Cách sửa" ngay dưới nó (xem `docs/CHAY-LOCAL.md`).
+3. Muốn dữ liệu sạch như ban đầu: `npm run db:reset`, gõ `XOA` rồi Enter (xóa dữ liệu trên máy bạn rồi nạp lại dữ liệu mẫu; làm trước demo, không làm trong lúc demo).
+4. Chạy thử toàn bộ kịch bản này một lần. Lần đầu dùng Git trên máy: chạy hai lệnh sau một lần (đổi tên và email của bạn), không thì lúc commit Git sẽ báo "Please tell me who you are":
+
+   ```
+   git config --global user.name "Tên của bạn"
+   git config --global user.email "email-cua-ban@example.com"
+   ```
+5. Mở sẵn MySQL Workbench, nối vào MySQL của máy (xem bước 4), kiểm tra nối được. Đóng bớt chương trình nặng.
+6. Chép sẵn các câu SQL ở bước 4 vào một tệp ghi chú.
+
+## 1. Khởi động
+
+**Nói:** "Web của nhóm em chạy trên máy này: server Node.js và cơ sở dữ liệu MySQL cài ngay trên máy."
+**Bấm:** làm đúng mục **"Khởi động khi thầy gọi"** ở đầu `docs/CHAY-LOCAL.md` (mở VS Code, kiểm MySQL đang chạy, `npm start`). Thấy dòng `GGO chạy tại http://localhost:3000` là xong; mở http://localhost:3000 trong trình duyệt.
+
+## 2. Đăng nhập
+
+**Nói:** "Em đăng nhập bằng tài khoản chủ sân. Mật khẩu được băm bằng bcrypt và lưu trong bảng `users`, không lưu mật khẩu thật."
+**Bấm:** nút **Đăng nhập** góc phải trên > email `chusan1@datsan.local`, mật khẩu `Matkhau@123` > Đăng nhập. (Tài khoản mẫu cũng hiện ngay trên trang đăng nhập.)
+
+## 3. Thêm, sửa, xóa
+
+### 3a. Thêm: chặn một giờ
+
+**Nói:** "Chủ sân báo bảo trì sân một giờ vào ngày mai, nên khóa giờ đó, khách sẽ không đặt được."
+**Bấm:**
+1. Menu **Lịch sân** (hoặc địa chỉ http://localhost:3000/owner-schedule).
+2. Bấm nút ngày có chữ **Mai** (ngày mai).
+3. Bấm một ô **Trống** bất kỳ (ô trắng, ví dụ ô đầu tiên).
+4. Trong hộp hiện ra bấm **Chặn giờ (sửa sân, sự kiện)**.
+5. Ô "lý do" gõ `Bảo trì mặt sân`, bấm **Chặn lịch**. Ô đó đổi thành **Đã chặn**.
+
+### 4a. Cho thầy xem trong MySQL: dòng vừa thêm
+
+Làm bước 4 ngay đây (cách mở Workbench ở mục 4), chạy:
+
+```sql
+USE football_booking;
+SELECT id, court_id, start_at, end_at, reason, created_at
+FROM blocks ORDER BY id DESC LIMIT 3;
+```
+
+**Nói:** "Dòng trên cùng là khóa giờ em vừa tạo: `reason` là lý do em gõ, `start_at`/`end_at` là giờ bị khóa, `court_id` là sân con."
+Muốn thêm: `SELECT court_id, start_at, block_id FROM slot_claims ORDER BY start_at DESC LIMIT 3;` (mỗi ô giờ bị khóa là một dòng trong `slot_claims`; đây là chỗ chống đặt trùng).
+
+### 3b. Sửa: đổi phần giới thiệu sân
+
+**Nói:** "Chủ sân sửa phần giới thiệu của sân."
+**Bấm:** menu **Cài đặt sân** > bấm dòng **Thông tin sân** để mở > ô **Giới thiệu**: thêm vào cuối câu ` (đã sửa khi demo)` > bấm **Lưu thông tin sân**. Hiện thông báo đã lưu.
+
+### 4b. Cho thầy xem: dòng vừa sửa
+
+```sql
+USE football_booking;
+SELECT id, name, description, updated_at
+FROM venues ORDER BY updated_at DESC LIMIT 1;
+```
+
+**Nói:** "Cột `description` đã đổi, `updated_at` là giờ vừa sửa. Chỉ một dòng của bảng `venues` bị cập nhật."
+Bấm lại ⚡ trong Workbench để chạy lại câu SQL sau mỗi thao tác.
+
+### 3c. Xóa: bỏ chặn giờ
+
+**Nói:** "Khi sân sửa xong, chủ sân bỏ chặn để khách đặt lại được."
+**Bấm:** menu **Lịch sân** > ngày **Mai** > bấm ô **Đã chặn** vừa tạo > bấm **Bỏ chặn**. Ô trở lại **Trống**.
+
+### 4c. Cho thầy xem: dòng đã biến mất
+
+Chạy lại câu SELECT ở 4a: dòng khóa giờ **không còn** (và `slot_claims` cũng hết dòng của nó).
+
+**Nói:** "Ở bước này web xóa thật khỏi MySQL."
+
+**Nếu thầy hỏi "sao đơn đặt sân không có nút xóa?"** Trả lời thật: web **không xóa cứng** đơn đặt sân. Đơn bị **hủy** thì chuyển trạng thái sang đã hủy và vẫn giữ trong bảng `bookings` kèm lịch sử ở `booking_history`, vì đơn liên quan tiền (hoàn tiền, đối soát) và cần truy vết ai làm gì lúc nào. Chỉ những thứ không liên quan tiền như khóa giờ thì xóa thật.
+
+## 4. Mở MySQL Workbench
+
+**Nói:** "Đây là cùng một database mà web đang dùng, em mở bằng công cụ riêng để chứng minh dữ liệu thật sự nằm trong MySQL."
+**Bấm:**
+- Mở **MySQL Workbench**. Trong màn hình chính bấm ô kết nối (thường tên **Local instance MySQL80** hoặc **Local instance MySQL**; nếu chưa có: bấm dấu **+** cạnh "MySQL Connections", Hostname `127.0.0.1`, Port `3306`, Username `root`, bấm **OK**).
+- Nhập mật khẩu root (cái bạn đặt lúc cài MySQL, cũng nằm trong `.env`, dòng `DB_PASSWORD`; đừng mở `.env` trước mặt thầy vì có mật khẩu).
+- Bấm biểu tượng **tờ giấy có chữ SQL** (New SQL tab), dán câu SQL, bấm biểu tượng **tia chớp ⚡** (hoặc `Ctrl+Enter`; Mac `Cmd+Enter`). Kết quả hiện ở bảng dưới.
+- Chỉ dùng câu `SELECT` như trên. Các câu SQL chỉ đọc, an toàn.
+
+Giờ trong kết quả là giờ Việt Nam.
+
+## 5. Đổi màu hoặc font
+
+**Nói:** "Toàn bộ màu và font của giao diện khai báo thành biến ở đầu một tệp CSS, nên đổi một dòng là đổi toàn site."
+**Bấm:**
+1. Trong VS Code mở tệp `css/app.css`. Tìm (bấm Ctrl+F) chữ `--lime-400` (dòng 14, `css/app.css:14`). Màu hiện tại là vàng chanh `#d9f23d`.
+2. Đổi thành màu cam: `--lime-400: #ff7a1a;` rồi lưu (`Ctrl+S`).
+3. Qua trình duyệt, tải lại không dùng bộ nhớ đệm: `Ctrl+Shift+R` (Windows) hoặc `Cmd+Shift+R` (Mac). Các nút màu vàng chanh (ví dụ **Tìm sân trống** ở trang chủ) đổi sang cam.
+
+Làm bằng font: dòng 50 (`css/app.css:50`), thêm chữ Georgia và dấu phẩy ngay sau `--font-body: ` (thành `--font-body: Georgia, 'Archivo', ...`), lưu, tải lại: chữ chuyển sang kiểu có chân.
+
+**Trả lại (rất quan trọng, làm xong phần 6 hãy trả):** xem cuối bước 6.
+
+## 6. Commit rồi push (không đụng nhánh chính)
+
+**Nói:** "Em làm trên một nhánh riêng để không ảnh hưởng nhánh chính, rồi commit và push lên một kho thử."
+Em không push thay đổi màu lên repo chung, để repo chung không bị rác. Kho thử là một thư mục Git trống nằm cạnh dự án, không cần tài khoản hay quyền gì.
+
+**Bấm** (trong terminal ở VS Code, đang đứng trong thư mục dự án, đã sửa `css/app.css` ở bước 5):
+
+```
+git switch -c tap-demo
+git status --short
+git add css/app.css
+git commit -m "Tap demo: doi mau nhan"
+git init --bare ../ggo-push-thu.git
+git remote add thu ../ggo-push-thu.git
+git push thu tap-demo
+git ls-remote thu
+```
+
+- `git switch -c tap-demo` tạo nhánh mới tên `tap-demo` (không bao giờ là nhánh chính).
+- `git status --short` chỉ được hiện đúng một dòng `M css/app.css`. Nếu hiện thêm tệp khác thì **dừng**, chỉ `git add` đúng tệp `css/app.css`.
+- `git ls-remote thu` in ra một dòng có chữ refs/heads/tap-demo: nhánh đã lên kho thử.
+- Windows: các lệnh trên chạy được cả trong PowerShell và Git Bash. Đường dẫn bắt đầu bằng hai dấu chấm nghĩa là thư mục ggo-push-thu.git nằm cạnh thư mục dự án.
+
+Nếu thầy bảo "push lên GitHub thật": chỉ push nhánh riêng, **không bao giờ nhánh chính**: `git push origin tap-demo` (cần đã được mời làm cộng tác viên của repo, và Git sẽ mở cửa sổ đăng nhập GitHub). Sau đó xóa nhánh trên GitHub nếu không cần. Không có quyền thì nói thật là máy này chưa được cấp quyền, và cho thầy xem kho thử.
+
+**Hoàn tác tất cả (làm ngay sau demo):**
+
+```
+git switch -
+git branch -D tap-demo
+git remote remove thu
+```
+
+- `git switch -` quay về nhánh bạn đang đứng trước đó, `css/app.css` trở về màu cũ (kiểm: dòng 14 lại là `#d9f23d`).
+- Xóa thư mục ggo-push-thu.git bên cạnh dự án (Explorer/Finder; trên Mac cũng có thể gõ `rm -rf ../ggo-push-thu.git`).
+- Nếu đã đổi màu mà chưa commit: `git checkout -- css/app.css` đưa tệp về như cũ.
+- Dữ liệu demo (khóa giờ đã xóa, mô tả sân vừa sửa): chạy `npm run db:reset` (gõ `XOA`) để trả dữ liệu về ban đầu.
+
+## Nếu hỏng giữa chừng
+
+| Gặp | Làm |
+|---|---|
+| Trang không mở, hoặc "không kết nối được" | Terminal mới, `npm run check`, đọc dòng `[LOI]` đầu tiên và làm theo "Cách sửa". Cổng 3000 bận hoặc MySQL chưa bật là hai lỗi hay gặp. |
+| Web chạy nhưng dữ liệu lạ/lộn xộn | `npm run db:reset`, gõ `XOA`, rồi `npm start` lại. Mất khoảng một phút, nói với thầy "em nạp lại dữ liệu mẫu". |
+| Hết ô Trống ở ngày mai | Chọn ngày kế tiếp trong dãy nút ngày. |
+| Workbench không nối được | MySQL chưa bật (xem "Khởi động khi thầy gọi"); hoặc gõ sai mật khẩu root. Nói "em sẽ cho thầy xem bằng cách khác" và chạy `npm run check`: dòng nối MySQL ghi tên database và số tài khoản, sân, lịch đặt đếm trực tiếp từ MySQL. |
+| Bấm nút mà không thấy gì | Nhấn `Ctrl+Shift+R` (Mac `Cmd+Shift+R`). Vẫn không được thì đăng xuất rồi đăng nhập lại. |
+| Git báo lỗi | Đọc dòng cuối. "Please tell me who you are" nghĩa là chưa chạy hai lệnh `git config` ở phần chuẩn bị. Không biết sửa: bỏ qua bước 6 và nói thật, các bước 1 đến 5 vẫn đủ. |
+
+Câu thầy có thể hỏi và cách trả lời: `docs/HOI-DAP.md`. Bản đồ thư mục code: `docs/BAN-DO-CODE.md`.
