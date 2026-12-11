@@ -70,7 +70,8 @@ async function main() {
     if (conn) {
       try {
         const st = await L.dbState(conn, s.database);
-        if (st.tables === 0) no('Database chưa có bảng nào', 'Chạy: npm run setup');
+        if (st.kind === 'foreign') { const f = L.foreignMessage(s.database, st); no(f.what, f.fix); }
+        else if (st.tables === 0) no('Database chưa có bảng nào', 'Chạy: npm run setup');
         else if (!st.hasData) no('Database có bảng nhưng chưa có dữ liệu mẫu', 'Chạy: npm run db:reset   (nạp lại dữ liệu mẫu)');
         else {
           const { pending } = require('../src/migrations');

@@ -15,6 +15,13 @@ async function main() {
   if (!s.user || !s.database || !env.SESSION_SECRET) { bad('.env thiếu DB_USER, DB_NAME hoặc SESSION_SECRET', 'Chạy: npm run check'); return 1; }
   if (L.nodeMajor() < L.MIN_NODE || !L.hasDeps()) { bad('Chưa sẵn sàng (Node cũ hoặc chưa npm install)', 'Chạy: npm run check'); return 1; }
 
+  let probe;
+  try { probe = await L.connect(s, { withDb: false }); } catch (err) { const e = L.explainMysql(err, s); bad(e.what, e.fix); return 1; }
+  try {
+    const st = await L.dbState(probe, s.database);
+    if (st.kind === 'foreign') { const f = L.foreignMessage(s.database, st); bad(f.what, f.fix); return 1; }
+  } finally { await probe.end(); }
+
   say(`CẢNH BÁO: lệnh này XÓA TOÀN BỘ dữ liệu trong database "${s.database}" (MySQL ${s.host}:${s.port}) rồi nạp lại dữ liệu mẫu.`);
   say('Tài khoản bạn tự đăng ký và lịch đặt bạn tự tạo sẽ mất.');
   if (!process.argv.includes('--yes')) {

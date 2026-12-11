@@ -48,7 +48,15 @@ async function main() {
         const unsafe = L.safetyProblems(draft);
         if (unsafe.length) { unsafe.forEach((p) => bad(p.what, p.fix)); continue; }
         try {
-          (await L.connect(cand, { withDb: false })).end();
+          const probe = await L.connect(cand, { withDb: false });
+          let st;
+          try { st = await L.dbState(probe, cand.database); } finally { await probe.end(); }
+          if (st.kind === 'foreign') {
+            const f = L.foreignMessage(cand.database, st);
+            bad(f.what, 'Gõ lại ở câu hỏi bên dưới một tên database khác (chưa dùng).');
+            say(`Thử lại (${attempt}/3)\n`);
+            continue;
+          }
           s = cand;
         } catch (err) {
           const e = L.explainMysql(err, cand);
@@ -97,6 +105,7 @@ async function main() {
       const [[v]] = await conn.query('SELECT VERSION() AS v');
       if (Number(String(v.v).split('.')[0]) < 8) { bad(`MySQL ${v.v} quá cũ (cần 8.0 trở lên)`, 'Cài MySQL 8 Community Server từ https://dev.mysql.com/downloads/mysql/ .'); return 1; }
       const st = await L.dbState(conn, s.database);
+      if (st.kind === 'foreign') { const f = L.foreignMessage(s.database, st); bad(f.what, f.fix); return 1; }
       if (st.hasData) {
         const { applyPending, pending } = require('../src/migrations');
         const todo = await pending(conn);

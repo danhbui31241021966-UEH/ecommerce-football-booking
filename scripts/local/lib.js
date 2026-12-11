@@ -75,17 +75,48 @@ async function connect(s, { withDb = true, multi = false } = {}) {
   });
 }
 
+/** Tên bảng của GGO, lấy từ chính db/schema.sql (cộng bảng ghi migration). Nhận ra database của GGO bằng cấu trúc, không bằng tên database. */
+function ggoTables() {
+  const sql = fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8');
+  const names = new Set(['schema_migrations']);
+  for (const m of sql.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?/gi)) names.add(m[1].toLowerCase());
+  return names;
+}
+const CORE_TABLES = ['users', 'venues', 'bookings'];
+
+/**
+ * Phân loại database (nhận kết nối không cần chọn sẵn database):
+ *  - empty: chưa có bảng nào (hoặc chưa có database);
+ *  - ggo: mọi bảng đều là bảng của GGO và đủ ba bảng lõi, hoặc dựng dở nhưng chưa có dòng dữ liệu nào: an toàn để dựng lại/giữ;
+ *  - foreign: có bảng không thuộc GGO, hoặc bảng dựng dở nhưng đang chứa dữ liệu: KHÔNG được xóa bảng nào.
+ */
 async function dbState(conn, database) {
-  const [t] = await conn.query('SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = ? AND table_type = \'BASE TABLE\'', [database]);
-  const tables = Number(t[0].n);
-  const out = { tables, users: 0, venues: 0, bookings: 0 };
-  if (tables > 0) {
-    for (const k of ['users', 'venues', 'bookings']) {
-      try { out[k] = Number((await conn.query(`SELECT COUNT(*) AS n FROM \`${k}\``))[0][0].n); } catch { out[k] = 0; }
-    }
-  }
+  const [t] = await conn.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'", [database]);
+  const names = t.map((r) => String(r.name).toLowerCase());
+  const known = ggoTables();
+  const strange = names.filter((n) => !known.has(n));
+  const out = { tables: names.length, users: 0, venues: 0, bookings: 0, strange, kind: 'empty' };
+  const count = async (n) => { try { return Number((await conn.query(`SELECT COUNT(*) AS n FROM \`${database}\`.\`${n}\``))[0][0].n); } catch { return 0; } };
+  for (const k of CORE_TABLES) if (names.includes(k)) out[k] = await count(k);
   out.hasData = out.users > 0 || out.venues > 0 || out.bookings > 0;
+  if (names.length === 0) out.kind = 'empty';
+  else if (strange.length) out.kind = 'foreign';
+  else if (CORE_TABLES.every((k) => names.includes(k))) out.kind = 'ggo';
+  else {
+    let rows = 0;
+    for (const n of names) rows += await count(n);
+    out.kind = rows === 0 ? 'ggo' : 'foreign';
+  }
   return out;
+}
+
+/** Câu báo cho database có bảng lạ: dừng, không xóa gì. */
+function foreignMessage(database, st) {
+  const list = st.strange.length ? st.strange.slice(0, 5).join(', ') + (st.strange.length > 5 ? ', ...' : '') : 'bảng dựng dở có dữ liệu';
+  return {
+    what: `Database "${database}" đang chứa dữ liệu không phải của GGO (${list})`,
+    fix: 'Không xóa gì cả. Chọn một tên database khác chưa dùng, ví dụ football_booking: sửa DB_NAME trong .env (hoặc xóa .env rồi chạy lại npm run setup và gõ tên mới). Lệnh sẽ tự tạo database mới.',
+  };
 }
 
 /** Hỏi từng dòng; dùng được cả khi gõ tay (ẩn mật khẩu) lẫn khi đầu vào là ống (dùng để thử tự động). */
@@ -123,5 +154,5 @@ function applyEnvFile(env) {
 }
 
 module.exports = {
-  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, dbState, makeAsker, say, bad, applyEnvFile,
+  ROOT, ENV_PATH, MIN_NODE, ENV_KEYS, nodeMajor, hasDeps, readEnvFile, dbSettings, safetyProblems, shellOverrides, explainMysql, connect, dbState, ggoTables, foreignMessage, makeAsker, say, bad, applyEnvFile,
 };
