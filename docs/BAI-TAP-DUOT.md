@@ -22,7 +22,7 @@ Thời gian là ước tính của người viết, chưa có bạn nào bấm g
    git config --global user.name "Tên của bạn"
    git config --global user.email "email-cua-ban@example.com"
    ```
-4. **Không bài nào yêu cầu push vào nhánh chính (`main`)**. Mọi bài tập ở trên một nhánh riêng. Riêng bài (e) push nhánh `tap-<tên>` lên GitHub thật và cần được mời làm cộng tác viên **trước hôm thi** (danh sách kiểm ở đầu bài (e)). Làm xong thì hoàn tác.
+4. **Không bài nào yêu cầu push vào nhánh chính (`main`)**: khi tập, mọi thứ ở trên một nhánh riêng. (Ngoại lệ duy nhất là lúc thầy trực tiếp bảo push `main` trong buổi thi: cách làm an toàn nằm ở bước 6 của `docs/KICH-BAN-DEMO.md`, không tập ở đây.) Riêng bài (e) push nhánh tap-<tên> lên GitHub thật và cần được mời làm cộng tác viên **trước hôm thi** (danh sách kiểm ở đầu bài (e)). Làm xong thì hoàn tác.
 5. Dữ liệu trên máy là dữ liệu mẫu: lỡ làm hỏng thì `npm run db:reset` (gõ `XOA`) nạp lại. Lệnh này xóa hết dữ liệu trên máy bạn nên chỉ dùng khi chấp nhận mất.
 6. Sau mỗi bài sửa file phía server (thư mục `src/`), tắt web (`Ctrl+C` trong terminal đang chạy) rồi `npm start` lại. Sửa file giao diện (thư mục `js/`, tệp `.html`, `.css`) thì chỉ cần tải lại trang bằng `Ctrl+Shift+R` (Mac: `Cmd+Shift+R`).
 
@@ -276,7 +276,7 @@ Tự tìm thêm (cùng cách): nút **Đặt sân** của khách → `js/venue.j
 
 Bài này tập đúng việc thầy có thể bảo: "push lên GitHub, pull về, xử lý xung đột". Cách của nhóm:
 
-- **Đường chính:** mỗi bạn push **một nhánh tập riêng** `tap-<tên>` lên repo GitHub thật của nhóm (remote tên `origin`, có sẵn khi bạn clone theo hướng dẫn chạy local). **Không ai push `main`**, kể cả khi tập.
+- **Đường chính:** mỗi bạn push **một nhánh tập riêng** tap-<tên> lên repo GitHub thật của nhóm (remote tên `origin`, có sẵn khi bạn clone theo hướng dẫn chạy local). **Khi tập và theo mặc định không ai push `main`.** Ngoại lệ duy nhất: thầy trực tiếp yêu cầu trong buổi thi; khi đó làm theo cách nhỏ và hoàn tác được ở bước 6 của `docs/KICH-BAN-DEMO.md`.
 - **Đường dự phòng:** một kho trần nằm cạnh dự án (thư mục ggo-push-thu.git, remote tên `thu`), dùng khi mất mạng hoặc máy chưa được cấp quyền. Mọi lệnh bên dưới giống hệt, chỉ đổi chữ `origin` thành `thu` (cách dựng ở mục "Đường dự phòng" cuối bài).
 
 Quy ước tên: thay `an` trong `tap-an` bằng tên của bạn, viết thường, không dấu, không khoảng trắng (ví dụ `tap-binh`). Nhánh thứ hai dùng ở e4 và e5 là `tap-an-b`. Hai bạn cùng tên thì bạn đến sau thêm chữ cái đầu của họ (`tap-an-n`). Trước khi push, xem ai đã dùng tên chưa:
@@ -355,7 +355,7 @@ git ls-remote --heads origin "tap-*"
 ```
 Lần đầu có thể hiện cửa sổ đăng nhập (xem ô 4 ở danh sách trên). **Kết quả mong đợi:** Git in `* [new branch]      tap-an -> tap-an` và dòng `branch 'tap-an' set up to track 'origin/tap-an'`; lệnh thứ hai in một dòng có chữ refs/heads/tap-an.
 
-Gõ nhầm `git push origin main` là việc **không bao giờ được làm**: luôn có tên nhánh `tap-...` sau chữ `origin`.
+Khi tập, sau chữ `origin` luôn là một tên nhánh `tap-...`, không phải `main`. Gõ nhầm `git push origin main` lúc tập là lỗi (nó đưa thay đổi lên nhánh chung); push `main` chỉ có một trường hợp được phép, nêu ở đầu bài này.
 
 ### e4. Pull: bạn cùng nhóm đẩy thêm, bạn kéo về
 
@@ -421,7 +421,7 @@ Pull Request (PR) là yêu cầu "xin gộp nhánh này vào nhánh kia" để n
 1. Mở trang repo trên github.com (địa chỉ ở `docs/CHAY-LOCAL.md`). Sau khi vừa push, GitHub thường hiện dải vàng gợi ý mở PR cho nhánh vừa push (có nút kiểu "Compare & pull request"); bấm vào đó. Không thấy thì vào thẻ **Pull requests** rồi bấm nút tạo mới (kiểu "New pull request").
 2. Chọn đúng hai đầu: nhánh nhận (base) là `main`, nhánh của bạn (compare) là `tap-an`. Nếu hai đầu đang ngược hoặc sai tên nhánh thì sửa lại trước khi tạo.
 3. Đặt tiêu đề, ví dụ `Tap: doi mau nhan`, rồi bấm nút tạo (kiểu "Create pull request"). Trang PR hiện danh sách commit và phần thay đổi `css/app.css`.
-4. **Không bấm nút gộp** (kiểu "Merge pull request"), kể cả khi nó sáng và có vẻ bình thường. PR gộp vào `main` là sửa nhánh chung của cả nhóm, và gộp không hoàn tác gọn được.
+4. **Không bấm nút gộp** (kiểu "Merge pull request"), kể cả khi nó sáng và có vẻ bình thường. PR gộp vào `main` là sửa nhánh chung của cả nhóm, bài tập không cần việc đó.
 5. Xem xong, kéo xuống cuối trang PR và bấm nút đóng (kiểu "Close pull request"). PR đã đóng vẫn còn trong danh sách để thầy xem nếu hỏi.
 
 Thấy chữ kiểu "This branch has conflicts that must be resolved" trên PR: đó là PR của bạn xung đột với `main` (không phải lỗi máy bạn). Với PR tập, cứ đóng.
