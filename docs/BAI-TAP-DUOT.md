@@ -221,7 +221,7 @@ Câu hỏi thầy có thể hỏi và trả lời: *"Vì sao phải có tệp mi
 Bài tập thêm: **thấy "hủy" khác "xóa"** với đơn đặt sân.
 
 1. Đăng nhập khách: `khach1@datsan.local` / `Matkhau@123`.
-2. Mở `http://localhost:3000/product-detail?id=1`, bấm ngày **Mai**, bấm một ô **Trống**, bấm nút **Đặt sân** ở thanh dưới, rồi bấm nút xác nhận đặt trong hộp hiện ra. Trang đơn hiện mã đơn dạng `SN` kèm số. Ghi lại mã này.
+2. Mở `http://localhost:3000/product-detail?id=1`, bấm ngày **Mai**, bấm một ô **Trống**, bấm nút **Đặt sân** ở thanh dưới. Hộp **Xác nhận đặt sân** hiện ra, có mục **Cách trả tiền**: để nguyên **Chuyển khoản** (đã chọn sẵn), **đừng chọn Trả tại sân** (đơn trả tại sân chờ chủ sân đồng ý nên không ra `confirmed` như bước 3). Rồi bấm nút xác nhận trong hộp (nút ghi **Đặt sân**, kèm giá). Trang đơn hiện mã đơn dạng `SN` kèm số. Ghi lại mã này.
 3. Trong Workbench:
 
    ```sql
@@ -229,6 +229,8 @@ Bài tập thêm: **thấy "hủy" khác "xóa"** với đơn đặt sân.
    SELECT id, code, status, cancelled_by, cancelled_at, cancel_reason FROM bookings ORDER BY id DESC LIMIT 1;
    ```
    Kết quả: `status` là `confirmed`.
+
+   Trang đơn lúc này có thể hiện chữ **"Đang giữ sân · chuyển khoản trước …"** hoặc **"Chưa chuyển khoản"**: bạn không làm sai. Hệ thống lưu hai chuyện ở hai cột khác nhau: `status` là đơn đã có sân chưa (`confirmed` = sân đã giữ cho bạn), còn `payment_status` là tiền đã về chưa (`unpaid` = chưa chuyển khoản). Muốn thấy cả hai: `SELECT status, payment_status, pay_method FROM bookings ORDER BY id DESC LIMIT 1;` ra `confirmed`, `unpaid`, `transfer`. Không chuyển khoản trong hạn thì đơn mới hết hạn.
 4. Trên trang đơn bấm **Hủy đặt sân**, gõ lý do `Bận việc`, bấm **Hủy đặt sân** trong hộp xác nhận.
 5. Chạy lại câu SELECT ở bước 3. **Kết quả mong đợi:** **vẫn còn dòng đó**, nhưng `status` là `cancelled`, `cancelled_by` là `customer`, `cancel_reason` là `Bận việc`. Xem lịch sử và ô giờ:
 
@@ -301,11 +303,27 @@ Push lên GitHub chỉ chạy khi bạn **được mời làm cộng tác viên*
 
 Chưa tick được ô 2 hoặc 4 trước hôm thi: báo người phụ trách, và chuẩn bị đường dự phòng (đã đủ để cho thầy xem Git chạy).
 
-Một lần, để `git pull` chạy đúng cách trong bài này:
+Một lần, để `git pull` chạy đúng cách trong bài này (cài đặt này vô hại, để lại cũng được; muốn trả lại thì xem "Hoàn tác bài (e)"):
 
 ```
 git config pull.rebase false
 ```
+
+### Bắt đầu sạch: kiểm trước khi tập (làm cả lần đầu)
+
+Tập lần hai (hoặc tập bài này sau khi đã làm bước 6 của `docs/KICH-BAN-DEMO.md`) mà chưa dọn lần trước thì sẽ vấp, vì cả hai dùng chung tên nhánh `tap-an` và kho dự phòng. Chạy ba lệnh xem còn sót gì:
+
+```
+git branch --list "tap-*"
+git ls-remote --heads origin "tap-*"
+git remote
+```
+- Không thấy nhánh `tap-...` của bạn trong hai lệnh đầu, và `git remote` chỉ có `origin`: máy sạch, qua e1.
+- Còn sót: làm các bước 2, 3, 4 của mục "Hoàn tác bài (e)" ở cuối bài rồi chạy lại ba lệnh. Báo lỗi kiểu "not found" hay "No such remote" khi xóa thứ vốn không có là bình thường.
+- Nhánh `tap-...` trên GitHub **không phải của bạn** (tên giống nhưng người khác tạo): đừng xóa, đổi tên của bạn (xem quy ước tên ở đầu bài).
+- Có thư mục ggo-push-thu.git cạnh dự án từ lần trước: xóa nó (bước 4 ở Hoàn tác) trước khi dựng lại.
+
+Nếu bỏ qua bước này, các lỗi sẽ gặp: `fatal: a branch named 'tap-an' already exists` (nhánh cũ còn trên máy), `error: remote thu already exists` (remote cũ), và `rejected ... tip of your current branch is behind` khi push (nhánh cùng tên trên GitHub hoặc kho dự phòng đã có commit cũ). Cả ba đều giải bằng cách dọn như trên rồi làm lại.
 
 ### e1. Nhánh
 
@@ -408,7 +426,7 @@ Pull Request (PR) là yêu cầu "xin gộp nhánh này vào nhánh kia" để n
 
 Thấy chữ kiểu "This branch has conflicts that must be resolved" trên PR: đó là PR của bạn xung đột với `main` (không phải lỗi máy bạn). Với PR tập, cứ đóng.
 
-Muốn tập xung đột **ngay trên PR** mà vẫn không đụng `main`: mở một PR thứ hai từ `tap-an-b` vào `tap-an` sau khi làm e5 nhưng chưa pull (lúc hai nhánh đang sửa cùng dòng). Chưa kiểm được trên GitHub thật, nên đây chỉ là gợi ý thêm, không bắt buộc. Bài e5 ở trên đã đủ cho phần xung đột.
+Muốn thấy xung đột **ngay trên PR** mà vẫn không đụng `main`: làm e5 đến hết lệnh `git push origin tap-an-b`, nhưng **trước lệnh `git pull origin tap-an-b`** hãy chạy thêm `git push origin tap-an` (để GitHub có cả màu đỏ của A lẫn màu xanh của B). Rồi mở PR mới: nhánh nhận là `tap-an`, nhánh so là `tap-an-b`. Trang PR nên báo hai nhánh xung đột. Đóng PR đó (không gộp), rồi làm tiếp e5 từ lệnh pull. Phần này chưa kiểm được trên GitHub thật, chỉ là gợi ý thêm, không bắt buộc: bài e5 ở trên đã đủ cho phần xung đột.
 
 ### Đường dự phòng: mất mạng, hoặc chưa có quyền
 
@@ -425,23 +443,29 @@ git ls-remote thu
 ### Hoàn tác bài (e)
 
 1. **Đóng PR tập** (nếu đã mở) trên GitHub, như bước 5 ở trên.
-2. **Xóa nhánh trên GitHub:**
+2. **Xóa nhánh trên GitHub:** xóa **từng nhánh một** (xóa hai nhánh trong một lệnh thì nhánh nào không có sẽ làm hỏng cả lệnh):
    ```
-   git push origin --delete tap-an tap-an-b
+   git push origin --delete tap-an
+   git push origin --delete tap-an-b
    git ls-remote --heads origin "tap-*"
    ```
-   Lệnh thứ hai không còn dòng nào của bạn là xong. (Sau khi đóng PR, trang PR cũng có thể hiện nút xóa nhánh; dùng được thay cho lệnh này.) Chưa push `tap-an-b` thì GitHub báo không có nhánh đó; bỏ qua cũng được.
-3. **Xóa nhánh trên máy.** Quay về nhánh đang đứng trước bài này rồi xóa. Nhánh tập có commit nên Git chỉ xóa được khi bạn ép bằng `-D`:
+   Lệnh cuối không còn dòng nào của bạn là xong. Chưa push `tap-an-b` thì lệnh xóa nó báo `remote ref does not exist`: bỏ qua. (Sau khi đóng PR, trang PR cũng có thể hiện nút xóa nhánh; dùng được thay cho lệnh này.)
+3. **Xóa nhánh trên máy.** Trước hết xem có sửa dở chưa commit không, vì sửa dở sẽ chặn việc đổi nhánh (Git báo `Aborting`):
+   ```
+   git status --short
+   ```
+   Nếu hiện ` M css/app.css`: `git checkout -- css/app.css` (bỏ sửa dở). Rồi quay về nhánh đang đứng trước bài này và xóa nhánh tập; nhánh tập có commit nên Git chỉ xóa được khi bạn ép bằng `-D`:
    ```
    git switch main
    git branch -D tap-an tap-an-b
    ```
-   (Nếu trước bài bạn không đứng ở `main`, thay `main` bằng nhánh đó; `git branch --show-current` ở e1 đã cho biết.)
+   (Nếu trước bài bạn không đứng ở `main`, thay `main` bằng nhánh đó; `git branch --show-current` ở e1 đã cho biết.) Nhánh nào không có thì Git báo `not found` và vẫn xóa nhánh còn lại.
 4. **Nếu đã dùng đường dự phòng:**
    ```
    git remote remove thu
    ```
    rồi xóa thư mục ggo-push-thu.git cạnh dự án (Explorer/Finder; Mac: `rm -rf ../ggo-push-thu.git`; Windows PowerShell: `Remove-Item -Recurse -Force ..\ggo-push-thu.git`).
+5. **Trả lại cài đặt pull (tùy chọn):** `git config --unset pull.rebase`. Để lại cũng không sao: nó chỉ làm `git pull` gộp như bài đã tả.
 
 Kiểm: `git status` sạch, `git branch` không còn nhánh tap-..., tệp css/app.css dòng 14 lại là `#d9f23d` và dòng 15 là `#e6f77a`.
 

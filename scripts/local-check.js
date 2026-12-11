@@ -16,9 +16,10 @@ function portFree(host, port) {
     srv.listen(port, host);
   });
 }
+// Chỉ chạy khi cổng đã bận. Máy yếu hoặc web đang bận trả lời chậm vài giây vẫn là web GGO, nên chờ rộng tay; chương trình khác trả lời nhanh nên ca thường không chậm thêm.
 async function isGgo(port) {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/api/meta`, { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/meta`, { signal: AbortSignal.timeout(6000) });
     return r.ok;
   } catch { return false; }
 }

@@ -59,7 +59,13 @@ FROM blocks ORDER BY id DESC LIMIT 3;
 ```
 
 **Nói:** "Dòng trên cùng là khóa giờ em vừa tạo: `reason` là lý do em gõ, `start_at`/`end_at` là giờ bị khóa, `court_id` là sân con."
-Muốn thêm: `SELECT court_id, start_at, block_id FROM slot_claims ORDER BY start_at DESC LIMIT 3;` (mỗi ô giờ bị khóa là một dòng trong `slot_claims`; đây là chỗ chống đặt trùng).
+Muốn thêm: nhìn số `id` ở dòng trên cùng của kết quả trên (ví dụ 57), rồi chạy câu dưới, **đổi 57 thành số của bạn**:
+
+```sql
+SELECT court_id, start_at, block_id FROM slot_claims WHERE block_id = 57 ORDER BY start_at;
+```
+
+**Nói:** "Mỗi ô giờ bị khóa là một dòng trong `slot_claims`, cột `block_id` trỏ về đúng khóa giờ này. Đặt sân cũng ghi vào bảng này, và mỗi sân một giờ chỉ có đúng một dòng nên không đặt trùng được." Số dòng ra bằng số ô giờ trong khoảng đã chặn.
 
 ### 3b. Sửa: đổi phần giới thiệu sân
 
@@ -84,7 +90,7 @@ Bấm lại ⚡ trong Workbench để chạy lại câu SQL sau mỗi thao tác.
 
 ### 4c. Cho thầy xem: dòng đã biến mất
 
-Chạy lại câu SELECT ở 4a: dòng khóa giờ **không còn** (và `slot_claims` cũng hết dòng của nó).
+Chạy lại câu SELECT ở 4a: dòng khóa giờ **không còn**. Chạy lại câu `slot_claims` với đúng số `id` cũ: **không ra dòng nào** (các dòng chiếm ô giờ bị xóa theo).
 
 **Nói:** "Ở bước này web xóa thật khỏi MySQL."
 
@@ -118,6 +124,8 @@ Làm bằng font: dòng 50 (`css/app.css:50`), thêm chữ Georgia và dấu ph�
 **Nói:** "Em làm trên một nhánh riêng tên `tap-` cộng tên em để không ảnh hưởng nhánh chính, rồi commit và push nhánh đó lên GitHub."
 
 Điều kiện: bạn đã được mời làm cộng tác viên, đã nhận lời mời và đã push thử nhánh tập một lần trước hôm thi (danh sách kiểm ở đầu bài (e) trong `docs/BAI-TAP-DUOT.md`). Chưa làm thì xem "Đường dự phòng" cuối bước này.
+
+Từng tập bài Git (hoặc demo) rồi mà chưa dọn: chạy mục "Bắt đầu sạch" của bài (e) trước, không thì Git báo nhánh hoặc remote đã tồn tại.
 
 **Bấm** (terminal ở VS Code, đang đứng trong thư mục dự án, đã sửa `css/app.css` ở bước 5; thay `an` bằng tên của bạn, viết thường, không dấu):
 

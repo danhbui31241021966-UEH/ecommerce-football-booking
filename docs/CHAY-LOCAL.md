@@ -39,7 +39,7 @@ Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.loca
 
 | Gặp | Cách sửa |
 |---|---|
-| Cổng 3000 đang bận | Có thể web đang chạy ở terminal khác: đóng terminal đó (hoặc `Ctrl + C`). Hoặc đổi `PORT=3001` trong `.env` rồi mở http://localhost:3001. `npm run check` cho biết web GGO hay chương trình khác đang chiếm. |
+| Cổng 3000 đang bận | Có thể web đang chạy ở terminal khác: đóng terminal đó (hoặc `Ctrl + C`). Hoặc đổi `PORT=3001` trong `.env` rồi mở http://localhost:3001. `npm run check` cho biết web GGO hay chương trình khác đang chiếm. Máy chậm hoặc web đang bận có thể trả lời lâu: `check` chờ tới 6 giây rồi mới kết luận; nếu vẫn báo "chương trình khác" mà bạn biết web đang chạy, mở http://localhost:3000 xem có ra trang GGO không rồi chạy `npm run check` lại. |
 | Không nối được MySQL | MySQL chưa bật (bước 2 ở trên). Nếu vừa khởi động lại máy thì cũng phải bật lại. |
 | `Cannot find module ...` sau khi kéo code mới (`git pull`) | Chạy `npm install` rồi `npm start` lại. |
 | Muốn dữ liệu sạch như ban đầu | `npm run db:reset`, gõ `XOA`. |
@@ -49,7 +49,7 @@ Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.loca
 
 ## Cài đặt lần đầu
 
-Dự kiến **15 đến 20 phút** (phần lớn là chờ tải). Mỗi bước có cách kiểm tra. Chỗ có `[ẢNH: ...]` là nơi chèn ảnh chụp màn hình.
+Dự kiến **15 đến 20 phút** (phần lớn là chờ tải). Mỗi bước có cách kiểm tra. Chỗ có `[ẢNH SẼ BỔ SUNG: ...]` là ảnh chụp màn hình chưa có sẵn (sẽ thêm sau khi chụp trên máy Windows và Mac thật); chưa có ảnh thì cứ làm theo chữ mô tả ngay trên đó, đủ để làm đúng, không phải lỗi hiển thị.
 
 ### Bước 1. Cài phần mềm
 
@@ -62,7 +62,7 @@ Cài theo thứ tự, chọn mặc định ("Next" hết) trừ chỗ có ghi ch
 | MySQL Community + MySQL Workbench | https://dev.mysql.com/downloads/installer/ (Windows), https://dev.mysql.com/downloads/mysql/ (Mac) | Nên chọn **8.4 LTS** hoặc **8.0**. Bản **9.7** cũng đã chạy thử được. Bản khác chưa thử: `npm run setup`/`check` sẽ báo "chưa được thử" nhưng thường vẫn chạy. Bản 5.7 và **MariaDB** (kể cả của XAMPP) **không dùng được**.  Khi cài hỏi mật khẩu cho tài khoản **root**: đặt một mật khẩu dễ nhớ và **ghi lại**, lát nữa dùng. Kiểu xác thực chọn mặc định ("Use Strong Password Encryption"). Windows: giữ tên dịch vụ **MySQL80** và bật "Start the MySQL Server at System Startup". |
 | Git | https://git-scm.com (Mac: gõ `git --version` trong Terminal, máy tự đề nghị cài) | |
 
-[ẢNH: màn hình đặt mật khẩu root khi cài MySQL]
+[ẢNH SẼ BỔ SUNG: màn hình đặt mật khẩu root khi cài MySQL]
 
 **Kiểm tra:** mở VS Code, mở terminal (**Terminal > New Terminal**) và gõ:
 
@@ -110,7 +110,7 @@ Lệnh hỏi lần lượt (bấm Enter để lấy giá trị trong ngoặc):
 
 Rồi nó tự tạo tệp `.env` (kèm khóa phiên ngẫu nhiên), tạo bảng, nạp dữ liệu mẫu. **Kiểm tra:** cuối cùng có dòng dạng `Xong: <số> tài khoản, <số> sân, <số> lịch đặt mẫu` (các số do máy đếm lại trong database; lịch đặt mẫu dựng theo ngày nên số này có thể khác giữa các lần và các máy, không phải lỗi) và phần "Bước tiếp theo". `npm run check` sẽ in đúng các số đó. Mất vài giây trên máy thật.
 
-[ẢNH: kết quả `npm run setup` thành công]
+[ẢNH SẼ BỔ SUNG: kết quả `npm run setup` thành công]
 
 Sai mật khẩu thì lệnh báo rõ và cho nhập lại (tối đa 3 lần), chưa ghi gì vào `.env`. Lệnh này **an toàn khi chạy lại**: nếu database đã có dữ liệu, nó giữ nguyên và nói rõ; `.env` đã có thì không ghi đè.
 
