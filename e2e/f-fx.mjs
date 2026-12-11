@@ -3,6 +3,8 @@ import { start, step, save, loginAs, api, U, W, logs, anchor, mockNow, dayPlus, 
 const { b, c, p } = await start();
 const must = (x, m) => { if (!x) throw new Error(m); };
 const pseudo = (sel, prop) => p.evaluate(([s, pr]) => { const el = document.querySelector(s); return el ? getComputedStyle(el, '::before')[pr] : null; }, [sel, prop]);
+// Đọc kiểu của ::before chỉ sau khi css đã áp (khung giữ chỗ là flex): đọc sớm thì thấy 'none' vì css chưa tải, nhất là qua mạng thật.
+const cssReady = () => p.waitForFunction(() => getComputedStyle(document.querySelector('#root .loading')).display === 'flex', null, { timeout: 8000 });
 const cheerCount = () => p.locator('[data-cheer]').count();
 let day, confirmedId;
 const book = async (venueId, afterHm) => {
@@ -18,7 +20,7 @@ await step(p, 'fx', '01-loading-ball', async () => {
   // Giữ chân script của trang để thấy khung giữ chỗ "Đang tải…".
   await p.route('**/js/booking.js', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue().catch(() => {}); });
   await p.goto(`${U}/booking?id=1`, { waitUntil: 'commit' });
-  await p.waitForSelector('#root .loading');
+  await p.waitForSelector('#root .loading'); await cssReady();
   must(await pseudo('#root .loading', 'animationName') === 'ball-roll', 'bóng không lăn: ' + await pseudo('#root .loading', 'animationName'));
   await p.unroute('**/js/booking.js');
   return 'bóng lăn';
@@ -61,7 +63,7 @@ await step(p, 'fx', '06-reduced-motion-all-off', async () => {
   await loginAs(p, 'khach2@datsan.local');
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.route('**/js/booking.js', async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue().catch(() => {}); });
-  await p.goto(`${U}/booking?id=1`, { waitUntil: 'commit' }); await p.waitForSelector('#root .loading');
+  await p.goto(`${U}/booking?id=1`, { waitUntil: 'commit' }); await p.waitForSelector('#root .loading'); await cssReady();
   must(await pseudo('#root .loading', 'animationName') === 'none', 'bóng vẫn lăn khi giảm chuyển động');
   must(/Đang tải/.test(await p.locator('#root .loading').innerText()), 'mất chữ Đang tải');
   await p.unroute('**/js/booking.js');
