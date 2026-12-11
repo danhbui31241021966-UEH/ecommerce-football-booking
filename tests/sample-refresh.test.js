@@ -171,7 +171,7 @@ test('đơn Trả tại sân của khách mẫu ở sân mẫu: qua giờ đá k
     const login = async (identifier) => { const a = app.agent(); assert.equal((await a.post('/api/auth/login', { identifier, password: 'Matkhau@123' })).status, 200); return a; };
     const customer = await login('khach1@datsan.local');
     const sched = (await customer.get(`/api/venues/1/schedule?date=${day}`)).body;
-    const free = sched.courts.flatMap((c) => c.slots.filter((s) => s.status === 'available').map((s) => ({ courtId: c.id, start: s.start }))).find((s) => s.start >= '09:00');
+    const free = sched.courts.flatMap((c) => c.slots.filter((s) => s.status === 'available').map((s) => ({ courtId: c.id, start: s.start }))).find((s) => s.start >= '19:00' && s.start <= '21:00');
     assert.ok(free, 'sân 1 còn giờ trống ngày mai');
     const made = await customer.post('/api/bookings', { courtId: free.courtId, date: day, start: free.start, payMethod: 'venue' });
     assert.equal(made.status, 201, made.text);
