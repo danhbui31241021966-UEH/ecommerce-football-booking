@@ -18,11 +18,11 @@ Hai nơi là **hai database tách biệt**: bạn thêm/sửa/xoá ở Local th�
 ## 2. Thư mục nào làm gì
 
 ```
-ggo-work-fe/
+ggo/            (tên thư mục sau khi clone; bạn có thể đặt tên khác)
 ├── *.html        Các trang (index.html, login.html, product-detail.html, owner-settings.html…)
 ├── css/app.css   Màu, font, giao diện chung (biến màu/font ở đầu file)
 ├── js/           Code chạy trong trình duyệt (giao diện, gọi server)
-│   ├── api.js        Chỗ DUY NHẤT trình duyệt gọi server (mỗi việc là một hàm: api.login, api.createBooking…)
+│   ├── api.js        Chỗ DUY NHẤT trình duyệt gọi server (mỗi việc là một hàm của đối tượng api: login, createBooking…)
 │   ├── api-mock.js   Dữ liệu giả cho prototype (không dùng khi chạy npm start)
 │   └── owner/        Các trang của chủ sân
 ├── src/          Server (Express, Node.js)
@@ -42,7 +42,7 @@ ggo-work-fe/
 ├── tests/        Kiểm thử tự động của server (`npm test`)
 ├── e2e/          Kiểm thử mở trình duyệt thật (không cần cho buổi demo)
 ├── docs/         Tài liệu
-└── .env          Cấu hình bí mật CỦA BẠN (tự tạo từ .env.example, KHÔNG đưa lên GitHub)
+└── .env          Cấu hình bí mật CỦA BẠN (do `npm run setup` tự tạo, KHÔNG đưa lên GitHub; `.env.example` chỉ là bản mẫu)
 ```
 
 ## 3. Luồng dữ liệu: giao diện → server → database
@@ -78,7 +78,7 @@ Ví dụ **đặt sân**:
 | Dữ liệu lưu bảng nào? | `db/schema.sql` (`CREATE TABLE users`, `venues`, `courts`, `bookings`) |
 | Kết nối DB ở đâu? | `src/db.js` (nối MySQL), `src/config.js` + `.env` (địa chỉ, tên, mật khẩu DB) |
 | Giao diện gọi server thế nào? | `js/api.js` (`transport`) |
-| Đổi màu, font? | đầu `css/app.css` (biến `--…`) |
+| Đổi màu, font? | đầu `css/app.css` (biến `--lime-400`, `--font-body`) |
 | Quyền chủ sân/khách/admin? | `src/middleware/auth.js` (`requireRole`) |
 | Luật giữ chỗ 15 phút… | `src/rules.js` |
 
@@ -86,9 +86,9 @@ Ví dụ **đặt sân**:
 
 - Chạy thật có MySQL: `npm install`, `npm run setup` (tự tạo `.env`, database, bảng và dữ liệu mẫu), `npm run check` (kiểm từng mục), `npm start`, mở `http://localhost:3000`. Từng bước, cả Windows và Mac: xem `docs/CHAY-LOCAL.md`. Nạp lại dữ liệu mẫu (xóa dữ liệu trên máy): `npm run db:reset`.
 - **Không** dùng `npm run prototype` để demo dữ liệu vào MySQL (đó là bản giả trong trình duyệt).
-- Tài khoản mẫu và mật khẩu mẫu hiện ngay trên trang đăng nhập khi chạy `npm start`.
+- Trang đăng nhập (chạy `npm start`) có khung "Tài khoản demo dùng chung, mật khẩu Matkhau@123" với hai nút bấm nhanh: **Khách hàng** (khach1@datsan.local) và **Chủ sân** (chusan2@datsan.local). Tài khoản **quản trị** không có nút (cố ý không lộ ra web): gõ tay `admin@datsan.local` với cùng mật khẩu; các tài khoản này nằm trong `mock/users.json`.
 - Đọc dòng vừa đổi trong MySQL Workbench: xem `docs/BAI-TAP-DUOT.md` bài (c).
 
-## 6. Chỗ nối sang tài liệu khác (để người gộp khớp lại)
+## 6. Các tài liệu liên quan
 
 `docs/CHAY-LOCAL.md` (cách cài và chạy: `npm run setup`, `npm run check`, `npm run db:reset`) — phần chạy Local; `docs/KICH-BAN-DEMO.md` (kịch bản demo), `docs/BAI-TAP-DUOT.md` (tập các việc thầy bắt làm), `docs/HOI-DAP.md` — cùng bộ tài liệu này.

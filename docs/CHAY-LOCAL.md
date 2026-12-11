@@ -33,7 +33,7 @@ Ba lệnh dùng xuyên suốt (đều chạy trong terminal ở thư mục dự 
 
 Dừng web: bấm `Ctrl + C` trong terminal đang chạy.
 
-Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.local`, chủ sân `chusan1@datsan.local`, quản trị `admin@datsan.local`. **Chỉ đúng ở bản Local trên máy bạn.** Web thật đang chạy trên mạng dùng tài khoản và mật khẩu khác; đừng thử các tài khoản này ở đó.
+Tài khoản demo (mật khẩu chung `Matkhau@123`): khách `khach1@datsan.local`, chủ sân `chusan1@datsan.local`, quản trị `admin@datsan.local`. (Trang đăng nhập có hai nút bấm nhanh, Khách hàng và Chủ sân; nút Chủ sân đăng nhập bằng `chusan2@datsan.local`, nút không có cho quản trị.) **Chỉ đúng ở bản Local trên máy bạn.** Web thật đang chạy trên mạng dùng tài khoản và mật khẩu khác; đừng thử các tài khoản này ở đó.
 
 ### Sửa nhanh
 
@@ -130,6 +130,8 @@ npm start
 ![Trang chủ khi chưa đăng nhập](anh-chay-local/01-trang-chu.jpg)
 
 ![Sau khi đăng nhập khách: thanh trên có "Lịch đặt của tôi" và chữ cái tên bạn](anh-chay-local/02-sau-dang-nhap.jpg)
+
+![Trang đăng nhập: khung "Tài khoản demo dùng chung" có hai nút Khách hàng và Chủ sân](anh-chay-local/04-trang-dang-nhap.jpg)
 
 Xong. Lần sau chỉ cần phần **Khởi động khi thầy gọi** ở đầu tài liệu.
 

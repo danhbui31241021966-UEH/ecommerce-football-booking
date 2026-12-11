@@ -20,7 +20,7 @@ Người dùng nhập số điện thoại hoặc email và mật khẩu; server
 Mở: `src/routes/auth.js` (`/login`), `src/app.js` (khối `session({`), `js/auth-page.js`.
 
 **5. Giao diện gọi server bằng cách nào?**
-Mọi trang đều gọi qua một file là `js/api.js`: mỗi việc là một hàm (`api.login`, `api.createBooking`…), bên trong dùng `fetch` gửi tới địa chỉ `/api/...` của server. Server trả JSON, giao diện vẽ lại.
+Mọi trang đều gọi qua một file là `js/api.js`: mỗi việc là một hàm (các hàm `login`, `createBooking`… của đối tượng api), bên trong dùng `fetch` gửi tới địa chỉ `/api/...` của server. Server trả JSON, giao diện vẽ lại.
 Mở: `js/api.js` (hàm `transport`).
 
 **6. Bảng nào lưu đơn đặt sân?**
@@ -60,7 +60,7 @@ Bản prototype/bản tĩnh chạy không cần server hay MySQL, dùng dữ li�
 Mở: `js/mode.js`, `js/api.js` (hằng `MODE`), `src/app.js` (đoạn `/js/mode.js`).
 
 **15. Dữ liệu mẫu ở đâu ra, tài khoản demo là gì?**
-Lệnh `npm run setup` (lần đầu) hoặc `npm run db:reset` (nạp lại, xóa dữ liệu trên máy) nạp sân, tài khoản và đơn mẫu vào MySQL; bên trong chúng nạp mẫu bằng cùng đoạn mã với `npm run db:seed`. Mật khẩu của tài khoản mẫu là mật khẩu công khai, hiện ngay trên trang đăng nhập (chạy `npm start`), không phải bí mật.
+Lệnh `npm run setup` (lần đầu) hoặc `npm run db:reset` (nạp lại, xóa dữ liệu trên máy) nạp sân, tài khoản và đơn mẫu vào MySQL; bên trong chúng nạp mẫu bằng cùng đoạn mã với `npm run db:seed`. Mật khẩu của tài khoản mẫu là mật khẩu công khai (Matkhau@123), không phải bí mật. Trang đăng nhập (chạy `npm start`) có khung "Tài khoản demo dùng chung, mật khẩu Matkhau@123" với hai nút bấm nhanh: **Khách hàng** (khach1@datsan.local) và **Chủ sân** (chusan2@datsan.local). Tài khoản **quản trị** không có nút (cố ý không lộ ra web): gõ tay `admin@datsan.local` với cùng mật khẩu; các tài khoản này nằm trong `mock/users.json`.
 Mở: `scripts/db-seed.js`, `src/seed/`, `mock/users.json`.
 
 **16. Luật giữ chỗ 15 phút nằm ở đâu?**

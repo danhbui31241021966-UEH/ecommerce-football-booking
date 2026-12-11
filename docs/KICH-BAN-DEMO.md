@@ -34,7 +34,7 @@ Vì sao chọn: màn này làm được ở **mọi ngày giờ** (dùng ngày m
 ## 2. Đăng nhập
 
 **Nói:** "Em đăng nhập bằng tài khoản chủ sân. Mật khẩu được băm bằng bcrypt và lưu trong bảng `users`, không lưu mật khẩu thật."
-**Bấm:** nút **Đăng nhập** góc phải trên > email `chusan1@datsan.local`, mật khẩu `Matkhau@123` > Đăng nhập. (Tài khoản mẫu cũng hiện ngay trên trang đăng nhập.)
+**Bấm:** nút **Đăng nhập** góc phải trên > email `chusan1@datsan.local`, mật khẩu `Matkhau@123` > Đăng nhập. (Trang đăng nhập có nút bấm nhanh **Chủ sân**, nhưng nút đó là tài khoản chusan2; kịch bản này viết theo chusan1 nên hãy gõ tay như trên.)
 
 ## 3. Thêm, sửa, xóa
 

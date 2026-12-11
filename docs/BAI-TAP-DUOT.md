@@ -284,10 +284,10 @@ git config pull.rebase false
 
 ```
 git branch --show-current
-git switch -c tap-ban-a
+git switch -c tap-demo
 git branch
 ```
-Dòng đầu cho biết bạn đang ở nhánh nào (nhớ tên). Nhánh mới `tap-ban-a` hiện với dấu `*`.
+Dòng đầu cho biết bạn đang ở nhánh nào (nhớ tên). Nhánh mới `tap-demo` hiện với dấu `*`.
 
 ### e2. Sửa, xem, commit
 
@@ -307,32 +307,32 @@ git log --oneline -3
 ```
 git init --bare ../ggo-push-thu.git
 git remote add thu ../ggo-push-thu.git
-git push -u thu tap-ban-a
+git push -u thu tap-demo
 git ls-remote thu
 ```
-`git ls-remote thu` hiện một dòng có chữ refs/heads/tap-ban-a: nhánh đã lên kho thử.
+`git ls-remote thu` hiện một dòng có chữ refs/heads/tap-demo: nhánh đã lên kho thử.
 
 ### e4. Pull: bạn cùng nhóm đẩy thêm, bạn kéo về
 
-Giả lập "bạn B" bằng một thư mục thứ hai (lệnh `git clone` có thể in cảnh báo `remote HEAD refers to nonexistent ref`: bình thường, vì kho thử mới chỉ có nhánh `tap-ban-a`):
+Giả lập "bạn B" bằng một thư mục thứ hai (lệnh `git clone` có thể in cảnh báo `remote HEAD refers to nonexistent ref`: bình thường, vì kho thử mới chỉ có nhánh `tap-demo`):
 
 ```
 git clone ../ggo-push-thu.git ../ggo-ban-b
 cd ../ggo-ban-b
-git switch tap-ban-a
+git switch tap-demo
 ```
 Trong thư mục ggo-ban-b, mở `css/app.css`, dòng 15 (`--lime-300: #e6f77a;`), đổi mã màu thành #ffd199, lưu, rồi:
 
 ```
 git add css/app.css
 git commit -m "Ban B doi mau nhat"
-git push origin tap-ban-a
+git push origin tap-demo
 cd ../ggo
 ```
 (Dòng cuối: quay về thư mục dự án của bạn; thay `ggo` bằng tên thư mục thật của dự án.) Giờ ở thư mục dự án:
 
 ```
-git pull thu tap-ban-a
+git pull thu tap-demo
 git log --oneline -3
 ```
 **Kết quả mong đợi:** chữ Fast-forward (hoặc Updating ...), `css/app.css` đổi 1 dòng; `git log` có commit "Ban B doi mau nhat" ở trên cùng. Mở `css/app.css` thấy dòng 15 đã đổi.
@@ -341,12 +341,12 @@ git log --oneline -3
 
 Ở thư mục dự án (bạn A), đổi dòng 14 thành `--lime-400: #ff4d4d;`, rồi `git add css/app.css` và `git commit -m "A doi mau do"` (chưa push).
 
-Sang thư mục bạn B: `cd ../ggo-ban-b`, `git pull origin tap-ban-a`, rồi đổi **cũng dòng 14** thành `--lime-400: #2f80ed;`, `git add css/app.css`, `git commit -m "B doi mau xanh"`, `git push origin tap-ban-a`, rồi `cd ../ggo`.
+Sang thư mục bạn B: `cd ../ggo-ban-b`, `git pull origin tap-demo`, rồi đổi **cũng dòng 14** thành `--lime-400: #2f80ed;`, `git add css/app.css`, `git commit -m "B doi mau xanh"`, `git push origin tap-demo`, rồi `cd ../ggo`.
 
 Bạn A kéo về:
 
 ```
-git pull thu tap-ban-a
+git pull thu tap-demo
 ```
 **Kết quả mong đợi:** `CONFLICT (content): Merge conflict in css/app.css` và `Automatic merge failed; fix conflicts and then commit the result.` Không phải hỏng: Git không biết giữ màu nào nên hỏi bạn.
 
@@ -365,7 +365,7 @@ Giải quyết:
 3. ```
    git add css/app.css
    git commit -m "Gop mau: giu mau cua B"
-   git push thu tap-ban-a
+   git push thu tap-demo
    ```
 **Kết quả mong đợi:** `git status` sạch; `git log --oneline -5` có commit gộp. Muốn hủy giữa chừng, trước khi commit: `git merge --abort` (về trạng thái trước lúc pull).
 
@@ -375,10 +375,10 @@ Giải quyết:
 
 ```
 git switch -
-git branch -D tap-ban-a
+git branch -D tap-demo
 git remote remove thu
 ```
-Rồi xóa hai thư mục bên cạnh dự án: ggo-ban-b và ggo-push-thu.git (Explorer/Finder; hoặc Mac: `rm -rf ../ggo-ban-b ../ggo-push-thu.git`; Windows PowerShell: `Remove-Item -Recurse -Force ..\ggo-ban-b, ..\ggo-push-thu.git`). `git switch -` đưa bạn về nhánh đang đứng trước bài này. Kiểm: `git status` sạch, `git branch` không còn nhánh tap-ban-a, `css/app.css` dòng 14 lại là `#d9f23d`.
+Rồi xóa hai thư mục bên cạnh dự án: ggo-ban-b và ggo-push-thu.git (Explorer/Finder; hoặc Mac: `rm -rf ../ggo-ban-b ../ggo-push-thu.git`; Windows PowerShell: `Remove-Item -Recurse -Force ..\ggo-ban-b, ..\ggo-push-thu.git`). `git switch -` đưa bạn về nhánh đang đứng trước bài này. Kiểm: `git status` sạch, `git branch` không còn nhánh tap-demo, `css/app.css` dòng 14 lại là `#d9f23d`.
 
 ### Phần chờ chốt: đẩy lên GitHub thật và Pull Request
 
