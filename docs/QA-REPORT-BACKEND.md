@@ -452,3 +452,25 @@ Sau khi DB được khởi tạo lại lúc 12:50 (các dòng trên đã mất),
 | Tác dụng phụ | Thông báo cho `chusan1`, `chusan2`, `khach1`, `khach2`; dòng nhật ký admin | |
 
 Hộp thư dùng một lần chứa đúng 5 thư (mục 9 và mục 13). Mật khẩu admin, cookie phiên và link xác nhận không nằm trong báo cáo, script hay ảnh.
+
+## 16. Sau khi mở web thật
+
+Kiểm thẳng trên `https://ggo.srv1741374.hstgr.cloud` ngày 09/12/2026, 15:23–15:25, image `ggo-api:118f5d0` (đọc bằng `vps.sh status` lúc 15:25), DB khởi tạo lại lúc 15:19. Chỉ đọc: không đặt đơn, không đăng ký, không gửi thư, không chạy e2e. Lệnh ghi duy nhất là các lệnh phải bị từ chối (sửa sân kèm trường ngân hàng với đúng giá trị đang có; lệnh sai vai trên id không tồn tại). Script: `qa/be/prod-check.py`, kết quả 63 lệnh kiểm.
+
+| Việc | Kết quả |
+|---|---|
+| Người dùng | 418 (1 admin, 2 chủ sân, 415 khách), không ai bị khóa |
+| Đơn theo trạng thái | Tổng 7305: đã đá 5616, đã có sân 1089, chờ đồng ý 7, bùng 108, hủy 396, hết hạn 84, đang ghép kèo 3, từ chối 1, đã pass 1. Hôm nay: đã có sân 189, đã đá 36, chờ 1, hủy 3, hết hạn 0 |
+| Đơn chờ đồng ý | `chusan1` 3, `chusan2` 4. Không đơn chờ nào đã qua giờ bắt đầu |
+| `khach1` | 14 đơn, 4 sắp tới, trong đó đã trả SN01110 (21:00 hôm đó); 8 đơn đã đá |
+| Chuông | `khach1` 5 chưa đọc, `chusan1` 5, `chusan2` 2. Cả ba danh sách mới nhất trước (B23) |
+| B25 | Hết. Thông báo id 8 giờ là của `chusan1`, trỏ đơn 1098 của chính họ; id 6 là của `chusan2`, trỏ đơn 8 của chính họ. Rà toàn bộ thông báo có gắn đơn của hai chủ sân (9 và 1): không cái nào trỏ sai chủ |
+| B01 | Đạt. `chusan2` sân 2 và `chusan1` sân 1: gửi lại ba trường ngân hàng, hoặc chỉ số tài khoản, đều 403 với câu giải thích; đọc lại không đổi. `bankLocked` là true ở cả 40 sân. `khach1` đổi email (giá trị không hợp lệ, không thể gửi thư): 403 |
+| Phân quyền (chỉ lệnh bị từ chối) | Đạt. Chưa đăng nhập: 10 route kín 401; ghi không token 403. Khách vào route chủ sân và admin: 403; đọc đơn của khách khác: 404. Chủ sân đọc đơn và lịch sân của chủ kia: 403; lọc theo sân của chủ kia: 0 đơn; vào route admin và route khách: 403. Admin vào route chủ sân và khách: 403. Admin với mật khẩu mẫu: 401 |
+| Header | HSTS `max-age=31536000; includeSubDomains`, `X-Frame-Options: DENY`, `nosniff`, CSP `script-src 'self'`, `Referrer-Policy: no-referrer`; không lộ `X-Powered-By`, `Server`. Cookie phiên `HttpOnly; Secure; SameSite=Lax`, hạn 7 ngày |
+| Đường phải 404 | `/mock/users.json`, `/mock/venues.json`, `/styleguide`, `/styleguide.html`, `/.env`, `/.git/config`, `/package.json`, `/api/dev/*`, `/src/…`, `/docs/…`, `/qa/…`, `/e2e/…`: 404 cả 13 |
+| Giao diện (agent-browser headless, một phiên, đã đóng) | Trang chủ, Tìm sân, Đăng nhập ở 390 và 1440: không tràn ngang, không ảnh vỡ. Trang đăng nhập có khối "Tài khoản demo dùng chung, mật khẩu Matkhau@123" với đúng hai nút Khách hàng, Chủ sân. `chusan2` (đăng nhập demo, chỉ xem, đã đăng xuất): màn Hôm nay ghi "4 việc cần làm · 8 giờ đá hôm nay", có thẻ chờ đồng ý kèm đồng hồ và nhãn uy tín. Ảnh `docs/qa/be/web-*.png` |
+
+Ghi chú: `GET /api/auth/email` khi chưa đăng nhập trả 200 với `{"email":null,…}`. Script lần đầu mong 401 nên báo lệch; mã nguồn cho thấy đó là thiết kế (trả trạng thái rỗng, không lộ gì), script đã được sửa kỳ vọng.
+
+Không kiểm ở lượt này: các luồng ghi (đặt, hủy, nhận tiền), thư (ggo-mail đã dừng), e2e. Kết quả là ảnh chụp lúc 15:23–15:25 ngày 09/12; số liệu sau đó thay đổi theo người dùng thật.
