@@ -89,7 +89,7 @@ async function cancelBooking(user, id, reason, by, refundBank) {
     } else {
       await notify(tx, b.userId, `Lịch đặt ${b.code} đã bị ${by === 'owner' ? 'chủ sân' : 'quản trị viên'} hủy${why ? `: ${why}` : '.'}${refundAmount ? ` Bạn sẽ được trả lại ${money(refundAmount)}.` : ''}`, { bookingId: id, link: link(id) });
     }
-    mailNotice(tx, b, 'booking_cancelled', refundAmount ? { refund: refundAmount } : {});
+    mailNotice(tx, b, 'booking_cancelled', refundAmount ? { refund: refundAmount } : {}, by);
     await offerSlot(tx, b.courtId, b.startAt);
   });
 }
@@ -137,7 +137,7 @@ async function rejectBooking(user, id, reason) {
     await setStatus(tx, id, 'rejected', { expires_at: null, cancel_reason: text });
     await addHistory(tx, id, 'reject', { from: 'pending', to: 'rejected', actor: actorOf(user), note: text });
     await notify(tx, b.userId, `Chủ sân từ chối lịch đặt ${b.code}: ${text}`, { bookingId: id, link: link(id) });
-    mailNotice(tx, b, 'booking_cancelled');
+    mailNotice(tx, b, 'booking_cancelled', {}, 'rejected');
     await offerSlot(tx, b.courtId, b.startAt);
   });
 }

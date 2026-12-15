@@ -58,7 +58,7 @@ function verifyEmail({ url }) {
   });
 }
 
-// detail (tuỳ chọn) chỉ do server nhà đọc từ DB và truyền vào: { venueName, courtName, address, payMethod: 'transfer'|'venue' }.
+// detail (tuỳ chọn) chỉ do server nhà đọc từ DB và truyền vào: { venueName, courtName, address, payMethod: 'transfer'|'venue', cause: 'customer'|'owner'|'admin'|'rejected' (chỉ thư hủy) }.
 // Đường HTTP của ggo-mail không bao giờ truyền detail, nên chữ tự do của chủ sân/khách không đi qua dữ liệu client.
 function booking(type, d, url, detail = {}) {
   const place = [];
@@ -79,12 +79,28 @@ function booking(type, d, url, detail = {}) {
     });
   }
   if (type === 'booking_paid') {
-    return render({ subject: `Đã thanh toán ${d.bookingCode}`, kicker: 'Đã thanh toán', title: 'Thanh toán thành công', intro: 'Xin chào,', facts: [...base, ['Đã thanh toán', vnd(d.amount), true]], url, buttonLabel: 'Xem đặt sân' });
+    const atVenue = detail.payMethod === 'venue';
+    return render({
+      subject: `Đã thanh toán ${d.bookingCode}`, kicker: 'Đã thanh toán', title: 'Thanh toán thành công',
+      intro: atVenue ? 'Chủ sân đã nhận tiền mặt của bạn tại sân.' : 'Chủ sân đã nhận được tiền chuyển khoản của bạn.',
+      facts: [...base, ['Đã thanh toán', vnd(d.amount), true]], note: ['Cảm ơn bạn, hẹn gặp ở sân.'], url, buttonLabel: 'Xem đặt sân',
+    });
   }
+  // cause (do server đặt, một trong bốn giá trị cố định) cho biết ai hủy; không có thì dùng lời trung tính.
+  const CAUSE = {
+    customer: ['Bạn đã hủy đặt sân', 'Bạn đã hủy đặt sân này.'],
+    owner: ['Chủ sân đã hủy đặt sân', 'Chủ sân đã hủy đặt sân này. Xin lỗi bạn vì sự bất tiện.'],
+    admin: ['Quản trị viên đã hủy đặt sân', 'Quản trị viên GGO đã hủy đặt sân này.'],
+    rejected: ['Chủ sân không nhận đơn', 'Chủ sân không nhận đơn đặt sân này.'],
+  };
+  const [kicker, intro] = CAUSE[detail.cause] || ['Đã hủy', 'Đặt sân này đã bị hủy.'];
+  const note = d.refund !== undefined
+    ? [`Bạn sẽ được hoàn lại ${vnd(d.refund)}. Xem trạng thái hoàn tiền trong trang đặt sân.`]
+    : ['Đơn này không có khoản nào cần hoàn lại.'];
   return render({
-    subject: `Đã hủy đặt sân ${d.bookingCode}`, kicker: 'Đã hủy', title: 'Đặt sân đã bị hủy', intro: 'Xin chào,',
+    subject: `Đã hủy đặt sân ${d.bookingCode}`, kicker, title: 'Đặt sân đã bị hủy', intro,
     facts: [...base, ['Số tiền', vnd(d.amount)], ...(d.refund !== undefined ? [['Hoàn lại', vnd(d.refund), true]] : [])],
-    url, buttonLabel: 'Xem đặt sân',
+    note, url, buttonLabel: 'Xem đặt sân',
   });
 }
 

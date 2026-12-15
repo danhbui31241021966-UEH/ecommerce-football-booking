@@ -4,8 +4,8 @@
 const { db } = require('../db');
 const mail = require('../mail/embedded');
 
-/** b: { id, code, startAt 'YYYY-MM-DD HH:MM:SS', price, userId }. extra: { deadline: 'HH:MM' } | { refund: số tiền }. */
-function mailNotice(tx, b, type, extra = {}) {
+/** b: { id, code, startAt 'YYYY-MM-DD HH:MM:SS', price, userId }. extra: { deadline: 'HH:MM' } | { refund: số tiền }. cause: ai hủy ('customer'|'owner'|'admin'|'rejected'), chỉ cho thư hủy. */
+function mailNotice(tx, b, type, extra = {}, cause) {
   if (b.userId == null) return; // lịch chủ sân thêm tay: không có tài khoản
   tx.afterCommit(async () => {
     const svc = mail.current();
@@ -20,7 +20,7 @@ function mailNotice(tx, b, type, extra = {}) {
       amount: Math.max(0, Math.min(100000000, Math.round(Number(b.price)))),
       link: `/booking.html?id=${b.id}`,
       ...extra,
-    }, d || undefined);
+    }, d ? { ...d, ...(cause ? { cause } : {}) } : undefined);
   });
 }
 
