@@ -6,7 +6,8 @@ const when = (s) => { const [d, t] = s.split('T'); const [y, m, day] = d.split('
 
 // Khung thư kiểu GGO: nền tối, chữ lime, bảng + CSS inline (Gmail/Outlook). Màu đặt bằng cả bgcolor lẫn style để chế độ tối tự đổi của Gmail vẫn đọc được.
 const FONT = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
-const LIME = '#d9f23d'; const INK = '#0f120c'; const CARD = '#1b2014'; const MUTED = '#a9b095'; const TEXT = '#f6f4ee';
+// Mã màu lấy từ css/app.css: --lime-400 (dòng 14), --lime-100 (16), --bg (19), --surface (20), --line (22), --text (25), --muted (27), --pitch-950 (7), --on-dark (28), --r-lg (76).
+const LIME = '#d9f23d'; const LIME_BG = '#f5fbd0'; const INK = '#0d0e0b'; const BG = '#f6f4ee'; const CARD = '#fffefa'; const LINE = '#dedacd'; const TEXT = '#15150f'; const MUTED = '#5d5d51'; const ON_DARK = '#f6f4ee';
 
 function btn(url, label) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${LIME}" style="background:${LIME};border-radius:8px"><a href="${esc(url)}" style="display:inline-block;padding:14px 28px;font:800 15px ${FONT};color:${INK};text-decoration:none;text-transform:uppercase;letter-spacing:.5px">${esc(label)}</a></td></tr></table>`;
@@ -14,19 +15,19 @@ function btn(url, label) {
 
 // facts: [[nhãn, giá trị, nổi bật?]]. Nhãn và giá trị đều được escape.
 function factTable(facts) {
-  const rows = facts.map(([k, v, big]) => `<tr><td style="padding:9px 0;border-top:1px solid #2c3321;font:600 12px ${FONT};color:${MUTED};text-transform:uppercase;letter-spacing:.6px;width:36%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-top:1px solid #2c3321;font:${big ? `800 20px` : `600 15px`} ${FONT};color:${big ? LIME : TEXT};vertical-align:top;word-break:break-word">${esc(v)}</td></tr>`).join('');
+  const rows = facts.map(([k, v, big]) => `<tr><td style="padding:9px 0;border-top:1px solid ${LINE};font:600 12px ${FONT};color:${MUTED};text-transform:uppercase;letter-spacing:.6px;width:36%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-top:1px solid ${LINE};font:${big ? `800 20px` : `600 15px`} ${FONT};color:${TEXT};vertical-align:top;word-break:break-word">${big ? `<span style="background:${LIME};padding:2px 8px;border-radius:4px">${esc(v)}</span>` : esc(v)}</td></tr>`).join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>`;
 }
 
 function layout({ kicker, title, intro, facts, note, button, preheader }) {
-  const noteHtml = note ? `<tr><td style="padding:16px 18px;background:#262d1a;border-left:3px solid ${LIME};border-radius:6px;font:400 14px/1.5 ${FONT};color:${TEXT}">${note.map((n) => esc(n)).join('<br>')}</td></tr><tr><td style="height:18px;line-height:18px;font-size:0">&nbsp;</td></tr>` : '';
+  const noteHtml = note ? `<tr><td bgcolor="${LIME_BG}" style="padding:14px 16px;background:${LIME_BG};border-left:3px solid ${LIME};border-radius:8px;font:400 14px/1.5 ${FONT};color:${TEXT}">${note.map((n) => esc(n)).join('<br>')}</td></tr><tr><td style="height:18px;line-height:18px;font-size:0">&nbsp;</td></tr>` : '';
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"><title>${esc(title)}</title></head>`
-    + `<body style="margin:0;padding:0;background:${INK}" bgcolor="${INK}"><div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;color:${INK}">${esc(preheader || title)}</div>`
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK}"><tr><td align="center" style="padding:24px 12px">`
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">`
-    + `<tr><td style="padding:0 0 16px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${LIME}" style="background:${LIME};border-radius:6px;padding:6px 12px;font:900 22px ${FONT};letter-spacing:1px;color:${INK}">GGO</td><td style="padding-left:12px;font:700 11px ${FONT};letter-spacing:1.5px;color:${MUTED};text-transform:uppercase">Đặt sân bóng mini</td></tr></table></td></tr>`
-    + `<tr><td bgcolor="${CARD}" style="background:${CARD};border-radius:12px;padding:28px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">`
-    + `<tr><td style="font:800 12px ${FONT};letter-spacing:1.5px;color:${LIME};text-transform:uppercase;padding-bottom:8px">${esc(kicker)}</td></tr>`
+    + `<body style="margin:0;padding:0;background:${BG}" bgcolor="${BG}"><div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;color:${BG}">${esc(preheader || title)}</div>`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BG}" style="background:${BG}"><tr><td align="center" style="padding:0 0 24px">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK}"><tr><td align="center" style="padding:14px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px"><tr><td bgcolor="${LIME}" style="background:${LIME};border-radius:6px;padding:5px 11px;font:900 20px ${FONT};letter-spacing:1px;color:${INK};width:1%">GGO</td><td style="padding-left:12px;font:700 11px ${FONT};letter-spacing:1.5px;color:${ON_DARK};text-transform:uppercase">Đặt sân bóng mini</td></tr></table></td></tr></table>`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:20px 12px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">`
+    + `<tr><td bgcolor="${CARD}" style="background:${CARD};border:1px solid ${LINE};border-radius:8px;padding:28px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">`
+    + `<tr><td style="font:800 12px ${FONT};letter-spacing:1.5px;color:${MUTED};text-transform:uppercase;padding-bottom:8px">${esc(kicker)}</td></tr>`
     + `<tr><td style="font:900 28px/1.15 ${FONT};color:${TEXT};text-transform:uppercase;padding-bottom:14px">${esc(title)}</td></tr>`
     + (intro ? `<tr><td style="font:400 15px/1.55 ${FONT};color:${TEXT};padding-bottom:18px">${esc(intro)}</td></tr>` : '')
     + (facts ? `<tr><td style="padding-bottom:20px">${factTable(facts)}</td></tr>` : '')
