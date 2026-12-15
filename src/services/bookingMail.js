@@ -12,13 +12,15 @@ function mailNotice(tx, b, type, extra = {}) {
     if (!svc) return;
     const u = await db.one('SELECT email, email_verified_at FROM users WHERE id = ?', [b.userId]);
     if (!u?.email || !u.emailVerifiedAt) return;
+    // Chi tiết sân lấy từ DB tại đây (không từ client); chữ của chủ sân/khách chỉ vào thư qua đường trong tiến trình này.
+    const d = await db.one('SELECT v.name AS venueName, v.address, c.name AS courtName, b.pay_method AS payMethod FROM bookings b JOIN venues v ON v.id = b.venue_id JOIN courts c ON c.id = b.court_id WHERE b.id = ?', [b.id]);
     svc.notice(type, u.email, {
       bookingCode: b.code,
       startAt: String(b.startAt).slice(0, 16).replace(' ', 'T'),
       amount: Math.max(0, Math.min(100000000, Math.round(Number(b.price)))),
       link: `/booking.html?id=${b.id}`,
       ...extra,
-    });
+    }, d || undefined);
   });
 }
 
