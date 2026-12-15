@@ -81,13 +81,14 @@ function createMailService({ config, transport, now = Date.now, log = () => {} }
   }
 
   // Thông báo: không chờ, không ném. Đầy hàng đợi hoặc hết giới hạn thì bỏ thư (thông báo trong web vẫn có).
-  function notice(type, to, rawData) {
+  // detail: chỉ nơi gọi trong tiến trình (đọc từ DB) được truyền; đường HTTP của ggo-mail không có tham số này.
+  function notice(type, to, rawData, detail) {
     try {
       const d = notifyData(type, rawData);
       const addr = parseEmail(to);
       if (!d.ok || !addr) { log('notice_skipped invalid_data'); return; }
       reserve([{ limiter: rcptNotifyHour, key: rcptKey(addr) }, { limiter: rcptNotifyDay, key: rcptKey(addr) }], dailyNotify);
-      enqueue({ to: addr, ...templates.booking(type, d.data, `${config.publicOrigin}${d.data.link}`) });
+      enqueue({ to: addr, ...templates.booking(type, d.data, `${config.publicOrigin}${d.data.link}`, detail) });
     } catch (e) { if (!(e instanceof MailError)) log('notice_failed'); }
   }
 

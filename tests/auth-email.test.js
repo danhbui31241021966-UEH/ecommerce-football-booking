@@ -163,7 +163,7 @@ async function verified() {
   return { ...u, a };
 }
 
-test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email đã xác nhận, nội dung chỉ mã đơn, giờ, tiền, hạn, hoàn và link', async () => {
+test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email đã xác nhận, nội dung có mã đơn, giờ, tiền, hạn, hoàn, link và tên sân từ DB, không có tên khách', async () => {
   const unverified = await newUser(); const ua = await login(unverified.email);
   assert.equal((await book(ua, venue, '09:00')).status, 201);
   await new Promise((r) => setTimeout(r, 300));
@@ -176,7 +176,7 @@ test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email
   assert.equal(sent[0].to, c.email);
   assert.match(sent[0].subject, new RegExp(r.body.code));
   assert.match(sent[0].text, /\/booking\.html\?id=\d+/);
-  assert.ok(!sent[0].text.includes('Sân thử'), 'không có chữ tự do như tên sân');
+  assert.ok(sent[0].text.includes('Sân thử'), 'tên sân lấy từ DB phía server có trong thư');
   const ow = await login(owner.email);
   assert.equal((await ow.post(`/api/owner/bookings/${r.body.id}/paid`, {})).status, 200);
   assert.ok(await waitFor(() => sent.length === 2));
@@ -184,13 +184,13 @@ test('thư thông báo: giữ chỗ, đã nhận tiền, hủy chỉ tới email
   assert.equal((await c.a.post(`/api/bookings/${r.body.id}/cancel`, { reason: 'bận', refundBank: REFUND })).status, 200);
   assert.ok(await waitFor(() => sent.length === 3));
   assert.match(sent[2].subject, /Đã hủy/);
-  // Mọi loại thư đặt sân mang đủ mã đơn, giờ đá, số tiền và link tới trang đơn (không tên sân hay tên khách).
+  // Mọi loại thư đặt sân mang đủ mã đơn, giờ đá, số tiền và link tới trang đơn (tên sân từ DB, không có tên khách).
   for (const m of sent.slice(0, 3)) {
     assert.match(m.text, new RegExp(`Mã đặt sân: ${r.body.code}`), m.subject);
     assert.match(m.text, /Giờ đá: \d\d:\d\d ngày \d\d\/\d\d\/\d{4}/, m.subject);
     assert.match(m.text, /(Số tiền|Đã thanh toán): [\d.]+đ/, m.subject);
     assert.match(m.text, new RegExp(`/booking\\.html\\?id=${r.body.id}`), m.subject);
-    assert.ok(!m.text.includes('Sân thử') && !m.text.includes(c.email) && !/Nguyễn|Khách/.test(m.text), 'thư không có tên: ' + m.subject);
+    assert.ok(m.text.includes('Sân thử') && !m.text.includes(c.email) && !/Nguyễn|Khách/.test(m.text), 'thư không có tên: ' + m.subject);
   }
   assert.match(sent[2].text, /Hoàn lại: [\d.]+đ/);
 });
