@@ -108,8 +108,9 @@ export function rememberVenue(id) {
 export function venueSelect(el, venues, id, onChange) {
   el.innerHTML = venues.map((v) => `<option value="${v.id}" ${v.id === id ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
   el.onchange = () => {
-    rememberVenue(Number(el.value));
     onChange(Number(el.value));
+    // Trang cài đặt có thể trả lại sân cũ nếu chủ sân hủy chuyển khi chưa lưu.
+    rememberVenue(Number(el.value));
   };
 }
 

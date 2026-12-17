@@ -35,7 +35,7 @@ export function attachListbox(input, { getItems, onPick, selectedValue = () => n
     const items = getItems();
     if (mode === 'free' && !input.value.trim()) return [];
     if (!typed) return items;
-    const q = fold(input.value).trim();
+    const q = fold(input.value).trim().replace(/\s+/g, ' ');
     return q ? items.filter((it) => fold(`${it.label} ${it.search ?? it.sub ?? ''}`).includes(q)) : items;
   };
 
@@ -142,7 +142,11 @@ export function attachListbox(input, { getItems, onPick, selectedValue = () => n
     typed = false;
     input.value = mode === 'free' ? it.label : restore();
     onPick(it);
-    if (mode === 'select') input.value = restore();
+    if (mode === 'select') {
+      input.value = restore();
+      // Gõ tiếp để tìm sân khác ngay cả khi ô vẫn giữ focus sau khi chọn.
+      if (document.activeElement === input) input.select();
+    }
   }
 
   input.addEventListener('input', () => { typed = true; setOpen(true); paint(); place(); });
