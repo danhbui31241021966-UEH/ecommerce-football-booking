@@ -271,7 +271,7 @@ async function newVenue() {
 }
 
 function fillTools() {
-  $('#tools').innerHTML = `<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue"></select><button class="btn btn-sm" type="button" id="add-venue">Thêm sân mới</button>`;
+  $('#tools').innerHTML = `<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue" data-combobox></select><button class="btn btn-sm" type="button" id="add-venue">Thêm sân mới</button>`;
   venueSelect($('#venue'), venues, venueId, (id) => {
     if (dirty.size && !confirm('Có thay đổi chưa lưu. Chuyển sang sân khác và bỏ thay đổi?')) {
       $('#venue').value = venueId;

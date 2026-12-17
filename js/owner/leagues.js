@@ -68,7 +68,7 @@ if (await initPage()) {
       content.innerHTML = '<div class="empty"><p>Bạn chưa có sân nào.</p><a class="btn btn-primary" href="/owner-settings.html">Thêm sân</a></div>';
     } else {
       mountViewSwitch('leagues');
-      $('#tools').innerHTML = '<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue"></select>';
+      $('#tools').innerHTML = '<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue" data-combobox></select>';
       venueSelect($('#venue'), venues, venueId, (id) => {
         venueId = id;
         load();

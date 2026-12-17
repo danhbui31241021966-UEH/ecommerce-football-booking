@@ -286,7 +286,7 @@ if (await initPage()) {
       content.innerHTML = '<div class="empty"><p>Bạn chưa có sân nào.</p><a class="btn btn-primary" href="/owner-settings.html">Thêm sân</a></div>';
     } else {
       mountViewSwitch('grid');
-      $('#tools').innerHTML = `<button type="button" class="btn btn-lime" id="add-booking">+ Thêm lịch đặt</button><label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue"></select>`;
+      $('#tools').innerHTML = `<button type="button" class="btn btn-lime" id="add-booking">+ Thêm lịch đặt</button><label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue" data-combobox></select>`;
       $('#add-booking').addEventListener('click', (e) => guard(e.currentTarget, async () => {
         const added = await openAddBooking({ venues, venueId, date });
         if (added) {

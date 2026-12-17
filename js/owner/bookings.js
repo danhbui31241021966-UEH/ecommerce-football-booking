@@ -171,7 +171,7 @@ if (await initPage()) {
         if (b && b.venueId !== venueId && venues.some((v) => v.id === b.venueId)) { venueId = b.venueId; rememberVenue(venueId); }
       }
       mountViewSwitch('list');
-      $('#tools').innerHTML = `<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue"></select>`;
+      $('#tools').innerHTML = `<label class="sr-only" for="venue">Sân của bạn</label><select class="select" id="venue" data-combobox></select>`;
       venueSelect($('#venue'), venues, venueId, (id) => {
         venueId = id;
         load();

@@ -5,6 +5,7 @@ import { icon } from '/js/ui/icons.js';
 import { teamSlotHref } from '/js/ui/match.js';
 import { hoursFor, nearestHour, settleChoice } from '/js/ui/hours.js';
 import { leagueCard } from '/js/ui/league-ui.js';
+import { attachListbox } from '/js/ui/combobox.js';
 import { addDays, dateOf, hmToMin, minToHm, money, moneyShort, relativeDayLabel, timeOf } from '/js/ui/format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -181,6 +182,24 @@ function startHeroSlides() {
   addEventListener('pagehide', () => clearInterval(timer));
 }
 
+// Gõ tên (không cần dấu) hoặc địa chỉ sân để tới thẳng trang chi tiết. Danh sách sân lấy một lần từ GET /api/venues.
+async function venueJump() {
+  const input = $('venue-jump');
+  let venues = [];
+  try {
+    venues = (await api.venues({})).venues;
+  } catch {
+    return; // ô vẫn tắt: đây chỉ là lối tắt, form tìm bên trên vẫn dùng được
+  }
+  input.disabled = false;
+  attachListbox(input, {
+    mode: 'free',
+    emptyText: 'Không thấy sân nào khớp',
+    getItems: () => venues.map((v) => ({ value: v.id, label: v.name, sub: [v.address, v.district].filter(Boolean).join(', ') })),
+    onPick: (it) => { location.href = `/product-detail.html?id=${it.value}`; },
+  });
+}
+
 async function main() {
   mountShell();
   decorate();
@@ -227,4 +246,5 @@ async function homeLeagues() {
   }
 }
 startHeroSlides();
+venueJump();
 main().then(homeLeagues);

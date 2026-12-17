@@ -5,6 +5,7 @@ import { icon, brandMark } from './icons.js';
 import { api, MODE } from '/js/api.js';
 import { DEV_TOOLS } from '/js/mode.js';
 import '/js/cart.js';
+import '/js/ui/combobox.js'; // ô chọn có <select data-combobox> tự thành ô có tìm kiếm
 
 // main: luôn hiện trên thanh. more: gom vào mục "Thêm" (trên điện thoại hiện thẳng dưới nhãn "Thêm", không cần bấm thêm).
 const MORE = (requestHref) => [
