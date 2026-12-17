@@ -200,13 +200,19 @@ const hash32 = (s) => {
 /** Số ngẫu nhiên tất định trong [0,1) theo khóa: cùng ngày dựng thì cùng kết quả. */
 const rand01 = (key) => hash32(key) / 4294967296;
 
+// Trộn bit thêm một lượt: khóa gần giống nhau (cùng sân, lượt liền nhau) vẫn ra số khác hẳn nhau, để điểm các sân không dồn về số tròn.
+const mix01 = (key) => {
+  let h = hash32(key);
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
 /** Kế hoạch đánh giá của một sân: cùng công thức với src/seed/reviews.js (số lượt, số sao, nhận xét). */
 function reviewPlan(venueId, spec) {
   const count = rand01(`rv|${venueId}`) < 0.15 ? 0 : 1 + Math.floor(rand01(`rvn|${venueId}`) ** 1.6 * 10);
-  const quality = 2.9 + rand01(`rvq|${venueId}`) * 2.0;
+  const quality = 3.3 + mix01(`rvq|${venueId}`) * 1.7;
   const out = [];
   for (let i = 0; i < count; i += 1) {
-    const stars = Math.max(1, Math.min(5, Math.round(quality + (rand01(`rvs|${venueId}|${i}`) - 0.5) * 3.2)));
+    const stars = Math.max(1, Math.min(5, Math.round(quality + (mix01(`rvs|${venueId}|${i}`) - 0.5) * 2.6)));
     const pool = spec.comments[String(stars)];
     out.push({ stars, comment: rand01(`rvc|${venueId}|${i}`) < spec.commentShare ? pool[(hash32(`rvt|${venueId}`) + i) % pool.length] : '', ageHours: 6 + (hash32(`rva|${venueId}|${i}`) % 480) });
   }
