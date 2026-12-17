@@ -2,11 +2,12 @@ const express = require('express');
 const { db } = require('../db');
 const { badRequest, notFound } = require('../utils/errors');
 const { isDate, isHm, hmToMin } = require('../lib/time');
-const { loadVenues, loadVenue } = require('../services/venueStore');
+const { loadVenues, loadVenue, ratings, saveRating } = require('../services/venueStore');
 const { scheduleOf } = require('../services/schedule');
 const { venueLeagues } = require('../services/leagueOps');
 const { toVenue, toVenueDetail, venueMatches, availableForVenues } = require('../services/venueDto');
 
+const { requireRole } = require('../middleware/auth');
 const router = express.Router();
 
 const checkDate = (date) => {
@@ -54,6 +55,17 @@ const venueOr404 = async (id) => {
   if (!v) throw notFound('Không tìm thấy sân');
   return v;
 };
+
+router.get('/ratings', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').json(await ratings(req.user?.id));
+});
+
+router.post('/:id/ratings', requireRole('customer'), async (req, res) => {
+  const stars = req.body?.stars;
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw badRequest('Chọn từ 1 đến 5 sao');
+  const v = await venueOr404(req.params.id);
+  res.json(await saveRating(v.id, req.user.id, stars));
+});
 
 router.get('/:id', async (req, res) => {
   const v = await venueOr404(req.params.id);

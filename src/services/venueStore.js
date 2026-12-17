@@ -84,4 +84,23 @@ async function loadCourt(courtId, { activeOnly = true, conn = db } = {}) {
   return { venue, court };
 }
 
-module.exports = { loadVenues, loadVenue, loadCourt, normalizeVenue, normalizeCourt };
+async function ratings(userId, venueId = null) {
+  const rows = await db.query(`
+    SELECT r.venue_id, AVG(r.stars) AS score, COUNT(*) AS votes,
+           MAX(CASE WHEN r.user_id = ? THEN r.stars END) AS mine
+    FROM venue_ratings r JOIN venues v ON v.id = r.venue_id
+    WHERE v.is_active = 1 AND (? IS NULL OR r.venue_id = ?)
+    GROUP BY r.venue_id
+    ORDER BY score DESC, votes DESC, r.venue_id`, [userId ?? null, venueId, venueId]);
+  return rows.map((r) => ({ ...r, score: Number(r.score) }));
+}
+
+async function saveRating(venueId, userId, stars) {
+  await db.query(
+    'INSERT INTO venue_ratings (venue_id, user_id, stars) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stars = ?',
+    [venueId, userId, stars, stars],
+  );
+  return (await ratings(userId, venueId))[0];
+}
+
+module.exports = { ratings, saveRating, loadVenues, loadVenue, loadCourt, normalizeVenue, normalizeCourt };

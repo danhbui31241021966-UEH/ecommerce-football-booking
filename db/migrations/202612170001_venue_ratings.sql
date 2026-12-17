@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS venue_ratings (
+  venue_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  stars TINYINT UNSIGNED NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  PRIMARY KEY (venue_id, user_id),
+  FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
