@@ -17,6 +17,7 @@
 -- Danh sách chờ (R9) KHÔNG chiếm ô: ô còn trống, chỉ có `waitlist.status = 'offered'` + hạn để chặn người khác ở tầng code.
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS venue_ratings;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS sample_runs;
 DROP TABLE IF EXISTS bank_transactions;
@@ -526,3 +527,12 @@ CREATE TABLE bank_transactions (
 
 -- Các bảng khác tham chiếu bookings/blocks/courts có sẵn: bookings.offer_id/match_id/transfer_from_booking_id và
 -- blocks.league_id/league_match_id đã có cột để nối.
+
+CREATE TABLE IF NOT EXISTS venue_ratings (
+  venue_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  stars TINYINT UNSIGNED NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  PRIMARY KEY (venue_id, user_id),
+  FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
