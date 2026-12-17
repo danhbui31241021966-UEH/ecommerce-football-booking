@@ -59,6 +59,7 @@ test('chỉ thiếu bước cuối: chỉ áp bước đó', async () => {
 
 test('bảng đánh giá sân: DB cũ chưa có thì được tạo; áp lại trên DB đã có đánh giá không mất dòng nào', async () => {
   const reviews = async () => Number((await conn.query('SELECT COUNT(*) AS c FROM venue_reviews'))[0][0].c);
+  await require('../src/seed').resetDemo({ reviews: true });
   const total = await reviews();
   assert.ok(total > 0, 'dữ liệu mẫu có đánh giá');
   await conn.query("DELETE FROM schema_migrations WHERE name LIKE '%venue_reviews%'");

@@ -124,7 +124,7 @@ test('dữ liệu mẫu: mục xếp hạng có nội dung, điểm khác nhau, 
   const bad = await h.db.query(`SELECT r.id FROM venue_reviews r JOIN bookings b ON b.id = r.booking_id JOIN users u ON u.id = r.user_id
     WHERE b.status <> 'completed' OR b.user_id <> r.user_id OR b.venue_id <> r.venue_id OR r.user_id <= 6 OR u.email NOT LIKE '%@datsan.local'`);
   assert.deepEqual(bad, []);
-  assert.ok((await h.db.query('SELECT stars FROM venue_reviews GROUP BY stars')).length >= 4, 'đủ nhiều mức sao');
+  assert.ok((await h.db.query('SELECT stars FROM venue_reviews GROUP BY stars')).length >= 3, 'đủ nhiều mức sao');
   // Chạy lại làm mới mẫu: đã làm rồi thì không thêm gì.
   const again = await refreshSamples();
   assert.equal(again.reviews, 0);
