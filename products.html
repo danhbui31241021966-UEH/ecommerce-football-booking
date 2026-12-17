@@ -38,7 +38,7 @@
         <button type="button" class="filter-toggle" id="f-toggle" aria-expanded="false" aria-controls="filters">
           <span class="filter-now" id="f-now">Đang tải…</span><span class="filter-change" id="f-change">Đổi</span>
         </button>
-        <label class="filter-field venue-sort"><span class="filter-label">Sắp xếp</span><select class="select" id="f-sort"><option value="">Ưu tiên giờ có thể đặt</option><option value="asc">Giá tăng dần</option><option value="desc">Giá giảm dần</option></select></label>
+        <label class="filter-field venue-sort"><span class="filter-label">Sắp xếp</span><select class="select" id="f-sort"><option value="">Ưu tiên giờ có thể đặt</option><option value="rating">Đánh giá cao nhất</option><option value="asc">Giá tăng dần</option><option value="desc">Giá giảm dần</option></select></label>
       </div>
 
       <form class="filter-bar" id="filters" aria-label="Bộ lọc sân" hidden>
@@ -50,7 +50,7 @@
           <div class="filter-field"><label class="filter-label" for="f-at">Giờ đá</label>
             <select class="select" id="f-at"></select></div>
           <div class="filter-field"><label class="filter-label" for="f-district">Quận</label>
-            <select class="select" id="f-district"><option value="">Tất cả quận</option></select></div>
+            <select class="select" id="f-district" data-combobox><option value="">Tất cả quận</option></select></div>
           <div class="filter-field type"><span class="filter-label" id="f-type-label">Loại sân</span>
             <div class="segmented" id="f-type" role="group" aria-labelledby="f-type-label">
               <button type="button" data-v="" aria-pressed="true">Tất cả</button>

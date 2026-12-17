@@ -147,8 +147,10 @@ async function load() {
     const count = withSlots.length ? `${withSlots.length} sân còn ${total} giờ trống` : 'Không sân nào còn giờ trống';
     $('summary').textContent = movedOn && state.date === addDays(today, 1) ? `Hôm nay đã hết giờ đá, đang xem ngày mai · ${count}` : count;
     const byPrice = (a, b) => (state.sort === 'asc' ? 1 : -1) * (a.v.minPrice - b.v.minPrice) || a.v.name.localeCompare(b.v.name, 'vi');
+    const byRating = (a, b) => (b.v.ratingAverage || 0) - (a.v.ratingAverage || 0) || (b.v.ratingCount || 0) - (a.v.ratingCount || 0) || a.v.name.localeCompare(b.v.name, 'vi');
+    const sorter = state.sort === 'rating' ? byRating : byPrice;
     const ordered = state.sort
-      ? [...withSlots.slice().sort(byPrice), ...without.slice().sort(byPrice)]
+      ? [...withSlots.slice().sort(sorter), ...without.slice().sort(sorter)]
       : [...withSlots, ...without];
     $('results').innerHTML = ordered.map((x, i) => card(x.v, i, x.pills)).join('');
     $('empty').hidden = withSlots.length > 0 || rows.length > 0;
