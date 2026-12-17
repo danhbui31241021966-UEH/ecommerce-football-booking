@@ -2,6 +2,7 @@
 import { api } from '/js/api.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
 import { $, countdown, decorate, esc, payMethodBadge, payStateBadges, redirectToLogin, statusBadge, truncatedText } from '/js/ui/page.js';
+import { reviewFormHtml } from '/js/ui/rating.js';
 import { matchLabel, refundText, stakeText } from '/js/ui/match.js';
 import { dayLabel, mmss, money, secondsLeft, timeOf, vnToMs } from '/js/ui/format.js';
 
@@ -28,6 +29,7 @@ function bookingCard(b) {
       <div class="badges">${confirmedLabel ? `<span class="badge badge-confirmed">${confirmedLabel}</span>` : statusBadge(b.status)}${b.status === 'pending' ? payMethodBadge(b) : ''}${b.status === 'confirmed' ? payStateBadges(b) : ''}${['open', 'claimed'].includes(b.transfer?.status) ? '<span class="badge badge-transferred">Đang pass</span>' : ''}${b.acquiredByTransfer ? '<span class="badge badge-pending">Nhận pass</span>' : ''}</div></div>
     ${pending ? `<span class="countdown" data-cd="${esc(b.expiresAt)}"></span>` : ''}
     ${awaitingPay ? `<span class="countdown" data-cd="${esc(b.expiresAt)}" data-pay-by="${esc(b.expiresAt.slice(11, 16))}"></span>` : ''}
+    ${b.status === 'completed' ? (b.review ? `<p class="review-done"><span class="stars" aria-hidden="true">${'★'.repeat(b.review.stars)}<span class="off">${'★'.repeat(5 - b.review.stars)}</span></span> <span class="muted">Bạn đã đánh giá sân này ${b.review.stars} sao. Cảm ơn bạn!</span></p>` : reviewFormHtml(b)) : ''}
     <div class="actions"><a class="btn btn-sm${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && b.payMethod !== 'venue' ? ' btn-lime' : ''}" href="/booking.html?id=${b.id}">${b.status === 'confirmed' && b.paymentStatus === 'unpaid' && b.payMethod !== 'venue' ? 'Xem mã QR chuyển khoản' : 'Xem chi tiết'}</a><span class="muted num" style="font-size:var(--fs-sm)">Mã ${esc(b.code)}</span></div>
   </article>`;
 }
@@ -116,6 +118,23 @@ async function load() {
     $('root').innerHTML = `<div class="card empty"><p><b style="color:var(--text)">Không tải được dữ liệu</b><br>${esc(e.message)}</p></div>`;
   }
 }
+
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('[data-review]');
+  if (!form) return;
+  e.preventDefault();
+  const stars = Number(new FormData(form).get(`stars-${form.dataset.review}`));
+  const btn = form.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    await api.reviewBooking(Number(form.dataset.review), { stars, comment: form.elements.comment.value });
+    toast('Đã gửi đánh giá. Cảm ơn bạn!');
+    await load();
+  } catch (err) {
+    toast(err.message, { error: true });
+    btn.disabled = false;
+  }
+});
 
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab]');

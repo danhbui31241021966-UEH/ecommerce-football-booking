@@ -3,6 +3,7 @@ import { api, ApiError } from '/js/api.js';
 import '/js/cart.js';
 import { getUser, mountShell, toast } from '/js/ui/shell.js';
 import { $, countdown, decorate, esc, isCustomer, modeTag, policyStepsHtml, redirectToLogin } from '/js/ui/page.js';
+import { ratingHtml } from '/js/ui/rating.js';
 import { addDays, cancelDeadlines, dateOf, dayLabel, hmToMin, mmss, money, moneyShort, relativeDayLabel, secondsLeft, weekdayOf } from '/js/ui/format.js';
 
 const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -92,6 +93,7 @@ function renderTop() {
         <h1 class="h1">${esc(venue.name)}</h1>
         <div class="addr"><span data-icon="pin">${esc(venue.address)}</span>
           ${secureMapsUrl(venue.mapsUrl) ? `<a href="${esc(secureMapsUrl(venue.mapsUrl))}" target="_blank" rel="noopener">Mở Google Maps</a>` : ''}</div>
+        <p class="venue-rating">${ratingHtml(venue)}</p>
         <p><span class="price">${money(venue.minPrice)}</span> <span class="muted">– ${money(venue.maxPrice)} / ${unit} · mở ${venue.openTime}–${venue.closeTime}</span></p>
         ${leagues.length ? `<p class="venue-leagues muted">Giải đang đá ở sân này: ${leagues.map((l) => `<a href="/league.html?id=${l.id}">${esc(l.name)}</a> <span>(sân ${esc(l.fieldType)} người · ${l.status === 'ongoing' ? 'đang đá' : 'sắp đá'})</span>`).join(', ')}</p>` : ''}
       </div>
@@ -449,6 +451,19 @@ function wire() {
   $('confirm-dialog').querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $('confirm-dialog').close()));
 }
 
+/** Nhận xét gần đây của khách đã đá ở sân này; không có lượt nào thì không hiện mục. */
+async function renderReviews() {
+  try {
+    const r = await api.venueReviews(venueId, { limit: 5 });
+    if (!r.items.length) return;
+    const fmt = (t) => `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)}`;
+    $('venue-root').insertAdjacentHTML('beforeend', `<section class="venue-reviews" aria-labelledby="rv-title">
+      <h2 class="h2" id="rv-title">Đánh giá của khách</h2>
+      <p class="rv-summary">${ratingHtml(r)}</p>
+      <ul class="plain-list rv-list">${r.items.map((x) => `<li class="card card-pad"><div class="rv-head"><span class="rating" role="img" aria-label="${x.stars} trên 5 sao"><span class="stars" aria-hidden="true">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></span></span><b>${esc(x.authorName)}</b><span class="muted">${fmt(x.createdAt)}</span></div>${x.comment ? `<p>${esc(x.comment)}</p>` : ''}</li>`).join('')}</ul></section>`);
+  } catch { /* phần phụ: lỗi thì thôi */ }
+}
+
 async function main() {
   await mountShell();
   try {
@@ -458,6 +473,7 @@ async function main() {
     date = wantDate && wantDate >= today && wantDate <= addDays(today, meta.bookingWindowDays - 1) ? wantDate : today;
     if (isCustomer()) reliability = await api.myReliability().catch(() => null);
     renderTop();
+    renderReviews();
     schedule = await api.schedule(venueId, date);
     const want = params.get('slot');
     if (want && date === params.get('date')) {

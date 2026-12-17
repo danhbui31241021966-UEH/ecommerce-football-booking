@@ -3,6 +3,7 @@ import { api } from '/js/api.js';
 import { mountShell, toast } from '/js/ui/shell.js';
 import { hoursFor, nearestHour, settleChoice } from '/js/ui/hours.js';
 import { $, decorate, esc, modeTag } from '/js/ui/page.js';
+import { ratingHtml } from '/js/ui/rating.js';
 import { teamSlotHref, teamSlotLabel } from '/js/ui/match.js';
 import { addDays, dateOf, dayLabel, hmToMin, minToHm, money, moneyShort, relativeDayLabel, weekdayOf } from '/js/ui/format.js';
 
@@ -107,6 +108,7 @@ function card(v, i, allPills) {
       <div class="row" style="gap:8px">${modeTag(v.requiresApproval)}</div>
       <a class="title" href="${detail}">${esc(v.name)}</a>
       <div class="meta"><span data-icon="pin">${esc(v.district)}</span><span>${v.fieldTypes.map((t) => `Sân ${t}`).join(' · ')}</span></div>
+      <div>${ratingHtml(v)}</div>
       <div><span class="price">${money(v.minPrice)}</span> <span class="muted">– ${money(v.maxPrice)} / ${unit}</span></div>
       <p class="slot-row-label">Giờ còn trống · ${relativeDayLabel(state.date, today)}</p>
       ${

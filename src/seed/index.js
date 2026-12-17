@@ -10,6 +10,7 @@ const { seedTransfers } = require('./transfers');
 const { seedRequests } = require('./requests');
 const { seedLeagues } = require('./leagues');
 const { seedHistory } = require('./history');
+const { seedReviews } = require('./reviews');
 const { seedPool } = require('./pool');
 const { keepDemoCustomerBooking } = require('./demoCustomer');
 const { topUpPending } = require('./sampleDesk');
@@ -28,6 +29,7 @@ const SEEDERS = [
   { name: 'desk', run: (tx) => topUpPending(tx), livedOnly: true }, // đơn chờ duyệt ở sân mặc định của chủ sân mẫu
   { name: 'demoCustomer', run: (tx) => keepDemoCustomerBooking(tx), livedOnly: true }, // khach1 có đơn sắp tới đã trả
   { name: 'history', run: seedHistory, livedOnly: true }, // vài tuần lịch sử, chỉ khi khởi tạo production (resetDemo({ lived: true }))
+  { name: 'reviews', run: seedReviews, optIn: 'reviews' }, // đánh giá mẫu của sân + đơn đã đá của khách nền; bản chạy máy và production bật, test/e2e mặc định không (hình dạng seed cũ giữ nguyên). Sau history để dùng đơn đã đá có sẵn
 ];
 
 /** Xóa mọi dữ liệu (giữ cấu trúc, bảng sessions và schema_migrations, đặt lại AUTO_INCREMENT) rồi nạp lại. Trả số liệu của từng seeder. */
@@ -47,6 +49,7 @@ async function resetDemo(opts = {}) {
     const out = {};
     for (const s of SEEDERS) {
       if (s.livedOnly && !opts.lived) continue;
+      if (s.optIn && !opts[s.optIn] && !opts.lived) continue;
       out[s.name] = await s.run(tx, null, opts);
     }
     await settleAfterInit(tx);

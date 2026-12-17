@@ -3741,3 +3741,29 @@ body:has(.booking-bar) { scroll-padding-bottom: 104px; }
   .btn-lime:hover, .btn-primary:hover, .btn-dark:hover { animation: none; }
   .cheer { display: none; }
 }
+
+/* ---------- Đánh giá sân (sao, mục sân đánh giá cao, hộp chấm sao) ---------- */
+.rating { display: inline-flex; align-items: baseline; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text); white-space: nowrap; }
+.rating .stars, .review-done .stars { color: var(--warn-strong); letter-spacing: 1px; }
+.rating .stars .off, .review-done .stars .off { color: var(--line-strong); }
+.rating-none { color: var(--muted); }
+.rating-count { color: var(--muted); }
+.venue-rating { margin: 0; }
+.top-rated { padding-block: var(--sp-12) var(--sp-8); }
+.top-rated-list { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); grid-template-columns: 1fr; counter-reset: tr; }
+@media (min-width: 640px) { .top-rated-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .top-rated-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.top-rated-card .media { display: block; }
+.top-rated-card .tr-rank { position: absolute; top: var(--sp-3); left: var(--sp-3); min-width: 28px; height: 28px; display: grid; place-items: center; background: var(--lime-400); color: var(--pitch-950); font-weight: 700; border-radius: var(--r-sm); }
+.venue-reviews { margin-top: var(--sp-10); display: grid; gap: var(--sp-3); }
+.rv-list { display: grid; gap: var(--sp-3); }
+.rv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.rv-list p { margin: var(--sp-2) 0 0; }
+.review-form { display: grid; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.star-pick { border: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 2px; }
+.star-pick legend { float: left; padding: 0 var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--text-2); line-height: 40px; }
+.star-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-pick label { font-size: 1.75rem; line-height: 1; padding: 6px 4px; color: var(--line-strong); cursor: pointer; border-radius: var(--r-sm); }
+.star-pick input:checked + label, .star-pick label:has(~ input:checked), .star-pick label:hover, .star-pick label:has(~ label:hover) { color: var(--warn-strong); }
+.star-pick input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 1px; }
+.review-done { margin: 0; }

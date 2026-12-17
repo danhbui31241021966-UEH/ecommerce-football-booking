@@ -5,6 +5,7 @@ const { isDate, isHm, hmToMin } = require('../lib/time');
 const { loadVenues, loadVenue } = require('../services/venueStore');
 const { scheduleOf } = require('../services/schedule');
 const { venueLeagues } = require('../services/leagueOps');
+const { ratingsFor, ratingOf, listReviews } = require('../services/reviews');
 const { toVenue, toVenueDetail, venueMatches, availableForVenues } = require('../services/venueDto');
 
 const router = express.Router();
@@ -25,7 +26,8 @@ router.get('/', async (req, res) => {
   if (p.from && !isHm(p.from)) throw badRequest('Giờ không hợp lệ');
   const venues = (await loadVenues()).filter((v) => venueMatches(v, p));
   const avail = date ? await availableForVenues(venues, date, p, req.user) : null;
-  res.json({ date, venues: venues.map((v) => toVenue(v, avail ? { availableSlots: avail.get(v.id) } : {})) });
+  const ratings = await ratingsFor();
+  res.json({ date, venues: venues.map((v) => toVenue(v, { ...ratingOf(ratings, v.id), ...(avail ? { availableSlots: avail.get(v.id) } : {}) })) });
 });
 
 // Tìm theo giờ: slot bắt đầu trong [at-30 phút, at+60 phút], gần giờ chọn nhất lên trước.
@@ -57,7 +59,14 @@ const venueOr404 = async (id) => {
 
 router.get('/:id', async (req, res) => {
   const v = await venueOr404(req.params.id);
-  res.json(toVenueDetail(v, await venueLeagues(v.id)));
+  res.json({ ...toVenueDetail(v, await venueLeagues(v.id)), ...ratingOf(await ratingsFor(db, v.id), v.id) });
+});
+
+// Nhận xét công khai (tên đã rút gọn), mới nhất trước.
+router.get('/:id/reviews', async (req, res) => {
+  const v = await venueOr404(req.params.id);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
+  res.json(await listReviews(v.id, { limit, offset: Math.max(Number(req.query.offset) || 0, 0) }));
 });
 
 router.get('/:id/schedule', async (req, res) => {

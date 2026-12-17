@@ -7,6 +7,8 @@ const { reliabilityOf } = require('../services/reliability');
 const { db } = require('../db');
 const { notFound } = require('../utils/errors');
 
+const { createReview } = require('../services/reviews');
+
 const router = express.Router();
 
 const bookingId = (req) => {
@@ -31,6 +33,10 @@ router.get('/:id', requireRole(), async (req, res) => {
   const id = bookingId(req);
   await assertAccess(req.user, id);
   res.json(await bookingDetail(id, req.user));
+});
+
+router.post('/:id/review', requireRole('customer'), async (req, res) => {
+  res.status(201).json(await createReview(req.user, bookingId(req), req.body));
 });
 
 router.post('/:id/cancel', requireRole('customer'), async (req, res) => {
