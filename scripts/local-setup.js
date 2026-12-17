@@ -121,7 +121,7 @@ async function main() {
         await applySchema(conn);
         const { resetDemo } = require('../src/seed');
         const { pool } = require('../src/db');
-        await resetDemo();
+        await resetDemo({ reviews: true });
         await pool.end();
         const now = await L.dbState(conn, s.database); // đếm lại trong chính database để khớp với npm run check
         say(`Xong: ${now.users} tài khoản, ${now.venues} sân, ${now.bookings} lịch đặt mẫu.`);

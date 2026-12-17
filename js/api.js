@@ -140,6 +140,8 @@ export const api = {
   /** params: { date, at: 'HH:mm', district, fieldType, maxPrice, lastMinute: 1 } */
   searchSlots: (params) => get('/api/venues/slots', params),
   venue: (id) => get(`/api/venues/${id}`),
+  /** → { ratingAverage, ratingCount, items: [{ id, stars, comment, authorName, createdAt }] } mới nhất trước, tên đã rút gọn. */
+  venueReviews: (id, params) => get(`/api/venues/${id}/reviews`, params),
   schedule: (venueId, date) => get(`/api/venues/${venueId}/schedule`, { date }),
 
   // Tài khoản
@@ -211,6 +213,8 @@ export const api = {
   /** body: { courtId, date, start, note } (idempotencyKey tự thêm nếu thiếu) */
   createBooking: (body) => post('/api/bookings', { idempotencyKey: crypto.randomUUID(), ...body }),
   myBookings: () => pageOf('/api/bookings/mine'),
+  /** Đánh giá sân cho một đơn ĐÃ ĐÁ của mình, mỗi đơn một lần. body: { stars: 1-5, comment? } */
+  reviewBooking: (id, body) => post(`/api/bookings/${id}/review`, body),
   myReliability: () => get('/api/bookings/reliability'),
   booking: (id) => get(`/api/bookings/${id}`),
   cancelBooking: (id, reason = '', refundBank) => post(`/api/bookings/${id}/cancel`, { reason, refundBank }),

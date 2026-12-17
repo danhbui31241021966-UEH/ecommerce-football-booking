@@ -6,6 +6,7 @@ import { teamSlotHref } from '/js/ui/match.js';
 import { hoursFor, nearestHour, settleChoice } from '/js/ui/hours.js';
 import { leagueCard } from '/js/ui/league-ui.js';
 import { attachListbox } from '/js/ui/combobox.js';
+import { ratingHtml, rankByRating } from '/js/ui/rating.js';
 import { addDays, dateOf, hmToMin, minToHm, money, moneyShort, relativeDayLabel, timeOf } from '/js/ui/format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,6 +107,7 @@ function renderVenues(venues, date, today, at) {
             <a class="photo" href="/product-detail.html?id=${v.id}&date=${date}" tabindex="-1" aria-hidden="true">${v.imageUrl ? `<img src="${esc(v.imageUrl)}" width="900" height="600" loading="lazy" alt="">` : '<span class="no-photo">Chưa có ảnh</span>'}</a>
             <h3><a href="/product-detail.html?id=${v.id}&date=${date}">${esc(v.name)}</a></h3>
             <div class="meta"><span data-icon="pin">${esc(v.district)}</span><span>${types}</span><span data-icon="${v.requiresApproval ? 'hourglass' : 'bolt'}">${v.requiresApproval ? 'Chủ sân duyệt' : 'Xác nhận ngay'}</span></div>
+            <p class="venue-rating">${ratingHtml(v)}</p>
             <p class="from"><span class="price">${money(v.minPrice)}</span> <span class="muted">– ${money(v.maxPrice)} / ${unit}</span></p>
             <p class="slot-row-label">Giờ còn trống</p>
             <div class="slot-pills">
@@ -245,6 +247,23 @@ async function homeLeagues() {
     /* dải này chỉ là lối vào phụ */
   }
 }
+// Mục sân đánh giá cao: điểm trung bình giảm dần, bằng điểm thì nhiều lượt hơn trước, rồi theo tên; chỉ sân có ít nhất một lượt. Tự ẩn nếu chưa có.
+async function homeTopRated() {
+  try {
+    const top = rankByRating((await api.venues()).venues).slice(0, 6);
+    if (!top.length) return;
+    $('tr-list').innerHTML = top.map((v, i) => `<li class="card card-hover venue-card top-rated-card">
+      <a class="media" href="/product-detail.html?id=${v.id}" tabindex="-1" aria-hidden="true">${v.imageUrl ? `<img src="${esc(v.imageUrl)}" width="900" height="450" loading="lazy" alt="">` : '<span class="no-photo">Chưa có ảnh</span>'}<span class="tr-rank">${i + 1}</span></a>
+      <div class="body"><a class="title" href="/product-detail.html?id=${v.id}">${esc(v.name)}</a>
+        <div>${ratingHtml(v)}</div>
+        <div class="meta"><span data-icon="pin">${esc(v.district)}</span><span>${v.fieldTypes.map((t) => `Sân ${t}`).join(' · ')}</span></div>
+        <div><span class="price">${money(v.minPrice)}</span> <span class="muted">– ${money(v.maxPrice)} / ${v.slotMinutes === 60 ? 'giờ' : `ca ${v.slotMinutes} phút`}</span></div></div></li>`).join('');
+    $('top-rated').hidden = false;
+    decorate();
+  } catch {
+    /* mục phụ: lỗi thì ẩn */
+  }
+}
 startHeroSlides();
 venueJump();
-main().then(homeLeagues);
+main().then(homeLeagues).then(homeTopRated);

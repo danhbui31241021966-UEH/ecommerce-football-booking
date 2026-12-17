@@ -56,3 +56,18 @@ test('chỉ thiếu bước cuối: chỉ áp bước đó', async () => {
   assert.deepEqual(await pending(conn), [listMigrations().at(-1)]);
   assert.deepEqual(await applyPending(conn), [listMigrations().at(-1)]);
 });
+
+test('bảng đánh giá sân: DB cũ chưa có thì được tạo; áp lại trên DB đã có đánh giá không mất dòng nào', async () => {
+  const reviews = async () => Number((await conn.query('SELECT COUNT(*) AS c FROM venue_reviews'))[0][0].c);
+  const total = await reviews();
+  assert.ok(total > 0, 'dữ liệu mẫu có đánh giá');
+  await conn.query("DELETE FROM schema_migrations WHERE name LIKE '%venue_reviews%'");
+  await applyPending(conn);
+  assert.equal(await reviews(), total, 'áp lại không đụng dòng nào');
+  await conn.query('SET FOREIGN_KEY_CHECKS = 0; DROP TABLE venue_reviews; SET FOREIGN_KEY_CHECKS = 1');
+  await conn.query("DELETE FROM schema_migrations WHERE name LIKE '%venue_reviews%'");
+  assert.deepEqual(await pending(conn), [listMigrations().find((f) => f.includes('venue_reviews'))]);
+  await applyPending(conn);
+  assert.equal(await reviews(), 0);
+  assert.deepEqual(await pending(conn), []);
+});

@@ -21,6 +21,7 @@ const { seedMatches } = require('../seed/matches');
 const { seedTransfers } = require('../seed/transfers');
 const { seedRequests } = require('../seed/requests');
 const { topUpPending } = require('../seed/sampleDesk');
+const { seedReviews } = require('../seed/reviews');
 const { settleStale } = require('../seed/unread');
 
 // Giống DDL trong db/schema.sql; tạo ở đây để DB đang chạy có sẵn dữ liệu thật không cần dựng lại schema (dựng lại là xóa sạch).
@@ -111,7 +112,7 @@ class DryRun extends Error {}
  */
 async function refreshSamples({ dryRun = false } = {}) {
   await db.query(ENSURE_TABLE);
-  const summary = { settledNotices: 0, desk: 0, demoBooking: 0, paidAtVenue: 0, played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
+  const summary = { settledNotices: 0, desk: 0, demoBooking: 0, paidAtVenue: 0, played: 0, leagueScores: 0, crowd: 0, templates: 0, matches: 0, requests: 0, transfers: 0, reviews: 0, skippedAlreadyDone: 0, collisions: 0, errors: [], dryRun };
   const parts = [
     ['điểm danh', (tx, ids) => markPlayed(tx, ids, summary)],
     ['tỉ số giải', (tx, ids) => scoreLeagues(tx, ids, summary)],
@@ -121,6 +122,7 @@ async function refreshSamples({ dryRun = false } = {}) {
     ['kèo', async (tx, ids, job) => { summary.matches += (await seedMatches(tx, job)).matches; }],
     ['nhu cầu', async (tx, ids, job) => { summary.requests += (await seedRequests(tx, job)).requests; }],
     ['pass', async (tx, ids, job) => { summary.transfers += (await seedTransfers(tx, job)).transfers; }],
+    ['đánh giá sân', async (tx, ids, job) => { summary.reviews += (await seedReviews(tx, job)).reviews; }],
     ['thông báo cũ', async (tx, ids) => { summary.settledNotices += await settleStale(tx, publicSampleIds(ids)); }],
   ];
   const run = async (tx, part) => {

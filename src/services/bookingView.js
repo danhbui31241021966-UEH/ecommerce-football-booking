@@ -95,7 +95,8 @@ async function listBookings({ ownerId = null, status, date, venueId, q } = {}) {
 
 async function myBookings(userId) {
   const rows = await db.query(`${BOOKING_SELECT} WHERE b.user_id = ? ORDER BY b.start_at DESC, b.id DESC LIMIT ${LIST_LIMIT}`, [userId]);
-  const items = rows.map((b) => toBooking(b));
+  const reviewed = new Map(rows.length ? (await db.query('SELECT booking_id, stars FROM venue_reviews WHERE user_id = ?', [userId])).map((r) => [r.bookingId, r.stars]) : []);
+  const items = rows.map((b) => ({ ...toBooking(b), review: reviewed.has(b.id) ? { stars: reviewed.get(b.id) } : null }));
   return page(items, () => db.one('SELECT COUNT(*) AS n FROM bookings WHERE user_id = ?', [userId]));
 }
 

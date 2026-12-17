@@ -8,7 +8,7 @@ import {
 } from './ui/format.js';
 
 // Đổi phiên bản khi dữ liệu mẫu đổi theo cách người đang dùng phải nhận ngay (vd tài khoản nhận tiền của sân, link liên hệ của giải): trình duyệt dựng lại demo.
-const STORE_KEY = 'sannhanh.mock.v20';
+const STORE_KEY = 'sannhanh.mock.v21';
 const STATUSES = ['pending', 'confirmed', 'rejected', 'cancelled', 'expired', 'completed', 'no_show', 'transferred', 'matching'];
 
 let S = null; // trạng thái hiện tại (đồng bộ với localStorage)
@@ -26,9 +26,9 @@ const realNow = () => msToVn(Date.now());
 async function loadSeeds() {
   if (!seedPromise) {
     seedPromise = Promise.all(
-      ['meta', 'users', 'venues', 'bookings', 'matches', 'requests'].map((n) => fetch(`/mock/${n}.json`).then((r) => r.json())),
-    ).then(([meta, users, venues, bookings, matches, requests]) => {
-      seeds = { meta, users, venues, bookings, matches, requests };
+      ['meta', 'users', 'venues', 'bookings', 'matches', 'requests', 'reviews'].map((n) => fetch(`/mock/${n}.json`).then((r) => r.json())),
+    ).then(([meta, users, venues, bookings, matches, requests, reviews]) => {
+      seeds = { meta, users, venues, bookings, matches, requests, reviews };
     });
   }
   return seedPromise;
@@ -71,6 +71,7 @@ function buildState() {
     leagues: [], // giải tại một sân (chủ sân tạo)
     leagueTeams: [],
     leagueMatches: [],
+    reviews: [], // đánh giá sân: mỗi đơn đã đá một đánh giá
     bankQueue: [], // khoản khách bấm "giả lập chuyển khoản", chờ vài giây rồi mới báo về
   };
   S = st;
@@ -138,6 +139,7 @@ function buildState() {
     seedHistory(rec, venue, b);
   }
   seedCrowd(st, t, today, courts);
+  seedReviews(st, t, today);
   for (const k of seeds.bookings.blocks) {
     const [venue] = courts[k.courtId];
     st.blocks.push({ id: nextId('block'), courtId: k.courtId, date: addDays(today, k.day), start: k.start, end: k.end, reason: k.reason, ownerId: venue.ownerId });
@@ -197,6 +199,63 @@ const hash32 = (s) => {
 };
 /** Số ngẫu nhiên tất định trong [0,1) theo khóa: cùng ngày dựng thì cùng kết quả. */
 const rand01 = (key) => hash32(key) / 4294967296;
+
+/** Kế hoạch đánh giá của một sân: cùng công thức với src/seed/reviews.js (số lượt, số sao, nhận xét). */
+function reviewPlan(venueId, spec) {
+  const count = rand01(`rv|${venueId}`) < 0.15 ? 0 : 1 + Math.floor(rand01(`rvn|${venueId}`) ** 1.6 * 10);
+  const quality = 2.9 + rand01(`rvq|${venueId}`) * 2.0;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const stars = Math.max(1, Math.min(5, Math.round(quality + (rand01(`rvs|${venueId}|${i}`) - 0.5) * 3.2)));
+    const pool = spec.comments[String(stars)];
+    out.push({ stars, comment: rand01(`rvc|${venueId}|${i}`) < spec.commentShare ? pool[(hash32(`rvt|${venueId}`) + i) % pool.length] : '', ageHours: 6 + (hash32(`rva|${venueId}|${i}`) % 480) });
+  }
+  return out;
+}
+
+/** Đánh giá mẫu: mỗi lượt gắn một đơn quá khứ đã đá của khách nền (đơn dựng thêm vì mock chưa có lịch sử), mỗi đơn một đánh giá. */
+function seedReviews(st, t, today) {
+  const customers = seeds.bookings.crowd.customerIds;
+  for (const venue of st.venues) {
+    if (!venue.isActive) continue;
+    const courts = venue.courts.filter((c) => c.isActive);
+    const grid = slotGrid(venue);
+    if (!courts.length || !grid.length) continue;
+    const plan = reviewPlan(venue.id, seeds.reviews);
+    const order = [...customers].sort((a, z) => hash32(`rvu|${venue.id}|${a}`) - hash32(`rvu|${venue.id}|${z}`)).slice(0, plan.length);
+    order.forEach((userId, i) => {
+      const court = courts[hash32(`rvc|${venue.id}|${i}`) % courts.length];
+      const start = grid[hash32(`rvh|${venue.id}|${i}`) % grid.length];
+      let date = addDays(today, -(2 + (hash32(`rvd|${venue.id}|${i}`) % 40)));
+      while (st.bookings.some((b) => b.courtId === court.id && b.startAt === `${date} ${start}:00`)) date = addDays(date, -1);
+      const slot = slotInfo(court, venue, date, start, null, true);
+      const id = nextId('booking');
+      const endAt = `${date} ${slot.end}:00`;
+      st.bookings.push({
+        id, code: bookingCode(id), userId, venueId: venue.id, courtId: court.id, startAt: `${date} ${start}:00`, endAt, status: 'completed', expiresAt: null,
+        price: slot.basePrice, basePrice: slot.basePrice, discountPercent: 0, paymentStatus: 'paid', synthetic: true, refundStatus: 'none', refundPercent: 0, refundAmount: 0,
+        cancelledBy: null, cancelReason: null, lateCancel: false, customerNote: '', rulesSnapshot: venue.rules, policySnapshot: venue.cancelPolicy, idempotencyKey: null,
+        createdAt: msToVn(vnToMs(`${date} ${start}:00`) - 3 * 86400000), cancelledAt: null,
+      });
+      const at = msToVn(Math.min(t, Math.max(vnToMs(endAt) + 3600000, t - plan[i].ageHours * 3600000)));
+      st.reviews.push({ id: nextId('review'), bookingId: id, venueId: venue.id, userId, stars: plan[i].stars, comment: plan[i].comment, createdAt: at });
+    });
+  }
+}
+
+/** Tên công khai rút gọn (như services/reviews.js shortName): "Lê Minh Khách" -> "Lê M. K.". */
+function shortName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Khách';
+  if (parts.length === 1) return parts[0];
+  return [parts[0], ...parts.slice(1).map((p) => `${[...p][0].toUpperCase()}.`)].join(' ');
+}
+/** Trung bình một chữ số thập phân bằng số nguyên: cùng công thức với backend. */
+const averageOf = (sum, count) => (count ? Math.floor((20 * sum + count) / (2 * count)) / 10 : null);
+function ratingOf(venueId) {
+  const list = (S.reviews || []).filter((r) => r.venueId === venueId);
+  return { ratingAverage: averageOf(list.reduce((n, r) => n + r.stars, 0), list.length), ratingCount: list.length };
+}
 
 /**
  * Lịch đặt nền cho sân thật để lịch trông có người dùng (tham số trong bookings.json → crowd).
@@ -512,6 +571,7 @@ function toVenue(v, extra = {}) {
     fieldTypes: [...new Set(courts.map((c) => c.fieldType))].sort(),
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
+    ...ratingOf(v.id),
     ...extra,
   };
 }
@@ -2521,6 +2581,14 @@ route('GET', '/api/venues/:id', (c) => {
   if (!v || !v.isActive) fail(404, 'Không tìm thấy sân');
   return toVenueDetail(v);
 });
+route('GET', '/api/venues/:id/reviews', (c) => {
+  const v = venueOf(c.params.id);
+  if (!v || !v.isActive) fail(404, 'Không tìm thấy sân');
+  const limit = Math.min(Math.max(Number(c.query.limit) || 20, 1), 50);
+  const offset = Math.max(Number(c.query.offset) || 0, 0);
+  const items = S.reviews.filter((r) => r.venueId === v.id).sort((a, b) => (a.createdAt === b.createdAt ? b.id - a.id : a.createdAt < b.createdAt ? 1 : -1));
+  return { ...ratingOf(v.id), items: items.slice(offset, offset + limit).map((r) => ({ id: r.id, stars: r.stars, comment: r.comment, authorName: shortName(S.users.find((u) => u.id === r.userId)?.fullName), createdAt: r.createdAt })) };
+});
 route('GET', '/api/venues/:id/schedule', (c) => {
   const v = venueOf(c.params.id);
   if (!v || !v.isActive) fail(404, 'Không tìm thấy sân');
@@ -2613,7 +2681,27 @@ route('POST', '/api/auth/logout', () => {
 route('POST', '/api/bookings', createBooking);
 route('GET', '/api/bookings/mine', (c) => {
   const u = need(c, 'customer');
-  return pageOf(S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => toBooking(b), c.query);
+  return pageOf(S.bookings.filter((b) => b.userId === u.id).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)), (b) => {
+    const r = S.reviews.find((x) => x.bookingId === b.id);
+    return { ...toBooking(b), review: r ? { stars: r.stars } : null };
+  }, c.query);
+});
+route('POST', '/api/bookings/:id/review', (c) => {
+  const u = need(c, 'customer');
+  const b = S.bookings.find((x) => x.id === Number(c.params.id) && x.userId === u.id);
+  if (!b) fail(404, 'Không tìm thấy lịch đặt');
+  const stars = Number(c.body?.stars);
+  req(Number.isInteger(stars) && stars >= 1 && stars <= 5, 'Số sao phải là số nguyên từ 1 đến 5');
+  const raw = c.body?.comment;
+  req(raw == null || typeof raw === 'string', 'Nhận xét không hợp lệ');
+  const comment = (raw || '').trim();
+  req(comment.length <= 500, 'Nhận xét tối đa 500 ký tự');
+  if (b.status !== 'completed') fail(409, 'Chỉ đánh giá được lịch đặt đã đá xong');
+  if (S.reviews.some((r) => r.bookingId === b.id)) fail(409, 'Lịch đặt này đã được đánh giá rồi');
+  const r = { id: nextId('review'), bookingId: b.id, venueId: b.venueId, userId: u.id, stars, comment, createdAt: now() };
+  S.reviews.push(r);
+  save();
+  return { ...r };
 });
 route('POST', '/api/matches', openMatch);
 route('GET', '/api/matches', (c) => {

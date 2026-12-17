@@ -18,6 +18,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS venue_reviews;
 DROP TABLE IF EXISTS sample_runs;
 DROP TABLE IF EXISTS bank_transactions;
 DROP TABLE IF EXISTS league_events;
@@ -297,6 +298,25 @@ CREATE TABLE sample_runs (
   target_date DATE NOT NULL,
   created_at  DATETIME NOT NULL,
   PRIMARY KEY (kind, seed_key, target_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Đánh giá sân của khách (1-5 sao, nhận xét tùy chọn). Mỗi đơn một đánh giá ở mức DB; điểm trung bình tính lúc đọc (services/reviews.js).
+-- Cùng DDL với db/migrations/202612170001_venue_reviews.sql.
+CREATE TABLE venue_reviews (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id INT UNSIGNED NOT NULL,
+  venue_id   INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  stars      TINYINT UNSIGNED NOT NULL,
+  comment    VARCHAR(500) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  UNIQUE KEY uq_review_booking (booking_id),
+  INDEX idx_review_venue (venue_id),
+  CONSTRAINT chk_review_stars CHECK (stars BETWEEN 1 AND 5),
+  CONSTRAINT fk_review_booking FOREIGN KEY (booking_id) REFERENCES bookings (id),
+  CONSTRAINT fk_review_venue FOREIGN KEY (venue_id) REFERENCES venues (id),
+  CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Ghép kèo (R13) và kèo tiền sân (R15). Mỗi trận có đúng một booking (matches.booking_id, trạng thái `matching` giữ ô qua

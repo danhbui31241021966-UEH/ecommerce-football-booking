@@ -1,0 +1,48 @@
+{
+ "_doc": "Đánh giá mẫu của sân (seeder src/seed/reviews.js và bản mock đọc cùng tệp). Nhận xét theo số sao; mỗi sân có chất lượng nền riêng nên điểm trung bình và số lượt khác nhau giữa các sân. Tên người đánh giá là khách nền của dữ liệu mẫu.",
+ "commentShare": 0.75,
+ "comments": {
+  "5": [
+   "Mặt cỏ êm, đá cả buổi không bị đau gối. Đèn sáng đều, đá tối vẫn thấy bóng rõ.",
+   "Sân sạch, chủ sân nhiệt tình, nhắn là có người ra mở đèn liền.",
+   "Chỗ gửi xe rộng, đi cả đội 10 người vẫn có chỗ để. Sẽ quay lại.",
+   "Đặt qua web nhanh, tới nơi là có sân, không phải chờ.",
+   "Cỏ nhân tạo mới, bóng lăn đều. Anh em trong đội khen suốt.",
+   "Có nước đá miễn phí với áo bib, tiện ghê.",
+   "Giá hợp lý so với chất lượng, giờ cao điểm vẫn ổn.",
+   "Nhà vệ sinh sạch, có chỗ thay đồ riêng. Đá xong tắm luôn được.",
+   "Sân rộng đúng chuẩn, lưới căng, không bị bóng bay ra ngoài.",
+   "Đèn LED sáng, không bị chói mắt. Đá 9 giờ tối thoải mái.",
+   "Chủ sân dễ tính, đổi giờ giúp tụi mình khi trời mưa.",
+   "Ổn áp, đá đây từ đợt đầu tới giờ vẫn giữ chất lượng."
+  ],
+  "4": [
+   "Sân tốt, mặt cỏ ổn. Chỉ hơi đông vào cuối tuần.",
+   "Đèn sáng, chỗ gửi xe hơi chật chút nhưng có bảo vệ trông.",
+   "Chủ sân thân thiện, giá ổn. Mong thêm quạt cho khán đài.",
+   "Cỏ mới, đá thích. Nước uống bán hơi đắt xíu.",
+   "Đặt dễ, tới đúng giờ là vào sân được. Sẽ ghé lại.",
+   "Sân sạch sẽ, thoáng. Giờ cao điểm hơi nóng.",
+   "Đá vui, bóng nảy đều. Mong có thêm chỗ ngồi nghỉ.",
+   "Dịch vụ tốt, nhân viên nhắn tin trả lời nhanh.",
+   "Mặt sân phẳng, ít hố. Đèn hơi tối một góc nhưng chấp nhận được.",
+   "Giá mềm so với khu vực, đá ổn."
+  ],
+  "3": [
+   "Sân tạm được, cỏ có chỗ mòn. Đèn bình thường.",
+   "Đá được nhưng chỗ gửi xe hơi xa, phải đi bộ.",
+   "Mặt sân ổn nhưng sau mưa còn đọng nước ở góc.",
+   "Giá vừa phải, dịch vụ bình thường. Chưa có gì nổi bật.",
+   "Đèn hơi tối ở cuối sân, đá ban đêm hơi khó."
+  ],
+  "2": [
+   "Cỏ mòn nhiều, đá bị trượt. Mong chủ sân sửa lại.",
+   "Đèn tối, bóng bay lên là mất dấu. Chỗ gửi xe cũng chật.",
+   "Vào giờ cao điểm hơi lộn xộn, phải chờ đội trước ra sân."
+  ],
+  "1": [
+   "Sân xuống cấp, lưới rách, nhắn chủ sân không thấy trả lời.",
+   "Tới nơi mà sân chưa dọn, phải chờ gần nửa tiếng."
+  ]
+ }
+}
