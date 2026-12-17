@@ -21,6 +21,38 @@
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=2">
   <link rel="preload" href="/fonts/Archivo-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/app.css">
+  <style>
+    #venue-root:not(:has(.venue-top)) + #venue-rating { display: none; }
+    #venue-rating { margin-top: var(--sp-5); }
+    .rating-stars { display: flex; align-items: center; flex-wrap: wrap; counter-reset: stars; }
+    .rating-stars label {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 48px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 32px;
+    }
+    .rating-stars input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+    .rating-stars label:has(:focus-visible) { outline: 2px solid var(--text); }
+    .rating-stars label::before { content: "☆"; }
+    .rating-stars label:has(:checked)::before,
+    .rating-stars label:has(~ label :checked)::before { content: "★"; color: #b45309; }
+    .rating-stars label:has(:checked),
+    .rating-stars label:has(~ label :checked) { counter-increment: stars; }
+    .rating-stars:has(:checked)::after {
+      content: counter(stars) " / 5";
+      margin-left: 8px;
+      font-weight: 700;
+    }
+    @media (hover: hover) {
+      .rating-stars label:hover::before,
+      .rating-stars label:has(~ label:hover)::before { content: "★"; color: #b45309; }
+      .rating-stars label:hover ~ label::before { content: "☆"; color: var(--muted); }
+    }
+  </style>
 </head>
 <body data-restore="reload">
   <div id="app-header"></div>
@@ -28,6 +60,19 @@
     <div class="container" id="venue-root">
       <p class="muted loading">Đang tải…</p>
     </div>
+    <section class="container" id="venue-rating" aria-labelledby="rating-title">
+      <div class="card card-pad">
+        <h2 class="h2" id="rating-title">Đánh giá sân</h2>
+        <p class="muted" id="rating-hint">Chọn từ 1 đến 5 sao cho trải nghiệm của bạn.</p>
+        <div class="rating-stars" role="radiogroup" aria-labelledby="rating-title" aria-describedby="rating-hint">
+          <label><input type="radio" name="rating" value="1" aria-label="1 sao"></label>
+          <label><input type="radio" name="rating" value="2" aria-label="2 sao"></label>
+          <label><input type="radio" name="rating" value="3" aria-label="3 sao"></label>
+          <label><input type="radio" name="rating" value="4" aria-label="4 sao"></label>
+          <label><input type="radio" name="rating" value="5" aria-label="5 sao"></label>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div class="booking-bar" id="booking-bar" hidden>
